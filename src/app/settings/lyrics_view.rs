@@ -177,7 +177,10 @@ impl NavidromeApp {
                                         <= crate::app::player::overlay_lyrics::OVERLAY_MIN_FONT,
                                 )
                                 .on_click(cx.listener(|this, _, _, cx| {
-                                    this.adjust_overlay_lyrics_font(-2, cx);
+                                    this.adjust_overlay_lyrics_font(
+                                        -crate::app::player::overlay_lyrics::OVERLAY_FONT_STEP,
+                                        cx,
+                                    );
                                 })),
                         )
                         .child(
@@ -189,7 +192,10 @@ impl NavidromeApp {
                                         >= crate::app::player::overlay_lyrics::OVERLAY_MAX_FONT,
                                 )
                                 .on_click(cx.listener(|this, _, _, cx| {
-                                    this.adjust_overlay_lyrics_font(2, cx);
+                                    this.adjust_overlay_lyrics_font(
+                                        crate::app::player::overlay_lyrics::OVERLAY_FONT_STEP,
+                                        cx,
+                                    );
                                 })),
                         )
                         .into_any_element(),

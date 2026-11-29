@@ -33,6 +33,10 @@ pub(crate) struct OverlayLyricsSettings {
     pub font_size: u16,
     pub locked: bool,
     pub show_translation: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub position_x: Option<i32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub position_y: Option<i32>,
 }
 
 impl Default for OverlayLyricsSettings {
@@ -42,6 +46,8 @@ impl Default for OverlayLyricsSettings {
             font_size: 24,
             locked: false,
             show_translation: true,
+            position_x: None,
+            position_y: None,
         }
     }
 }

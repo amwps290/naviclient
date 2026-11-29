@@ -101,7 +101,7 @@ pub(in crate::app) fn set_click_through(window: &mut Window, enabled: bool) {
         let next = if enabled {
             style | (WS_EX_LAYERED | WS_EX_TRANSPARENT) as isize
         } else {
-            style & !(WS_EX_TRANSPARENT as isize)
+            style & !((WS_EX_LAYERED | WS_EX_TRANSPARENT) as isize)
         };
         SetWindowLongPtrW(hwnd, GWL_EXSTYLE, next);
     }
@@ -111,10 +111,10 @@ pub(in crate::app) fn set_click_through(window: &mut Window, enabled: bool) {
 pub(in crate::app) fn strip_overlay_window_frame(window: &mut Window) {
     use raw_window_handle::{HasWindowHandle, RawWindowHandle};
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        GetWindowLongPtrW, SetWindowLongPtrW, SetWindowPos, GWL_EXSTYLE, GWL_STYLE,
-        SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, WS_CAPTION,
-        WS_EX_APPWINDOW, WS_EX_TOOLWINDOW, WS_MAXIMIZEBOX, WS_MINIMIZEBOX, WS_POPUP,
-        WS_THICKFRAME,
+        GetWindowLongPtrW, SendMessageW, SetWindowLongPtrW, SetWindowPos, GWL_EXSTYLE, GWL_STYLE,
+        SPI_SETNONCLIENTMETRICS, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
+        SWP_NOZORDER, WM_SETTINGCHANGE, WS_CAPTION, WS_EX_APPWINDOW, WS_EX_TOOLWINDOW,
+        WS_MAXIMIZEBOX, WS_MINIMIZEBOX, WS_POPUP, WS_THICKFRAME,
     };
 
     let Ok(handle) = window.window_handle() else {
@@ -142,6 +142,7 @@ pub(in crate::app) fn strip_overlay_window_frame(window: &mut Window) {
             0,
             SWP_FRAMECHANGED | SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER,
         );
+        SendMessageW(hwnd, WM_SETTINGCHANGE, SPI_SETNONCLIENTMETRICS as usize, 0);
     }
 }
 

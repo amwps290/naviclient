@@ -1,10 +1,11 @@
 //! Standalone borderless, transparent, always-on-top Desktop Overlay Lyrics window.
 
 use gpui_kit::{
-    div, hsla, point, px, size, transparent_black, AnyWindowHandle, Context, FocusHandle,
-    InteractiveElement, IntoElement, MouseButton, ParentElement, Render,
-    StatefulInteractiveElement, Styled, WeakEntity, Window, WindowBackgroundAppearance,
-    WindowBounds, WindowControlArea, WindowDecorations, WindowKind, WindowOptions,
+    div, point, px, size, transparent_black, AnyWindowHandle, Context, FocusHandle,
+    InteractiveElement, IntoElement, KeyDownEvent, MouseButton, ParentElement, Render,
+    StatefulInteractiveElement, Styled, TitlebarOptions, WeakEntity, Window,
+    WindowBackgroundAppearance, WindowBounds, WindowControlArea, WindowDecorations, WindowKind,
+    WindowOptions,
 };
 
 use super::word_lyrics::WordLyrics;
@@ -12,10 +13,79 @@ use crate::app::prelude::*;
 use crate::models::{Lyrics, WordTimedLine};
 
 const OVERLAY_DEFAULT_WIDTH: f32 = 760.0;
-const OVERLAY_TWO_LINE_HEIGHT: f32 = 128.0;
-const OVERLAY_ONE_LINE_HEIGHT: f32 = 88.0;
+const OVERLAY_BOTTOM_MARGIN: f32 = 36.0;
+const OVERLAY_TOOLBAR_SLOT_HEIGHT: f32 = 36.0;
+const OVERLAY_VERTICAL_CHROME: f32 = 44.0;
 pub(in crate::app) const OVERLAY_MIN_FONT: u16 = 16;
-pub(in crate::app) const OVERLAY_MAX_FONT: u16 = 44;
+pub(in crate::app) const OVERLAY_MAX_FONT: u16 = 56;
+pub(in crate::app) const OVERLAY_FONT_STEP: i16 = 4;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct DisplayRect {
+    origin: (f32, f32),
+    size: (f32, f32),
+}
+
+/// Compute the default bottom-centered origin for the desktop lyrics overlay
+/// within a display's visible area (above taskbar/dock).
+fn default_overlay_origin(display: DisplayRect, overlay_size: (f32, f32)) -> (f32, f32) {
+    let x = display.origin.0 + ((display.size.0 - overlay_size.0) * 0.5).max(0.0);
+    let y = display.origin.1
+        + (display.size.1 - overlay_size.1 - OVERLAY_BOTTOM_MARGIN).max(16.0);
+    (x.round(), y.round())
+}
+
+/// Resolve the overlay origin: keep a saved position when it intersects any
+/// visible display; otherwise place it bottom-centered on the primary display.
+fn resolve_overlay_origin(
+    saved: Option<(i32, i32)>,
+    displays: &[DisplayRect],
+    overlay_size: (f32, f32),
+) -> (f32, f32) {
+    if let Some((sx, sy)) = saved {
+        let sx = sx as f32;
+        let sy = sy as f32;
+        let visible_on_any = displays.is_empty()
+            || displays.iter().any(|d| {
+                let ((dx, dy), (dw, dh)) = (d.origin, d.size);
+                // Require at least 80x40 logical px of the overlay to lie inside a display.
+                let overlap_x = (sx + overlay_size.0).min(dx + dw) - sx.max(dx);
+                let overlap_y = (sy + overlay_size.1).min(dy + dh) - sy.max(dy);
+                overlap_x >= 80.0 && overlap_y >= 40.0
+            });
+        if visible_on_any {
+            return (sx, sy);
+        }
+    }
+    if let Some(&display) = displays.first() {
+        default_overlay_origin(display, overlay_size)
+    } else {
+        default_overlay_origin(
+            DisplayRect {
+                origin: (0.0, 0.0),
+                size: (1920.0, 1040.0),
+            },
+            overlay_size,
+        )
+    }
+}
+
+/// Compute the overlay window height needed to comfortably hold the fixed
+/// toolbar slot plus one or two lines at `font_size` without vertical clipping.
+pub(in crate::app) fn overlay_window_height(font_size: u16, two_line: bool) -> f32 {
+    let font_px = font_size.clamp(OVERLAY_MIN_FONT, OVERLAY_MAX_FONT) as f32;
+    let primary_h = (font_px * 1.38).ceil();
+    let secondary_h = if two_line {
+        (overlay_secondary_font_px(font_px) * 1.38).ceil() + 6.0
+    } else {
+        0.0
+    };
+    (OVERLAY_TOOLBAR_SLOT_HEIGHT + OVERLAY_VERTICAL_CHROME + primary_h + secondary_h).max(112.0)
+}
+
+fn overlay_secondary_font_px(primary_px: f32) -> f32 {
+    (primary_px * 0.65).clamp(13.0, 32.0)
+}
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(in crate::app) struct OverlayLyricSnapshot {
@@ -135,20 +205,42 @@ pub(in crate::app) struct DesktopLyricsView {
     snapshot: OverlayLyricSnapshot,
     hovered: bool,
     focus: FocusHandle,
+    last_saved_origin: Option<(i32, i32)>,
+    _subscriptions: Vec<Subscription>,
 }
 
 impl DesktopLyricsView {
     fn new(
         app: WeakEntity<NavidromeApp>,
         snapshot: OverlayLyricSnapshot,
+        initial_origin: (i32, i32),
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
+        let bounds_sub = cx.observe_window_bounds(window, |this, window, cx| {
+            this.remember_window_position(window, cx);
+        });
         Self {
             app,
             snapshot,
             hovered: false,
             focus: cx.focus_handle(),
+            last_saved_origin: Some(initial_origin),
+            _subscriptions: vec![bounds_sub],
         }
+    }
+
+    fn remember_window_position(&mut self, window: &Window, cx: &mut Context<Self>) {
+        let origin = window.bounds().origin;
+        let x = f32::from(origin.x).round() as i32;
+        let y = f32::from(origin.y).round() as i32;
+        if self.last_saved_origin == Some((x, y)) {
+            return;
+        }
+        self.last_saved_origin = Some((x, y));
+        let _ = self.app.update(cx, |app, _cx| {
+            app.save_overlay_lyrics_position(x, y);
+        });
     }
 
     fn update_snapshot(
@@ -158,7 +250,8 @@ impl DesktopLyricsView {
         cx: &mut Context<Self>,
     ) {
         let lock_changed = self.snapshot.locked != snapshot.locked;
-        let line_mode_changed = self.snapshot.two_line != snapshot.two_line;
+        let size_changed = self.snapshot.two_line != snapshot.two_line
+            || self.snapshot.font_size != snapshot.font_size;
         if self.snapshot == snapshot {
             return;
         }
@@ -166,311 +259,328 @@ impl DesktopLyricsView {
         if lock_changed {
             set_click_through(window, self.snapshot.locked);
         }
-        if line_mode_changed {
-            let target_h = if self.snapshot.two_line {
-                OVERLAY_TWO_LINE_HEIGHT
-            } else {
-                OVERLAY_ONE_LINE_HEIGHT
-            };
+        if size_changed {
+            let target_h = overlay_window_height(self.snapshot.font_size, self.snapshot.two_line);
             let current_w = f32::from(window.viewport_size().width).max(460.0);
             window.resize(size(px(current_w), px(target_h)));
         }
         cx.notify();
     }
+
+    /// Run a mutation on `NavidromeApp` and immediately reflect the fresh
+    /// snapshot on this view using the active `window`, avoiding re-entrant
+    /// `AnyWindowHandle::update` calls while this window is handling events.
+    fn run_app_action(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+        action: impl FnOnce(&mut NavidromeApp, &mut Context<NavidromeApp>),
+    ) {
+        let updated = self.app.update(cx, |app, cx| {
+            action(app, cx);
+            app.current_overlay_snapshot()
+        });
+        if let Ok(snapshot) = updated {
+            self.update_snapshot(snapshot, window, cx);
+        }
+    }
 }
 
 impl Render for DesktopLyricsView {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let snap = &self.snapshot;
         let locked = snap.locked;
-        let show_chrome = self.hovered && !locked;
+        let show_chrome = !locked && (self.hovered || window.is_window_hovered());
         let font_px = snap.font_size as f32;
-        let secondary_px = (font_px * 0.62).clamp(12.0, 22.0);
-        let accent = palette(cx).brand;
-        let base_color = hsla(0.0, 0.0, 0.98, 0.98);
-        let dim_color = hsla(0.0, 0.0, 0.92, 0.78);
-        let shadow_color = hsla(0.0, 0.0, 0.0, 0.85);
+        let secondary_px = overlay_secondary_font_px(font_px);
+        let colors = palette(cx);
+        let dark = cx.theme().is_dark();
 
-        // Render a subtle dark drop-shadow behind text so lyrics remain crisp and
-        // legible on bright wallpapers even with a completely transparent backdrop.
+        // Adapt the floating lyrics chrome and text palette to the app's active
+        // theme instead of painting a harsh pure-black box.
+        let (card_bg, card_border, toolbar_bg, toolbar_border, separator_color, primary_color, secondary_color, accent_color) =
+            if dark {
+                (
+                    colors.raised.opacity(0.68),
+                    colors.border.opacity(0.65),
+                    colors.raised.opacity(0.92),
+                    colors.border.opacity(0.85),
+                    colors.border.opacity(0.75),
+                    colors.text,
+                    colors.text_secondary,
+                    colors.brand,
+                )
+            } else {
+                (
+                    colors.raised.opacity(0.82),
+                    colors.border.opacity(0.85),
+                    colors.raised.opacity(0.95),
+                    colors.border.opacity(0.92),
+                    colors.border.opacity(0.85),
+                    colors.text,
+                    colors.text_secondary,
+                    colors.brand,
+                )
+            };
+
+        // Render each lyric line strictly once (never stack duplicate shadow
+        // layers that can diverge in wrapping or layout during resizing).
         let primary_el: gpui_kit::AnyElement = if let Some(words) = snap.primary_words.clone() {
             div()
-                .relative()
                 .w_full()
                 .flex()
                 .justify_center()
+                .text_center()
                 .text_size(px(font_px))
                 .font_weight(FontWeight::BOLD)
                 .line_height(px(font_px * 1.32))
-                .child(
-                    div()
-                        .absolute()
-                        .inset_0()
-                        .top(px(1.5))
-                        .left(px(1.0))
-                        .w_full()
-                        .text_center()
-                        .text_color(shadow_color)
-                        .truncate()
-                        .child(words.text.clone()),
-                )
-                .child(WordLyrics::new(words, snap.position_ms, dim_color, accent))
+                .child(WordLyrics::new(
+                    words,
+                    snap.position_ms,
+                    secondary_color,
+                    accent_color,
+                ))
                 .into_any_element()
         } else {
             div()
-                .relative()
                 .w_full()
                 .text_center()
                 .text_size(px(font_px))
                 .font_weight(FontWeight::BOLD)
                 .line_height(px(font_px * 1.32))
-                .child(
-                    div()
-                        .absolute()
-                        .inset_0()
-                        .top(px(1.5))
-                        .left(px(1.0))
-                        .w_full()
-                        .text_center()
-                        .text_color(shadow_color)
-                        .truncate()
-                        .child(snap.primary_text.clone()),
-                )
-                .child(
-                    div()
-                        .relative()
-                        .w_full()
-                        .text_center()
-                        .text_color(base_color)
-                        .truncate()
-                        .child(snap.primary_text.clone()),
-                )
+                .text_color(primary_color)
+                .truncate()
+                .child(snap.primary_text.clone())
                 .into_any_element()
         };
 
-        let app_prev = self.app.clone();
-        let app_toggle = self.app.clone();
-        let app_next = self.app.clone();
-        let app_smaller = self.app.clone();
-        let app_larger = self.app.clone();
-        let app_lines = self.app.clone();
-        let app_lock = self.app.clone();
-        let app_close = self.app.clone();
-
-        let toolbar = h_flex()
-            .id("overlay-lyrics-toolbar")
-            .h(px(30.0))
-            .px_2p5()
-            .gap_1()
+        let toolbar_slot = h_flex()
+            .h(px(OVERLAY_TOOLBAR_SLOT_HEIGHT))
+            .w_full()
+            .flex_none()
             .items_center()
             .justify_center()
-            .rounded_full()
-            .bg(hsla(0.0, 0.0, 0.08, 0.84))
-            .border_1()
-            .border_color(hsla(0.0, 0.0, 1.0, 0.16))
-            .shadow(vec![box_shadow(
-                px(0.0),
-                px(4.0),
-                px(14.0),
-                px(0.0),
-                hsla(0.0, 0.0, 0.0, 0.42),
-            )])
-            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-            .occlude()
-            .child(
-                icon_button(
-                    "overlay-prev",
-                    PlayerIcon::Previous,
-                    t!("Previous"),
-                    tokens::ICON_BUTTON_XS,
+            .when(show_chrome, |this| {
+                this.child(
+                    h_flex()
+                        .id("overlay-lyrics-toolbar")
+                        .h(px(32.0))
+                        .px_2p5()
+                        .gap_1()
+                        .items_center()
+                        .justify_center()
+                        .rounded_full()
+                        .bg(toolbar_bg)
+                        .border_1()
+                        .border_color(toolbar_border)
+                        .text_color(colors.text)
+                        .shadow(vec![box_shadow(
+                            px(0.0),
+                            px(3.0),
+                            px(12.0),
+                            px(0.0),
+                            colors.text.opacity(if dark { 0.22 } else { 0.10 }),
+                        )])
+                        // Stop drag initiation on toolbar controls without using `.occlude()`,
+                        // because `.occlude()` blocks ancestor hover hitboxes and causes flicker.
+                        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                        .child(
+                            icon_button(
+                                "overlay-prev",
+                                PlayerIcon::Previous,
+                                t!("Previous"),
+                                tokens::ICON_BUTTON_XS,
+                            )
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.run_app_action(window, cx, |app, cx| {
+                                    app.advance_queue(false);
+                                    cx.notify();
+                                });
+                            })),
+                        )
+                        .child(
+                            icon_button(
+                                "overlay-play-pause",
+                                if snap.paused || !snap.active {
+                                    PlayerIcon::Play
+                                } else {
+                                    PlayerIcon::Pause
+                                },
+                                if snap.paused || !snap.active {
+                                    t!("Play")
+                                } else {
+                                    t!("Pause")
+                                },
+                                tokens::ICON_BUTTON_XS,
+                            )
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.run_app_action(window, cx, |app, cx| {
+                                    app.toggle_playback();
+                                    cx.notify();
+                                });
+                            })),
+                        )
+                        .child(
+                            icon_button(
+                                "overlay-next",
+                                PlayerIcon::Next,
+                                t!("Next"),
+                                tokens::ICON_BUTTON_XS,
+                            )
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.run_app_action(window, cx, |app, cx| {
+                                    app.advance_queue(true);
+                                    cx.notify();
+                                });
+                            })),
+                        )
+                        .child(div().w(px(1.0)).h(px(14.0)).mx_1().bg(separator_color))
+                        .child(
+                            ghost_button("overlay-font-smaller")
+                                .label("A-")
+                                .dense_action()
+                                .disabled(snap.font_size <= OVERLAY_MIN_FONT)
+                                .on_click(cx.listener(|this, _, window, cx| {
+                                    this.run_app_action(window, cx, |app, cx| {
+                                        app.adjust_overlay_lyrics_font(-OVERLAY_FONT_STEP, cx);
+                                    });
+                                })),
+                        )
+                        .child(
+                            div()
+                                .px_1()
+                                .text_xs()
+                                .font_weight(FontWeight::MEDIUM)
+                                .text_color(colors.text_secondary)
+                                .child(format!("{}px", snap.font_size)),
+                        )
+                        .child(
+                            ghost_button("overlay-font-larger")
+                                .label("A+")
+                                .dense_action()
+                                .disabled(snap.font_size >= OVERLAY_MAX_FONT)
+                                .on_click(cx.listener(|this, _, window, cx| {
+                                    this.run_app_action(window, cx, |app, cx| {
+                                        app.adjust_overlay_lyrics_font(OVERLAY_FONT_STEP, cx);
+                                    });
+                                })),
+                        )
+                        .child(
+                            ghost_button("overlay-line-mode")
+                                .label(if snap.two_line {
+                                    t!("2 lines")
+                                } else {
+                                    t!("1 line")
+                                })
+                                .dense_action()
+                                .on_click(cx.listener(|this, _, window, cx| {
+                                    this.run_app_action(window, cx, |app, cx| {
+                                        app.toggle_overlay_lyrics_two_line(cx);
+                                    });
+                                })),
+                        )
+                        .child(
+                            ghost_button("overlay-lock")
+                                .label(t!("Lock"))
+                                .dense_action()
+                                .on_click(cx.listener(|this, _, window, cx| {
+                                    this.run_app_action(window, cx, |app, cx| {
+                                        app.set_overlay_lyrics_locked(true, cx);
+                                    });
+                                })),
+                        )
+                        .child(
+                            icon_button(
+                                "overlay-close",
+                                AppIcon::Close,
+                                t!("Close desktop lyrics"),
+                                tokens::ICON_BUTTON_XS,
+                            )
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.remember_window_position(window, cx);
+                                window.remove_window();
+                                let _ = this.app.update(cx, |app, cx| {
+                                    app.clear_overlay_lyrics_handle(cx);
+                                });
+                            })),
+                        ),
                 )
-                .on_click(move |_, _, cx| {
-                    let _ = app_prev.update(cx, |this, cx| {
-                        this.advance_queue(false);
-                        cx.notify();
-                    });
-                }),
-            )
-            .child(
-                icon_button(
-                    "overlay-play-pause",
-                    if snap.paused || !snap.active {
-                        PlayerIcon::Play
-                    } else {
-                        PlayerIcon::Pause
-                    },
-                    if snap.paused || !snap.active {
-                        t!("Play")
-                    } else {
-                        t!("Pause")
-                    },
-                    tokens::ICON_BUTTON_XS,
-                )
-                .on_click(move |_, _, cx| {
-                    let _ = app_toggle.update(cx, |this, cx| {
-                        this.toggle_playback();
-                        cx.notify();
-                    });
-                }),
-            )
-            .child(
-                icon_button(
-                    "overlay-next",
-                    PlayerIcon::Next,
-                    t!("Next"),
-                    tokens::ICON_BUTTON_XS,
-                )
-                .on_click(move |_, _, cx| {
-                    let _ = app_next.update(cx, |this, cx| {
-                        this.advance_queue(true);
-                        cx.notify();
-                    });
-                }),
-            )
-            .child(div().w(px(1.0)).h(px(14.0)).mx_1().bg(hsla(0.0, 0.0, 1.0, 0.16)))
-            .child(
-                ghost_button("overlay-font-smaller")
-                    .label("A-")
-                    .compact_action()
-                    .disabled(snap.font_size <= OVERLAY_MIN_FONT)
-                    .on_click(move |_, _, cx| {
-                        let _ = app_smaller.update(cx, |this, cx| {
-                            this.adjust_overlay_lyrics_font(-2, cx);
-                        });
-                    }),
-            )
-            .child(
-                ghost_button("overlay-font-larger")
-                    .label("A+")
-                    .compact_action()
-                    .disabled(snap.font_size >= OVERLAY_MAX_FONT)
-                    .on_click(move |_, _, cx| {
-                        let _ = app_larger.update(cx, |this, cx| {
-                            this.adjust_overlay_lyrics_font(2, cx);
-                        });
-                    }),
-            )
-            .child(
-                ghost_button("overlay-line-mode")
-                    .label(if snap.two_line {
-                        t!("2 lines")
-                    } else {
-                        t!("1 line")
-                    })
-                    .compact_action()
-                    .on_click(move |_, _, cx| {
-                        let _ = app_lines.update(cx, |this, cx| {
-                            this.toggle_overlay_lyrics_two_line(cx);
-                        });
-                    }),
-            )
-            .child(
-                ghost_button("overlay-lock")
-                    .label(t!("Lock"))
-                    .compact_action()
-                    .on_click(move |_, _, cx| {
-                        let _ = app_lock.update(cx, |this, cx| {
-                            this.set_overlay_lyrics_locked(true, cx);
-                        });
-                    }),
-            )
-            .child(
-                icon_button(
-                    "overlay-close",
-                    AppIcon::Close,
-                    t!("Close desktop lyrics"),
-                    tokens::ICON_BUTTON_XS,
-                )
-                .on_click(move |_, window, cx| {
-                    // Close the current window directly; calling `handle.update`
-                    // from inside the same window's event handler would fail
-                    // because GPUI temporarily removes the active window from
-                    // `App.windows` during dispatch.
-                    window.remove_window();
-                    let _ = app_close.update(cx, |this, cx| {
-                        this.clear_overlay_lyrics_handle(cx);
-                    });
-                }),
-            );
+            });
 
-        let app_esc_close = self.app.clone();
         v_flex()
             .id("desktop-lyrics-root")
             .track_focus(&self.focus)
-            .on_key_down(move |event, window, cx| {
+            .on_key_down(cx.listener(move |this, event: &KeyDownEvent, window, cx| {
                 if event.keystroke.key == "escape" && !locked {
+                    this.remember_window_position(window, cx);
                     window.remove_window();
-                    let _ = app_esc_close.update(cx, |this, cx| {
-                        this.clear_overlay_lyrics_handle(cx);
+                    let _ = this.app.update(cx, |app, cx| {
+                        app.clear_overlay_lyrics_handle(cx);
                     });
                 }
-            })
-            .size_full()
-            .px_5()
-            .py_2()
-            .justify_center()
-            .items_center()
-            .gap_1p5()
-            .bg(transparent_black())
-            .cursor_grab()
-            .on_hover(cx.listener(|this, hovering, _, cx| {
-                this.hovered = *hovering;
-                cx.notify();
             }))
-            .when(cfg!(target_os = "windows") && !locked, |this| {
-                this.window_control_area(WindowControlArea::Drag)
-            })
-            .when(cfg!(not(target_os = "windows")), |this| {
-                this.on_mouse_down(MouseButton::Left, move |_, window, _| {
-                    if !locked {
-                        window.start_window_move();
-                    }
-                })
-            })
-            .when(show_chrome, |this| this.child(toolbar))
+            .size_full()
+            .p_1p5()
+            .bg(transparent_black())
+            .on_hover(cx.listener(|this, hovering, _, cx| {
+                if this.hovered != *hovering {
+                    this.hovered = *hovering;
+                    cx.notify();
+                }
+            }))
             .child(
-                // Keep text centered cleanly without painting any box behind it.
                 v_flex()
-                    .w_full()
+                    .size_full()
+                    .px_5()
+                    .py_2()
+                    .rounded(px(18.0))
+                    .justify_start()
                     .items_center()
-                    .gap_1()
-                    .child(primary_el),
-            )
-            .when_some(
-                snap.two_line
-                    .then_some(snap.secondary_text.as_ref())
-                    .flatten(),
-                |this, secondary| {
-                    this.child(
-                        div()
-                            .relative()
+                    .gap_1p5()
+                    .when(show_chrome, |this| {
+                        this.bg(card_bg).border_1().border_color(card_border)
+                    })
+                    .when(!show_chrome, |this| this.bg(transparent_black()))
+                    .child(toolbar_slot)
+                    .child(
+                        v_flex()
+                            .id("overlay-lyrics-drag-body")
+                            .flex_1()
                             .w_full()
-                            .text_center()
-                            .text_size(px(secondary_px))
-                            .font_weight(FontWeight::MEDIUM)
-                            .child(
-                                div()
-                                    .absolute()
-                                    .inset_0()
-                                    .top(px(1.0))
-                                    .left(px(0.8))
-                                    .w_full()
-                                    .text_center()
-                                    .text_color(shadow_color)
-                                    .truncate()
-                                    .child(secondary.clone()),
-                            )
-                            .child(
-                                div()
-                                    .relative()
-                                    .w_full()
-                                    .text_center()
-                                    .text_color(dim_color)
-                                    .truncate()
-                                    .child(secondary.clone()),
+                            .items_center()
+                            .justify_center()
+                            .gap_1()
+                            .when(!locked, |this| this.cursor_grab())
+                            .when(cfg!(target_os = "windows") && !locked, |this| {
+                                this.window_control_area(WindowControlArea::Drag)
+                            })
+                            .when(cfg!(not(target_os = "windows")), |this| {
+                                this.on_mouse_down(MouseButton::Left, move |_, window, _| {
+                                    if !locked {
+                                        window.start_window_move();
+                                    }
+                                })
+                            })
+                            .child(primary_el)
+                            .when_some(
+                                snap.two_line
+                                    .then_some(snap.secondary_text.as_ref())
+                                    .flatten(),
+                                |this, secondary| {
+                                    this.child(
+                                        div()
+                                            .w_full()
+                                            .text_center()
+                                            .text_size(px(secondary_px))
+                                            .font_weight(FontWeight::MEDIUM)
+                                            .line_height(px(secondary_px * 1.32))
+                                            .text_color(secondary_color)
+                                            .truncate()
+                                            .child(secondary.clone()),
+                                    )
+                                },
                             ),
-                    )
-                },
+                    ),
             )
     }
 }
@@ -493,18 +603,46 @@ impl NavidromeApp {
             return;
         }
         let snapshot = self.current_overlay_snapshot();
-        let height = if snapshot.two_line {
-            OVERLAY_TWO_LINE_HEIGHT
-        } else {
-            OVERLAY_ONE_LINE_HEIGHT
-        };
+        let height = overlay_window_height(snapshot.font_size, snapshot.two_line);
+        let overlay_size = (OVERLAY_DEFAULT_WIDTH, height);
+
+        let mut display_rects = Vec::new();
+        if let Some(primary) = cx.primary_display() {
+            let b = primary.visible_bounds();
+            display_rects.push(DisplayRect {
+                origin: (f32::from(b.origin.x), f32::from(b.origin.y)),
+                size: (f32::from(b.size.width), f32::from(b.size.height)),
+            });
+        }
+        for display in cx.displays() {
+            let b = display.visible_bounds();
+            let rect = DisplayRect {
+                origin: (f32::from(b.origin.x), f32::from(b.origin.y)),
+                size: (f32::from(b.size.width), f32::from(b.size.height)),
+            };
+            if !display_rects.contains(&rect) {
+                display_rects.push(rect);
+            }
+        }
+        let saved_pos = self
+            .config
+            .lyrics
+            .overlay
+            .position_x
+            .zip(self.config.lyrics.overlay.position_y);
+        let (origin_x, origin_y) = resolve_overlay_origin(saved_pos, &display_rects, overlay_size);
+        let initial_origin = (origin_x.round() as i32, origin_y.round() as i32);
+
         let bounds = WindowBounds::Windowed(gpui_kit::Bounds {
-            origin: point(px(220.0), px(640.0)),
+            origin: point(px(origin_x), px(origin_y)),
             size: size(px(OVERLAY_DEFAULT_WIDTH), px(height)),
         });
         let options = WindowOptions {
             window_bounds: Some(bounds),
-            titlebar: None,
+            titlebar: Some(TitlebarOptions {
+                appears_transparent: true,
+                ..Default::default()
+            }),
             focus: false,
             show: true,
             // Use Floating instead of PopUp so X11 doesn't set override_redirect
@@ -530,13 +668,17 @@ impl NavidromeApp {
             if locked {
                 set_click_through(window, true);
             }
-            window.on_window_should_close(cx, move |_, cx| {
+            window.on_window_should_close(cx, move |window, cx| {
+                let origin = window.bounds().origin;
+                let x = f32::from(origin.x).round() as i32;
+                let y = f32::from(origin.y).round() as i32;
                 let _ = app_for_close.update(cx, |this, cx| {
+                    this.save_overlay_lyrics_position(x, y);
                     this.clear_overlay_lyrics_handle(cx);
                 });
                 true
             });
-            cx.new(|cx| DesktopLyricsView::new(app_weak, snapshot, cx))
+            cx.new(|cx| DesktopLyricsView::new(app_weak, snapshot, initial_origin, window, cx))
         }) else {
             self.notify_error(t!("Could not open desktop lyrics window"));
             return;
@@ -548,6 +690,20 @@ impl NavidromeApp {
         cx.notify();
     }
 
+    pub(in crate::app) fn save_overlay_lyrics_position(&mut self, x: i32, y: i32) {
+        if self.config.lyrics.overlay.position_x == Some(x)
+            && self.config.lyrics.overlay.position_y == Some(y)
+        {
+            return;
+        }
+        let mut next = self.config.clone();
+        next.lyrics.overlay.position_x = Some(x);
+        next.lyrics.overlay.position_y = Some(y);
+        if config::save(&next).is_ok() {
+            self.config = next;
+        }
+    }
+
     pub(in crate::app) fn clear_overlay_lyrics_handle(&mut self, cx: &mut Context<Self>) {
         self.overlay_lyrics.window = None;
         self.overlay_lyrics.view = None;
@@ -556,9 +712,18 @@ impl NavidromeApp {
 
     pub(in crate::app) fn close_overlay_lyrics(&mut self, cx: &mut Context<Self>) {
         if let Some(handle) = self.overlay_lyrics.window.take() {
+            let mut saved_origin = None;
             let _ = handle.update(cx, |_, window, _| {
+                let origin = window.bounds().origin;
+                saved_origin = Some((
+                    f32::from(origin.x).round() as i32,
+                    f32::from(origin.y).round() as i32,
+                ));
                 window.remove_window();
             });
+            if let Some((x, y)) = saved_origin {
+                self.save_overlay_lyrics_position(x, y);
+            }
             // If called while that window itself is currently executing a callback,
             // `handle.update` cannot re-enter synchronously; defer closing to the
             // next tick so the window is always closed reliably.
@@ -577,19 +742,29 @@ impl NavidromeApp {
         let Some(handle) = self.overlay_lyrics.window else {
             return;
         };
+        // Check whether the window still exists before attempting `handle.update`.
+        // During event dispatch inside the overlay window itself, GPUI temporarily
+        // takes the window out of `App.windows`, causing `handle.update` to return
+        // `Err` even though the window is still open! Never drop our handle for
+        // that transient re-entrancy case.
+        let still_exists = cx
+            .windows()
+            .iter()
+            .any(|win| win.window_id() == handle.window_id());
+        if !still_exists {
+            self.overlay_lyrics.window = None;
+            self.overlay_lyrics.view = None;
+            return;
+        }
         let snapshot = self.current_overlay_snapshot();
         let view = self.overlay_lyrics.view.clone();
-        let updated = handle.update(cx, |_, window, cx| {
+        let _ = handle.update(cx, |_, window, cx| {
             if let Some(view) = view.as_ref().and_then(WeakEntity::upgrade) {
                 view.update(cx, |view, cx| {
                     view.update_snapshot(snapshot, window, cx);
                 });
             }
         });
-        if updated.is_err() {
-            self.overlay_lyrics.window = None;
-            self.overlay_lyrics.view = None;
-        }
     }
 
     pub(in crate::app) fn set_overlay_lyrics_locked(&mut self, locked: bool, cx: &mut Context<Self>) {
@@ -742,5 +917,44 @@ mod tests {
         );
         assert_eq!(snap_empty.primary_text, "Hello — World");
         assert_eq!(snap_empty.font_size, OVERLAY_MIN_FONT);
+    }
+
+    #[test]
+    fn overlay_window_height_scales_with_font_size_and_line_mode() {
+        let small_one = overlay_window_height(OVERLAY_MIN_FONT, false);
+        let large_one = overlay_window_height(OVERLAY_MAX_FONT, false);
+        let small_two = overlay_window_height(OVERLAY_MIN_FONT, true);
+        let large_two = overlay_window_height(OVERLAY_MAX_FONT, true);
+
+        assert!(large_one > small_one);
+        assert!(small_two > small_one);
+        assert!(large_two > large_one);
+        assert!(large_two > small_two);
+        // Clamps out-of-range font sizes cleanly.
+        assert_eq!(overlay_window_height(4, true), small_two);
+        assert_eq!(overlay_window_height(200, true), large_two);
+    }
+
+    #[test]
+    fn overlay_origin_defaults_to_bottom_center_and_restores_visible_saved_position() {
+        let primary = DisplayRect {
+            origin: (0.0, 0.0),
+            size: (1920.0, 1040.0),
+        };
+        let overlay = (760.0, 140.0);
+
+        // First open (no saved position): horizontally centered near bottom edge.
+        let (dx, dy) = resolve_overlay_origin(None, &[primary], overlay);
+        assert_eq!(dx, 580.0);
+        assert_eq!(dy, 1040.0 - 140.0 - OVERLAY_BOTTOM_MARGIN);
+
+        // Saved position on screen is restored verbatim.
+        let (sx, sy) = resolve_overlay_origin(Some((320, 480)), &[primary], overlay);
+        assert_eq!((sx, sy), (320.0, 480.0));
+
+        // Saved position completely off-screen (e.g. disconnected second monitor)
+        // falls back safely to bottom-center on primary display.
+        let (fx, fy) = resolve_overlay_origin(Some((3800, 200)), &[primary], overlay);
+        assert_eq!((fx, fy), (dx, dy));
     }
 }
