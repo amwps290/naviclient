@@ -29,7 +29,7 @@ impl NavidromeApp {
         redraw: &mut PlaybackRedrawState,
     ) {
         self.sync_gapless_transition();
-        let mut changed = self.poll_tray_commands(window);
+        let mut changed = self.poll_tray_commands(window, cx);
         changed |= self.poll_global_shortcuts(window, cx);
         changed |= self.poll_media_commands(window, cx);
         // 单实例激活信号：显示并置前窗口。

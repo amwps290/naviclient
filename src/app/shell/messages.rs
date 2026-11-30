@@ -5,8 +5,8 @@ use crate::app::prelude::*;
 impl NavidromeApp {
     pub(in crate::app) fn poll_tray_commands(
         &mut self,
-        // 其他平台（Windows）通过 hwnd 还原窗口，不使用 window 句柄。
-        #[cfg_attr(target_os = "windows", allow(unused_variables))] window: &mut Window,
+        window: &mut Window,
+        cx: &mut Context<Self>,
     ) -> bool {
         let mut changed = false;
         while let Ok(command) = self.tray_rx.try_recv() {
@@ -25,14 +25,10 @@ impl NavidromeApp {
                     window.activate_window();
                 }
                 TrayCommand::Quit => {
-                    self.save_playback_before_exit();
-                    self.quitting.store(true, Ordering::Relaxed);
-                    #[cfg(target_os = "windows")]
-                    if let Some(hwnd) = self.main_hwnd {
-                        request_window_close(hwnd);
+                    if self.prepare_to_quit(cx) {
+                        window.remove_window();
+                        break;
                     }
-                    #[cfg(not(target_os = "windows"))]
-                    window.remove_window();
                 }
             }
         }

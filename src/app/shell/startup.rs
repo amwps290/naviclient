@@ -280,7 +280,6 @@ impl NavidromeApp {
             track_notifier: notify::TrackNotifier::new(),
             desktop: DesktopState::default(),
             main_hwnd: None,
-            quitting: Arc::new(AtomicBool::new(false)),
             shortcut_repeat: ShortcutRepeatGuard::default(),
             session: SessionState::new(std::time::Instant::now()),
             server_cache_writer: config::ServerCacheWriter::start()
@@ -344,51 +343,7 @@ impl NavidromeApp {
                 this.handle_keystroke(&event.keystroke, window, cx);
             }));
 
-        let close_quitting = app.quitting.clone();
-        let close_hwnd = app.main_hwnd;
-        window.on_window_should_close(cx, move |window, cx| {
-            if let Some(Some(root)) = window.root::<NavidromeApp>() {
-                let pending = root.read(cx).favorite_writes.load(Ordering::SeqCst) > 0;
-                if pending {
-                    root.update(cx, |app, _| {
-                        app.notify_warning(t!(
-                            "Wait for the favorite operation to finish before closing."
-                        ))
-                    });
-                    return false;
-                }
-            }
-            if close_quitting.load(Ordering::Relaxed) {
-                // 真正退出前保存最后状态。
-                if let Some(Some(root)) = window.root::<NavidromeApp>() {
-                    root.update(cx, |app, cx| {
-                        app.close_overlay_lyrics(cx);
-                        app.save_playback_before_exit();
-                    });
-                }
-                true
-            } else if let Some(hwnd) = close_hwnd {
-                hide_main_window(hwnd);
-                false
-            } else {
-                // 平台层关闭（Alt+F4 等）：按设置决定退出还是最小化。
-                let close_minimizes = match window.root::<NavidromeApp>() {
-                    Some(Some(root)) => root.update(cx, |app, _| app.config.close_minimizes),
-                    _ => false,
-                };
-                if close_minimizes {
-                    window.minimize_window();
-                    false
-                } else {
-                    if let Some(Some(root)) = window.root::<NavidromeApp>() {
-                        root.update(cx, |app, cx| {
-                            app.close_overlay_lyrics(cx);
-                        });
-                    }
-                    true
-                }
-            }
-        });
+        Self::install_main_window_close_handler(window, cx);
         app._subscriptions.push(
             cx.subscribe(&search_input, |this, _, event: &InputEvent, cx| {
                 if matches!(event, InputEvent::PressEnter { .. }) {

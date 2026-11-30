@@ -1,4 +1,4 @@
-//! 原生窗口句柄、显示状态、关闭请求和置顶的平台适配。
+//! 原生窗口句柄、显示状态和置顶的平台适配。
 
 use crate::app::prelude::*;
 
@@ -42,14 +42,6 @@ pub(in crate::app) fn show_main_window(hwnd: isize) {
 
 #[cfg(not(target_os = "windows"))]
 pub(in crate::app) fn show_main_window(_hwnd: isize) {}
-
-#[cfg(target_os = "windows")]
-pub(in crate::app) fn request_window_close(hwnd: isize) {
-    use windows_sys::Win32::UI::WindowsAndMessaging::{PostMessageW, WM_CLOSE};
-    unsafe {
-        PostMessageW(hwnd as windows_sys::Win32::Foundation::HWND, WM_CLOSE, 0, 0);
-    }
-}
 
 #[cfg(target_os = "windows")]
 pub(in crate::app) fn set_always_on_top(window: &mut Window, on: bool) {

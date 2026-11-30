@@ -128,7 +128,6 @@ pub struct NavidromeApp {
     /// Track notification and tray deduplication survive library state resets.
     desktop: DesktopState,
     main_hwnd: Option<isize>,
-    quitting: Arc<AtomicBool>,
     /// Repeated-key suppression survives library/server state resets.
     shortcut_repeat: ShortcutRepeatGuard,
     session: SessionState,

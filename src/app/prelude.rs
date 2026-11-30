@@ -4,7 +4,7 @@ pub(in crate::app) use std::cell::RefCell;
 pub(in crate::app) use std::collections::{HashMap, HashSet};
 pub(in crate::app) use std::ops::Range;
 pub(in crate::app) use std::path::PathBuf;
-pub(in crate::app) use std::sync::atomic::{AtomicBool, Ordering};
+pub(in crate::app) use std::sync::atomic::Ordering;
 pub(in crate::app) use std::sync::mpsc::{self, Receiver, Sender};
 pub(in crate::app) use std::sync::Arc;
 pub(in crate::app) use std::time::Duration;

@@ -64,10 +64,10 @@ impl NavidromeApp {
                 }
                 MediaCommand::Raise => window.activate_window(),
                 MediaCommand::Quit => {
-                    self.save_playback_before_exit();
-                    self.quitting.store(true, Ordering::Relaxed);
-                    cx.quit();
-                    break;
+                    if self.prepare_to_quit(cx) {
+                        cx.quit();
+                        break;
+                    }
                 }
             }
         }
