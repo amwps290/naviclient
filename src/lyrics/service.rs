@@ -93,7 +93,7 @@ async fn native_lyrics(
     let lyrics = tokio::time::timeout(Duration::from_secs(5), request)
         .await
         .map_err(|_| NativeError::TimedOut)?
-        .map_err(|error| NativeError::Request(crate::msg::error_message(error)))?;
+        .map_err(|error| NativeError::Request(format!("{error:#}")))?;
     Ok((!lyrics.lines.is_empty()).then(|| Document::native(lyrics)))
 }
 

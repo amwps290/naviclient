@@ -112,8 +112,12 @@ async fn download_track_inner(
         if crate::config::read_source_cover_cache(config, api.id(), cover_id).is_none() {
             if let Ok(cover_url) = api.cover_url(cover_id, 384) {
                 if let Ok(cover_bytes) = api.get_bytes(&cover_url).await {
-                    let normalized = crate::app::covers::artwork::normalize_cover_bytes(cover_bytes);
-                    crate::config::write_source_cover_cache(config, api.id(), cover_id, &normalized);
+                    crate::config::write_source_cover_cache(
+                        config,
+                        api.id(),
+                        cover_id,
+                        &cover_bytes,
+                    );
                 }
             }
         }

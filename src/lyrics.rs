@@ -10,7 +10,7 @@ pub(crate) mod online;
 pub(crate) mod provider;
 pub(crate) mod service;
 pub(crate) mod timing;
-mod transport;
+pub(crate) mod transport;
 pub(crate) mod yrc;
 
 use crate::models::{network::SourceConnection, Lyrics};
