@@ -16,6 +16,7 @@ const OVERLAY_DEFAULT_WIDTH: f32 = 760.0;
 const OVERLAY_BOTTOM_MARGIN: f32 = 36.0;
 const OVERLAY_TOOLBAR_SLOT_HEIGHT: f32 = 36.0;
 const OVERLAY_VERTICAL_CHROME: f32 = 44.0;
+const OVERLAY_POSITION_SAVE_DELAY: Duration = Duration::from_millis(400);
 pub(in crate::app) const OVERLAY_MIN_FONT: u16 = 16;
 pub(in crate::app) const OVERLAY_MAX_FONT: u16 = 56;
 pub(in crate::app) const OVERLAY_FONT_STEP: i16 = 4;
@@ -192,6 +193,8 @@ pub(in crate::app) fn build_overlay_snapshot(
 pub(in crate::app) struct OverlayLyricsState {
     window: Option<AnyWindowHandle>,
     view: Option<WeakEntity<DesktopLyricsView>>,
+    position_save_generation: u64,
+    position_dirty: bool,
 }
 
 impl OverlayLyricsState {
@@ -218,7 +221,7 @@ impl DesktopLyricsView {
         cx: &mut Context<Self>,
     ) -> Self {
         let bounds_sub = cx.observe_window_bounds(window, |this, window, cx| {
-            this.remember_window_position(window, cx);
+            this.remember_window_position(window, cx, false);
         });
         Self {
             app,
@@ -230,16 +233,25 @@ impl DesktopLyricsView {
         }
     }
 
-    fn remember_window_position(&mut self, window: &Window, cx: &mut Context<Self>) {
+    fn remember_window_position(
+        &mut self,
+        window: &Window,
+        cx: &mut Context<Self>,
+        immediate: bool,
+    ) {
         let origin = window.bounds().origin;
         let x = f32::from(origin.x).round() as i32;
         let y = f32::from(origin.y).round() as i32;
-        if self.last_saved_origin == Some((x, y)) {
+        if !immediate && self.last_saved_origin == Some((x, y)) {
             return;
         }
         self.last_saved_origin = Some((x, y));
-        let _ = self.app.update(cx, |app, _cx| {
-            app.save_overlay_lyrics_position(x, y);
+        let _ = self.app.update(cx, |app, cx| {
+            if immediate {
+                app.save_overlay_lyrics_position(x, y);
+            } else {
+                app.schedule_overlay_lyrics_position_save(x, y, cx);
+            }
         });
     }
 
@@ -497,7 +509,7 @@ impl Render for DesktopLyricsView {
                                 tokens::ICON_BUTTON_XS,
                             )
                             .on_click(cx.listener(|this, _, window, cx| {
-                                this.remember_window_position(window, cx);
+                                this.remember_window_position(window, cx, true);
                                 window.remove_window();
                                 let _ = this.app.update(cx, |app, cx| {
                                     app.clear_overlay_lyrics_handle(cx);
@@ -512,7 +524,7 @@ impl Render for DesktopLyricsView {
             .track_focus(&self.focus)
             .on_key_down(cx.listener(move |this, event: &KeyDownEvent, window, cx| {
                 if event.keystroke.key == "escape" && !locked {
-                    this.remember_window_position(window, cx);
+                    this.remember_window_position(window, cx, true);
                     window.remove_window();
                     let _ = this.app.update(cx, |app, cx| {
                         app.clear_overlay_lyrics_handle(cx);
@@ -690,17 +702,53 @@ impl NavidromeApp {
         cx.notify();
     }
 
-    pub(in crate::app) fn save_overlay_lyrics_position(&mut self, x: i32, y: i32) {
+    pub(in crate::app) fn schedule_overlay_lyrics_position_save(
+        &mut self,
+        x: i32,
+        y: i32,
+        cx: &mut Context<Self>,
+    ) {
         if self.config.lyrics.overlay.position_x == Some(x)
             && self.config.lyrics.overlay.position_y == Some(y)
         {
             return;
         }
+        self.config.lyrics.overlay.position_x = Some(x);
+        self.config.lyrics.overlay.position_y = Some(y);
+        self.overlay_lyrics.position_dirty = true;
+        self.overlay_lyrics.position_save_generation =
+            self.overlay_lyrics.position_save_generation.wrapping_add(1);
+        let generation = self.overlay_lyrics.position_save_generation;
+        cx.spawn(async move |this, cx| {
+            Timer::after(OVERLAY_POSITION_SAVE_DELAY).await;
+            let _ = this.update(cx, |this, _cx| {
+                if this.overlay_lyrics.position_save_generation != generation
+                    || !this.overlay_lyrics.position_dirty
+                {
+                    return;
+                }
+                if config::save(&this.config).is_ok() {
+                    this.overlay_lyrics.position_dirty = false;
+                }
+            });
+        })
+        .detach();
+    }
+
+    pub(in crate::app) fn save_overlay_lyrics_position(&mut self, x: i32, y: i32) {
+        let unchanged = self.config.lyrics.overlay.position_x == Some(x)
+            && self.config.lyrics.overlay.position_y == Some(y);
+        if unchanged && !self.overlay_lyrics.position_dirty {
+            return;
+        }
+        self.overlay_lyrics.position_save_generation =
+            self.overlay_lyrics.position_save_generation.wrapping_add(1);
         let mut next = self.config.clone();
         next.lyrics.overlay.position_x = Some(x);
         next.lyrics.overlay.position_y = Some(y);
         if config::save(&next).is_ok() {
             self.config = next;
+            self.overlay_lyrics.position_dirty = false;
         }
     }
 

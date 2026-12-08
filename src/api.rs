@@ -182,8 +182,20 @@ impl OpenSubsonicProvider {
     }
 
     pub async fn get_bytes(&self, url: &str) -> Result<Vec<u8>> {
-        let response = self.client.get(url).send().await?.error_for_status()?;
-        Ok(response.bytes().await?.to_vec())
+        let response = self
+            .client
+            .get(url)
+            .timeout(std::time::Duration::from_secs(30))
+            .send()
+            .await
+            .map_err(reqwest::Error::without_url)?
+            .error_for_status()
+            .map_err(reqwest::Error::without_url)?;
+        Ok(response
+            .bytes()
+            .await
+            .map_err(reqwest::Error::without_url)?
+            .to_vec())
     }
 }
 

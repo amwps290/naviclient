@@ -5,7 +5,7 @@
 
 #[cfg(target_os = "windows")]
 mod imp {
-    use std::sync::OnceLock;
+    use std::sync::atomic::{AtomicIsize, Ordering};
 
     use windows_sys::Win32::Foundation::{
         CloseHandle, GetLastError, ERROR_ALREADY_EXISTS, HANDLE, WAIT_OBJECT_0,
@@ -17,62 +17,69 @@ mod imp {
     const MUTEX_NAME: &str = "Local\\NavidromeClient.SingleInstance";
     const ACTIVATE_EVENT_NAME: &str = "Local\\NavidromeClient.Activate";
 
-    /// 句柄以 `isize` 存储：裸指针（`*mut c_void`）不满足 Send/Sync，无法放入
-    /// `static OnceLock`；句柄本身是指针大小且只在本线程创建/关闭，转为 isize 后
-    /// 天然满足 Send/Sync。使用时再转回 HANDLE。
-    struct Guard {
-        /// 持有互斥体句柄以保持单例锁；Drop 时释放。
-        _mutex: isize,
+    /// 激活事件句柄以 `AtomicIsize` 暴露给主循环轮询；由 `Guard` 负责生命周期。
+    static ACTIVATE_EVENT: AtomicIsize = AtomicIsize::new(0);
+
+    pub(super) struct Guard {
+        mutex: isize,
         activate_event: isize,
     }
 
     impl Drop for Guard {
         fn drop(&mut self) {
+            ACTIVATE_EVENT.store(0, Ordering::Release);
             unsafe {
-                CloseHandle(self._mutex as HANDLE);
-                CloseHandle(self.activate_event as HANDLE);
+                if self.activate_event != 0 {
+                    CloseHandle(self.activate_event as HANDLE);
+                }
+                if self.mutex != 0 {
+                    CloseHandle(self.mutex as HANDLE);
+                }
             }
         }
     }
 
-    static INSTANCE: OnceLock<Guard> = OnceLock::new();
-
-    /// 尝试成为单例；返回是否已有实例在运行。
-    /// 若已有实例，向其发送"激活窗口"信号。
-    pub fn acquire() -> bool {
+    /// 尝试成为单例；若已有实例在运行则通知其激活窗口并返回 `None`。
+    pub(super) fn acquire() -> Option<Guard> {
         unsafe {
             let name = wide(MUTEX_NAME);
             let mutex = CreateMutexW(std::ptr::null(), 0, name.as_ptr());
+            if mutex.is_null() {
+                return Some(Guard {
+                    mutex: 0,
+                    activate_event: 0,
+                });
+            }
             if GetLastError() == ERROR_ALREADY_EXISTS {
                 // 已有实例在运行：触发其激活事件后返回。
-                if !mutex.is_null() {
-                    CloseHandle(mutex);
-                }
+                CloseHandle(mutex);
                 let event_name = wide(ACTIVATE_EVENT_NAME);
                 let event = CreateEventW(std::ptr::null(), 0, 0, event_name.as_ptr());
                 if !event.is_null() {
                     SetEvent(event);
                     CloseHandle(event);
                 }
-                true
+                None
             } else {
                 let event_name = wide(ACTIVATE_EVENT_NAME);
                 let event = CreateEventW(std::ptr::null(), 0, 0, event_name.as_ptr());
-                let _ = INSTANCE.set(Guard {
-                    _mutex: mutex as isize,
-                    activate_event: event as isize,
-                });
-                false
+                let event_raw = if event.is_null() { 0 } else { event as isize };
+                ACTIVATE_EVENT.store(event_raw, Ordering::Release);
+                Some(Guard {
+                    mutex: mutex as isize,
+                    activate_event: event_raw,
+                })
             }
         }
     }
 
     /// 非阻塞检查是否收到"激活窗口"信号；供主循环轮询。
-    pub fn poll_activation() -> bool {
-        let Some(guard) = INSTANCE.get() else {
+    pub(super) fn poll_activation() -> bool {
+        let handle = ACTIVATE_EVENT.load(Ordering::Acquire);
+        if handle == 0 {
             return false;
-        };
-        unsafe { WaitForSingleObject(guard.activate_event as HANDLE, 0) == WAIT_OBJECT_0 }
+        }
+        unsafe { WaitForSingleObject(handle as HANDLE, 0) == WAIT_OBJECT_0 }
     }
 
     fn wide(text: &str) -> Vec<u16> {
@@ -83,24 +90,25 @@ mod imp {
 #[cfg(target_os = "linux")]
 mod imp {
     use std::io::Write;
+    use std::os::unix::fs::PermissionsExt;
     use std::os::unix::net::{UnixListener, UnixStream};
     use std::path::PathBuf;
     use std::sync::atomic::{AtomicBool, Ordering};
-    use std::sync::OnceLock;
     use std::time::Duration;
 
-    struct Guard {
-        socket_path: PathBuf,
+    pub(super) struct Guard {
+        socket_path: Option<PathBuf>,
     }
 
     impl Drop for Guard {
         fn drop(&mut self) {
-            let _ = std::fs::remove_file(&self.socket_path);
+            if let Some(path) = self.socket_path.take() {
+                let _ = std::fs::remove_file(&path);
+            }
         }
     }
 
     static ACTIVATED: AtomicBool = AtomicBool::new(false);
-    static INSTANCE: OnceLock<Guard> = OnceLock::new();
 
     fn socket_path() -> PathBuf {
         if let Ok(runtime) = std::env::var("XDG_RUNTIME_DIR") {
@@ -113,19 +121,19 @@ mod imp {
         std::env::temp_dir().join(format!("navidrome-client-{user}.sock"))
     }
 
-    pub fn acquire() -> bool {
+    pub(super) fn acquire() -> Option<Guard> {
         let path = socket_path();
         if let Ok(mut stream) = UnixStream::connect(&path) {
             let _ = stream.set_write_timeout(Some(Duration::from_millis(500)));
             let _ = stream.write_all(b"activate\n");
-            return true;
+            return None;
         }
-        // Clean up a stale socket left behind after a crash.
+        // Clean up a stale socket left behind after a crash, then bind.
         let _ = std::fs::remove_file(&path);
         let Ok(listener) = UnixListener::bind(&path) else {
-            return false;
+            return Some(Guard { socket_path: None });
         };
-        let _ = INSTANCE.set(Guard { socket_path: path });
+        let _ = std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600));
         let _ = std::thread::Builder::new()
             .name("single-instance-listener".into())
             .spawn(move || {
@@ -135,28 +143,35 @@ mod imp {
                     }
                 }
             });
-        false
+        Some(Guard {
+            socket_path: Some(path),
+        })
     }
 
-    pub fn poll_activation() -> bool {
+    pub(super) fn poll_activation() -> bool {
         ACTIVATED.swap(false, Ordering::AcqRel)
     }
 }
 
 #[cfg(not(any(target_os = "windows", target_os = "linux")))]
 mod imp {
-    pub fn acquire() -> bool {
-        false
+    pub(super) struct Guard;
+
+    pub(super) fn acquire() -> Option<Guard> {
+        Some(Guard)
     }
 
-    pub fn poll_activation() -> bool {
+    pub(super) fn poll_activation() -> bool {
         false
     }
 }
 
-/// 尝试成为单例；返回是否已有实例在运行（已有实例会被通知激活窗口）。
-pub fn acquire() -> bool {
-    imp::acquire()
+/// 持有单实例锁的守卫；Drop 时清理底层互斥体句柄或 Unix socket。
+pub struct SingleInstanceGuard(#[allow(dead_code)] imp::Guard);
+
+/// 尝试成为单例；若已有实例在运行则通知其激活窗口并返回 `None`。
+pub fn acquire() -> Option<SingleInstanceGuard> {
+    imp::acquire().map(SingleInstanceGuard)
 }
 
 /// 检查是否收到"激活窗口"信号（主循环轮询）。

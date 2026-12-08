@@ -130,7 +130,7 @@ impl WebDavClient {
             RANGE,
             HeaderValue::from_str(&format!("bytes=0-{}", TAG_PEEK_BYTES - 1)).ok()?,
         );
-        let response = self
+        let mut response = self
             .http
             .get(url.clone())
             .headers(headers)
@@ -142,12 +142,25 @@ impl WebDavClient {
         if status.as_u16() != 206 && !status.is_success() {
             return None;
         }
-        let bytes = response.bytes().await.ok()?;
-        if bytes.is_empty() || bytes.len() > TAG_PEEK_BYTES * 2 {
+        // Stream at most `TAG_PEEK_BYTES` so servers that ignore `Range` and
+        // respond with `200 OK` never buffer an entire audio file in memory.
+        let mut bytes = Vec::with_capacity(TAG_PEEK_BYTES.min(16 * 1024));
+        while bytes.len() < TAG_PEEK_BYTES {
+            match response.chunk().await {
+                Ok(Some(chunk)) => {
+                    let remaining = TAG_PEEK_BYTES - bytes.len();
+                    let take = chunk.len().min(remaining);
+                    bytes.extend_from_slice(&chunk[..take]);
+                }
+                Ok(None) => break,
+                Err(_) => return None,
+            }
+        }
+        if bytes.is_empty() {
             return None;
         }
         let ext = file_name.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase());
-        parse_tags_from_prefix(bytes.to_vec(), ext.as_deref())
+        parse_tags_from_prefix(bytes, ext.as_deref())
     }
 }
 
@@ -278,9 +291,13 @@ pub(super) fn parse_propfind_xml(xml: &str, request_url: &Url) -> Result<Vec<Dav
         let Ok(resolved_url) = request_url.join(href) else {
             continue;
         };
+        // Reject cross-origin hrefs so Basic Auth credentials are never sent
+        // to another host, and reject paths escaping the requested directory.
+        if resolved_url.origin() != request_url.origin() {
+            continue;
+        }
         let resolved_path = normalize_compare_path(resolved_url.path());
-        // Skip the requested directory itself.
-        if resolved_path == request_path {
+        if !is_descendant_path(&request_path, &resolved_path) {
             continue;
         }
 
@@ -343,6 +360,19 @@ fn child_text_ignore_case<'a>(node: roxmltree::Node<'a, 'a>, local_name: &str) -
 
 fn normalize_compare_path(path: &str) -> String {
     percent_decode(path).trim_end_matches('/').to_string()
+}
+
+fn is_descendant_path(parent: &str, candidate: &str) -> bool {
+    if candidate.is_empty() || candidate == parent {
+        return false;
+    }
+    if parent.is_empty() {
+        candidate.starts_with('/')
+    } else {
+        candidate
+            .strip_prefix(parent)
+            .is_some_and(|rest| rest.starts_with('/'))
+    }
 }
 
 pub(super) fn percent_decode(input: &str) -> String {

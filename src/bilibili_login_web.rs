@@ -80,8 +80,12 @@ struct State {
 }
 type SharedState = Arc<Mutex<State>>;
 
+fn lock_state(state: &SharedState) -> std::sync::MutexGuard<'_, State> {
+    state.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
 fn publish(state: &SharedState, revision: u128, stage: Stage, png: Option<Vec<u8>>) -> bool {
-    let mut state = state.lock().unwrap();
+    let mut state = lock_state(state);
     if state.revision != revision || state.stage == Stage::Cancelled {
         return false;
     }
@@ -118,7 +122,7 @@ fn protocol_message(error: BilibiliError) -> &'static str {
 fn restart(state: &SharedState, client: BilibiliClient, proxy: Option<String>) {
     let revision = rand::random();
     {
-        let mut current = state.lock().unwrap();
+        let mut current = lock_state(state);
         if current.stage == Stage::Complete {
             return;
         }
@@ -189,15 +193,18 @@ fn restart(state: &SharedState, client: BilibiliClient, proxy: Option<String>) {
                 .verify_account(&restored)
                 .await
                 .map_err(protocol_message)?;
-            let old_key = {
-                let mut current = shared.lock().unwrap();
+            let shared_for_save = shared.clone();
+            let source_for_save = source.clone();
+            let verified_for_save = verified.clone();
+            let old_key = tokio::task::spawn_blocking(move || -> Result<Option<String>, &'static str> {
+                let mut current = lock_state(&shared_for_save);
                 if current.revision != revision || current.stage == Stage::Cancelled {
-                    return Ok(());
+                    return Ok(None);
                 }
                 let (next, old_key) = account::prepare_config(
                     &config::load(),
-                    &source,
-                    &verified,
+                    &source_for_save,
+                    &verified_for_save,
                     &restored,
                     staged.key(),
                     proxy,
@@ -207,8 +214,10 @@ fn restart(state: &SharedState, client: BilibiliClient, proxy: Option<String>) {
                 staged.commit();
                 current.stage = Stage::Complete;
                 current.png = None;
-                old_key
-            };
+                Ok(old_key)
+            })
+            .await
+            .map_err(|_| "无法保存账号设置，请重试。")??;
             if let Some(key) = old_key {
                 if crate::secrets::source_credentials::validate_reference(
                     &source,
@@ -227,11 +236,11 @@ fn restart(state: &SharedState, client: BilibiliClient, proxy: Option<String>) {
             publish(&shared, revision, Stage::Failed(message), None);
         }
     });
-    state.lock().unwrap().task = Some(task.abort_handle());
+    lock_state(state).task = Some(task.abort_handle());
 }
 
 fn cancel(state: &SharedState) {
-    let mut current = state.lock().unwrap();
+    let mut current = lock_state(state);
     if current.stage != Stage::Complete {
         current.stage = Stage::Cancelled;
         current.png = None;
@@ -265,11 +274,11 @@ async fn serve(
     let (status, mime, body) = match (method, route) {
         ("GET", Some("")) => (200, "text/html; charset=utf-8", PAGE.as_bytes().to_vec()),
         ("GET", Some("status")) => {
-            let current = state.lock().unwrap();
+            let current = lock_state(&state);
             let body = serde_json::json!({"revision":format!("{:032x}", current.revision), "message": current.stage.message(), "has_qr": current.png.is_some(), "complete": current.stage == Stage::Complete});
             (200, "application/json", body.to_string().into_bytes())
         }
-        ("GET", Some("qr.png")) => match state.lock().unwrap().png.clone() {
+        ("GET", Some("qr.png")) => match lock_state(&state).png.clone() {
             Some(png) => (200, "image/png", png),
             None => (404, "text/plain", Vec::new()),
         },
@@ -283,7 +292,13 @@ async fn serve(
         }
         _ => (404, "text/plain", Vec::new()),
     };
-    let response = format!("HTTP/1.1 {status} OK\r\nContent-Type: {mime}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n", body.len());
+    let reason = match status {
+        200 => "OK",
+        204 => "No Content",
+        404 => "Not Found",
+        _ => "OK",
+    };
+    let response = format!("HTTP/1.1 {status} {reason}\r\nContent-Type: {mime}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n", body.len());
     stream.write_all(response.as_bytes()).await?;
     stream.write_all(&body).await
 }

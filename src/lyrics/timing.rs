@@ -91,6 +91,7 @@ impl Document {
     /// Move the onset boundary, keeping the selected word's end. For adjacent
     /// words the preceding word shares this boundary, so continuous YRC timing
     /// remains editable without introducing overlaps.
+    #[cfg(test)]
     pub fn set_word_start(&mut self, line: usize, segment: usize, requested_ms: u64) -> bool {
         let mut lyrics = self.edited_lyrics();
         let Some(words) = lyrics

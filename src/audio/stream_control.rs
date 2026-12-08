@@ -44,7 +44,11 @@ pub(super) struct DecoderGuard(Arc<StreamControl>);
 
 impl Drop for DecoderGuard {
     fn drop(&mut self) {
-        self.0.state.lock().unwrap().running = false;
+        self.0
+            .state
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .running = false;
         self.0.wake.notify_all();
     }
 }

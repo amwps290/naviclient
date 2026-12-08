@@ -195,3 +195,35 @@ async fn scans_mock_webdav_server_resolves_auth_stream_cover_and_lrc() {
 
     drop(server);
 }
+
+#[test]
+fn propfind_rejects_cross_origin_and_out_of_scope_hrefs() {
+    let xml = r#"<?xml version="1.0" encoding="utf-8"?>
+<D:multistatus xmlns:D="DAV:">
+  <D:response>
+    <D:href>https://evil.example/dav/Music/steal.flac</D:href>
+    <D:propstat><D:prop><D:getcontentlength>100</D:getcontentlength></D:prop></D:propstat>
+  </D:response>
+  <D:response>
+    <D:href>/dav/Other/secret.flac</D:href>
+    <D:propstat><D:prop><D:getcontentlength>100</D:getcontentlength></D:prop></D:propstat>
+  </D:response>
+  <D:response>
+    <D:href>/dav/Music2/sibling.flac</D:href>
+    <D:propstat><D:prop><D:getcontentlength>100</D:getcontentlength></D:prop></D:propstat>
+  </D:response>
+  <D:response>
+    <D:href>../Other/traversal.flac</D:href>
+    <D:propstat><D:prop><D:getcontentlength>100</D:getcontentlength></D:prop></D:propstat>
+  </D:response>
+  <D:response>
+    <D:href>/dav/Music/valid.flac</D:href>
+    <D:propstat><D:prop><D:getcontentlength>200</D:getcontentlength></D:prop></D:propstat>
+  </D:response>
+</D:multistatus>"#;
+
+    let req_url = Url::parse("https://nas.local/dav/Music/").unwrap();
+    let entries = client::parse_propfind_xml(xml, &req_url).unwrap();
+    assert_eq!(entries.len(), 1);
+    assert_eq!(entries[0].file_name, "valid.flac");
+}

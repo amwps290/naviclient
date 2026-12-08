@@ -31,6 +31,7 @@ impl Drop for Pending {
     }
 }
 
+#[derive(Default)]
 pub struct VinylCover {
     source_id: Option<u64>,
     source: Option<Arc<RenderImage>>,
@@ -56,20 +57,6 @@ impl FrozenCover {
             self.phase,
             self.composite.clone(),
         )
-    }
-}
-
-impl Default for VinylCover {
-    fn default() -> Self {
-        Self {
-            source_id: None,
-            source: None,
-            pending: None,
-            failed: false,
-            rotation: Rotation::default(),
-            composite: Default::default(),
-            frozen: None,
-        }
     }
 }
 

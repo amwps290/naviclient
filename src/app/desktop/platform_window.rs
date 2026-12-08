@@ -93,7 +93,7 @@ pub(in crate::app) fn set_click_through(window: &mut Window, enabled: bool) {
         let next = if enabled {
             style | (WS_EX_LAYERED | WS_EX_TRANSPARENT) as isize
         } else {
-            style & !((WS_EX_LAYERED | WS_EX_TRANSPARENT) as isize)
+            style & !(WS_EX_TRANSPARENT as isize)
         };
         SetWindowLongPtrW(hwnd, GWL_EXSTYLE, next);
     }

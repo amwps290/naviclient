@@ -69,11 +69,18 @@ fn main() {
         Err(error) => eprintln!("failed to initialize logging: {error:#}"),
     }
 
-    // 单实例：若已有实例在运行，通知其激活窗口后退出。
-    if std::env::var("NAVI_TEST_MULTI").is_err() && single_instance::acquire() {
-        log::info!("another instance is already running; activating it and exiting");
-        return;
-    }
+    // 单实例：若已有实例在运行，通知其激活窗口后退出；守卫活到进程退出以释放资源。
+    let _single_instance = if std::env::var("NAVI_TEST_MULTI").is_err() {
+        match single_instance::acquire() {
+            Some(guard) => Some(guard),
+            None => {
+                log::info!("another instance is already running; activating it and exiting");
+                return;
+            }
+        }
+    } else {
+        None
+    };
 
     let app_thread = std::thread::Builder::new()
         .name("navidrome-ui".to_string())
