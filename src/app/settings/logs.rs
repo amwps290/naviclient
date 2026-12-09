@@ -317,9 +317,9 @@ impl NavidromeApp {
                         .items_center()
                         .gap_2()
                         .child(
-                            primary_button("open-log-file")
+                            surface_button("open-log-file")
                                 .label(t!("Open log file"))
-                                .compact_action()
+                                .dense_action()
                                 .disabled(!log_file_exists)
                                 .on_click(cx.listener(move |_, _, _, cx| {
                                     cx.open_with_system(&config::log_path());
@@ -328,7 +328,7 @@ impl NavidromeApp {
                         .child(
                             surface_button("open-log-directory")
                                 .label(t!("Open log directory"))
-                                .compact_action()
+                                .dense_action()
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     match crate::logging::open_directory() {
                                         Ok(directory) => cx.open_with_system(&directory),
@@ -342,7 +342,7 @@ impl NavidromeApp {
                         .child(
                             surface_button("copy-logs")
                                 .label(t!("Copy log report"))
-                                .compact_action()
+                                .dense_action()
                                 .on_click(
                                     cx.listener(|this, _, _, cx| this.copy_log_report(cx)),
                                 ),

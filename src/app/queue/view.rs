@@ -153,6 +153,7 @@ impl NavidromeApp {
                                         QueueDrawerTab::History => "queue-tab-history".into(),
                                     },
                                     label: choice.label().into(),
+                                    tooltip: None,
                                     on_click: Box::new(handler),
                                 }
                             })

@@ -139,3 +139,112 @@ fn scans_incremental_persists_favorites_lyrics_and_resolves_local_file() {
     let sub_listing = reloaded_again.folder_listing(&root_listing.folders[0].id);
     assert_eq!(sub_listing.songs.len(), 2);
 }
+
+#[test]
+fn preserves_cached_tracks_when_an_external_root_is_temporarily_unmounted() {
+    let dir = tempfile::tempdir().unwrap();
+    let local_root = dir.path().join("internal");
+    let usb_root = dir.path().join("usb_drive");
+    let data_dir = dir.path().join("data");
+    fs::create_dir_all(&local_root).unwrap();
+    fs::create_dir_all(&usb_root).unwrap();
+
+    write_test_wav(&local_root.join("01 Local Song.wav"));
+    write_test_wav(&usb_root.join("02 External Song.wav"));
+
+    let source_id = SourceId::new(ProviderKind::LocalFolder, "local-multi");
+    let provider = LocalFolderProvider::with_data_dir(
+        source_id.clone(),
+        "Hybrid Local".into(),
+        vec![local_root.clone(), usb_root.clone()],
+        data_dir.clone(),
+    );
+    let initial = provider.rescan().unwrap();
+    assert_eq!(initial.total_tracks, 2);
+    assert!(initial.unavailable_roots.is_empty());
+
+    // Simulate unmounting the external drive by removing its directory.
+    fs::remove_dir_all(&usb_root).unwrap();
+
+    let after_unmount = provider.rescan().unwrap();
+    assert_eq!(after_unmount.total_tracks, 2);
+    assert_eq!(after_unmount.reused_tracks, 2);
+    assert_eq!(after_unmount.unavailable_roots, vec![usb_root.clone()]);
+
+    // Reloading from disk still retains the external drive's cached track.
+    let reloaded = LocalFolderProvider::with_data_dir(
+        source_id,
+        "Hybrid Local".into(),
+        vec![local_root, usb_root],
+        data_dir,
+    );
+    assert_eq!(reloaded.track_count(), 2);
+}
+
+#[test]
+fn decodes_gbk_and_utf16_sibling_lrc_files() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join("music");
+    let data_dir = dir.path().join("data");
+    fs::create_dir_all(&root).unwrap();
+
+    let gbk_wav = root.join("01 - 周杰伦 - 晴天.wav");
+    write_test_wav(&gbk_wav);
+    let (gbk_bytes, _, _) = encoding_rs::GB18030.encode("[00:05.00]故事的小黄花\n[00:10.00]从出生那年就飘着\n");
+    fs::write(gbk_wav.with_extension("lrc"), gbk_bytes.as_ref()).unwrap();
+
+    let utf16_wav = root.join("02 - ZARD - 揺れる想い.wav");
+    write_test_wav(&utf16_wav);
+    let mut utf16_bytes = vec![0xFF_u8, 0xFE];
+    for unit in "[00:01.00]揺れる想い体じゅう感じて\n".encode_utf16() {
+        utf16_bytes.extend_from_slice(&unit.to_le_bytes());
+    }
+    fs::write(utf16_wav.with_extension("lrc"), utf16_bytes).unwrap();
+
+    let provider = LocalFolderProvider::with_data_dir(
+        SourceId::new(ProviderKind::LocalFolder, "local-lrc"),
+        "LRC Test".into(),
+        vec![root],
+        data_dir,
+    );
+    let summary = provider.rescan().unwrap();
+    assert_eq!(summary.total_tracks, 2);
+
+    let songs = provider.folder_listing("").songs;
+    let gbk_song = songs.iter().find(|s| s.title == "晴天").expect("filename parsed title");
+    assert_eq!(gbk_song.artist, "周杰伦");
+    assert_eq!(gbk_song.track, Some(1));
+
+    let gbk_lyrics = provider.lyrics(gbk_song).unwrap();
+    assert!(gbk_lyrics.is_synced());
+    assert_eq!(gbk_lyrics.lines[0].text, "故事的小黄花");
+    assert_eq!(gbk_lyrics.lines[1].text, "从出生那年就飘着");
+
+    let utf16_song = songs.iter().find(|s| s.title == "揺れる想い").expect("utf16 song");
+    assert_eq!(utf16_song.artist, "ZARD");
+    assert_eq!(utf16_song.track, Some(2));
+    let utf16_lyrics = provider.lyrics(utf16_song).unwrap();
+    assert_eq!(utf16_lyrics.lines[0].text, "揺れる想い体じゅう感じて");
+}
+
+#[test]
+fn skips_empty_files_and_excludes_unsupported_opus_files() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join("music");
+    let data_dir = dir.path().join("data");
+    fs::create_dir_all(&root).unwrap();
+
+    write_test_wav(&root.join("Valid Track.wav"));
+    fs::write(root.join("Empty.flac"), b"").unwrap();
+    fs::write(root.join("Unsupported.opus"), b"fake-opus-data").unwrap();
+
+    let provider = LocalFolderProvider::with_data_dir(
+        SourceId::new(ProviderKind::LocalFolder, "local-filter"),
+        "Filter Test".into(),
+        vec![root],
+        data_dir,
+    );
+    let summary = provider.rescan().unwrap();
+    assert_eq!(summary.total_tracks, 1);
+    assert_eq!(summary.skipped_files, 1);
+}

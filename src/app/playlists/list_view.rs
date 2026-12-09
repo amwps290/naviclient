@@ -227,15 +227,29 @@ impl NavidromeApp {
                         h_flex()
                             .items_center()
                             .gap_2()
-                            .when(!bilibili, |this| this.child(
-                                primary_button("new-playlist")
-                                    .label(t!("New playlist"))
-                                    .compact_action()
-                                    .disabled(self.state.playlists.editing() || self.api.is_none())
-                                    .on_click(cx.listener(|this, _, window, cx| {
-                                        this.name_playlist(None, vec![], window, cx)
-                                    })),
-                            ))
+                            .when(!bilibili, |this| {
+                                let p = palette(cx);
+                                let dark = cx.theme().is_dark();
+                                this.child(
+                                    Button::new("new-playlist")
+                                        .icon(KitIcon::Plus)
+                                        .accessibility_label(t!("New playlist"))
+                                        .tooltip(t!("New playlist"))
+                                        .custom(soft_toggle_style(true, cx))
+                                        .selected(true)
+                                        .small()
+                                        .w(px(tokens::ICON_BUTTON_SM))
+                                        .h(px(tokens::ICON_BUTTON_SM))
+                                        .rounded_full()
+                                        .border_1()
+                                        .border_color(p.brand.opacity(if dark { 0.30 } else { 0.20 }))
+                                        .cursor_pointer()
+                                        .disabled(self.state.playlists.editing() || self.api.is_none())
+                                        .on_click(cx.listener(|this, _, window, cx| {
+                                            this.name_playlist(None, vec![], window, cx)
+                                        })),
+                                )
+                            })
                             .when(!bilibili, |this| this.child(
                                 surface_button("import-playlist")
                                     .label(t!("Import playlist"))

@@ -73,6 +73,7 @@ impl SegmentedStyle {
 pub(in crate::app) struct SegmentedItem {
     pub(in crate::app) id: ElementId,
     pub(in crate::app) label: SharedString,
+    pub(in crate::app) tooltip: Option<SharedString>,
     pub(in crate::app) on_click: Box<dyn Fn(&ClickEvent, &mut Window, &mut App) + 'static>,
 }
 
@@ -148,6 +149,9 @@ pub(in crate::app) fn sliding_segmented_control(
                 .text_color(if active { p.brand } else { p.text_secondary })
                 .when(!active, |this| {
                     this.hover(move |s| s.bg(hover_bg).text_color(p.text))
+                })
+                .when_some(item.tooltip, |this, tip| {
+                    this.tooltip(move |window, cx| Tooltip::new(tip.clone()).build(window, cx))
                 })
                 .on_click(move |event, window, cx| on_click(event, window, cx))
                 .child(div().truncate().child(item.label))

@@ -33,6 +33,7 @@ impl NavidromeApp {
             cards.push(self.render_daily_mix_card(compact, cx));
         }
 
+        let browsing_local = self.browsing_local_folder();
         v_flex()
             .gap(px(tokens::SECTION_GAP))
             .child(
@@ -42,8 +43,9 @@ impl NavidromeApp {
                     .child(hero_shelf(cards)),
             )
             .when(
-                !recent_preview.is_empty()
-                    || self.state.home_albums.loading(HomeAlbumSection::Recent),
+                !browsing_local
+                    && (!recent_preview.is_empty()
+                        || self.state.home_albums.loading(HomeAlbumSection::Recent)),
                 |this| {
                     this.child(self.render_home_primary_section(
                         t!("Recently played"),
@@ -59,21 +61,23 @@ impl NavidromeApp {
                     ))
                 },
             )
-            .child(self.render_home_section(
-                "frequent",
-                t!("Frequently played"),
-                || {
-                    self.render_home_album_content(
+            .when(!browsing_local, |this| {
+                this.child(self.render_home_section(
                     "frequent",
-                    frequent_preview,
-                    self.state.home_albums.loading(HomeAlbumSection::Frequent),
-                    t!("Nothing frequently played yet — your most-played albums will appear here."),
+                    t!("Frequently played"),
+                    || {
+                        self.render_home_album_content(
+                            "frequent",
+                            frequent_preview,
+                            self.state.home_albums.loading(HomeAlbumSection::Frequent),
+                            t!("Nothing frequently played yet — your most-played albums will appear here."),
+                            cx,
+                            window,
+                        )
+                    },
                     cx,
-                    window,
-                )
-                },
-                cx,
-            ))
+                ))
+            })
             .child(self.render_home_section(
                 "newest",
                 t!("Newest albums"),

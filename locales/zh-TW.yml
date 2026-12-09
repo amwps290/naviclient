@@ -960,3 +960,6 @@
 "Show translation or the next lyric line below the active line.": "在目前歌詞下方同時顯示譯文或下一句歌詞。"
 "Two-line display": "雙行顯示"
 "Unlock desktop lyrics": "解鎖桌面歌詞"
+"Local libraries": "本地音樂庫"
+"Network sources": "網路音樂來源"
+"%{total} starred items in your local library": "本地曲庫中共有 %{total} 項收藏"

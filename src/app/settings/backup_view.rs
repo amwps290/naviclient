@@ -109,10 +109,10 @@ impl NavidromeApp {
                         .gap_2()
                         .flex_wrap()
                         .child(
-                            primary_button("export-backup-btn")
+                            surface_button("export-backup-btn")
                                 .icon(AppIcon::Download)
                                 .label(t!("Export backup…"))
-                                .compact_action()
+                                .dense_action()
                                 .disabled(!sel.any())
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     this.prompt_export_backup(cx);
@@ -121,7 +121,7 @@ impl NavidromeApp {
                         .child(
                             surface_button("restore-backup-merge-btn")
                                 .label(t!("Restore (merge)…"))
-                                .compact_action()
+                                .dense_action()
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     this.prompt_restore_backup(RestoreMode::Merge, cx);
                                 })),
@@ -129,7 +129,7 @@ impl NavidromeApp {
                         .child(
                             ghost_button("restore-backup-overwrite-btn")
                                 .label(t!("Restore (overwrite)…"))
-                                .compact_action()
+                                .dense_action()
                                 .text_color(cx.theme().danger)
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     this.prompt_restore_backup(RestoreMode::Overwrite, cx);

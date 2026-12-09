@@ -51,6 +51,9 @@ fn parse_text_lyrics(text: &str) -> Lyrics {
 }
 
 fn decode_text_bytes(bytes: &[u8]) -> String {
+    if bytes.starts_with(&[0xEF, 0xBB, 0xBF]) {
+        return String::from_utf8_lossy(&bytes[3..]).into_owned();
+    }
     if bytes.starts_with(&[0xFF, 0xFE]) {
         let units: Vec<u16> = bytes[2..]
             .chunks_exact(2)
@@ -65,5 +68,10 @@ fn decode_text_bytes(bytes: &[u8]) -> String {
             .collect();
         return String::from_utf16_lossy(&units);
     }
-    String::from_utf8_lossy(bytes).into_owned()
+    if let Ok(utf8) = std::str::from_utf8(bytes) {
+        return utf8.to_string();
+    }
+    // Fall back to GB18030 (superset of GBK/GB2312) for legacy Chinese `.lrc` files.
+    let (decoded, _, _) = encoding_rs::GB18030.decode(bytes);
+    decoded.into_owned()
 }

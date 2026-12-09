@@ -87,25 +87,25 @@ pub(in crate::app) trait ButtonExt {
 
 impl ButtonExt for Button {
     fn dense_action(self) -> Self {
-        self.h(px(28.0))
+        self.h(px(26.0))
             .px_2p5()
-            .text_size(px(12.5))
+            .text_size(px(12.0))
             .font_weight(FontWeight::MEDIUM)
             .cursor_pointer()
     }
 
     fn compact_action(self) -> Self {
-        self.h(px(34.0))
-            .px_3p5()
-            .text_size(px(13.5))
+        self.h(px(30.0))
+            .px_3()
+            .text_size(px(12.5))
             .font_weight(FontWeight::MEDIUM)
             .cursor_pointer()
     }
 
     fn dialog_action(self) -> Self {
-        self.h(px(36.0))
-            .px(px(18.0))
-            .text_size(px(14.0))
+        self.h(px(34.0))
+            .px_4()
+            .text_size(px(13.0))
             .font_weight(FontWeight::MEDIUM)
             .cursor_pointer()
     }
@@ -260,11 +260,11 @@ pub(in crate::app) fn pill_filter_button(
         })
 }
 
-/// Utility / form primary action button (10px radius, medium weight).
+/// Utility / form primary action button (8px radius, medium weight).
 pub(in crate::app) fn primary_button(id: impl Into<ElementId>) -> Button {
     Button::new(id)
         .primary()
-        .rounded(px(radius::BUTTON))
+        .rounded(px(radius::CONTROL))
         .font_weight(FontWeight::MEDIUM)
         .cursor_pointer()
 }
@@ -275,16 +275,23 @@ pub(in crate::app) fn primary_button(id: impl Into<ElementId>) -> Button {
 /// cleanly without inheriting `input_background` page gray.
 pub(in crate::app) fn surface_button(id: impl Into<ElementId>) -> Button {
     Button::new(id)
-        .rounded(px(radius::BUTTON))
+        .rounded(px(radius::CONTROL))
         .font_weight(FontWeight::MEDIUM)
+        .shadow(vec![box_shadow(
+            px(0.0),
+            px(1.0),
+            px(2.0),
+            px(0.0),
+            hsla(0.0, 0.0, 0.0, 0.045),
+        )])
         .cursor_pointer()
 }
 
-/// Utility / form quiet ghost text button (10px radius, medium weight).
+/// Utility / form quiet ghost text button (8px radius, medium weight).
 pub(in crate::app) fn ghost_button(id: impl Into<ElementId>) -> Button {
     Button::new(id)
         .ghost()
-        .rounded(px(radius::BUTTON))
+        .rounded(px(radius::CONTROL))
         .font_weight(FontWeight::MEDIUM)
         .cursor_pointer()
 }
@@ -293,7 +300,7 @@ pub(in crate::app) fn ghost_button(id: impl Into<ElementId>) -> Button {
 pub(in crate::app) fn danger_button(id: impl Into<ElementId>) -> Button {
     Button::new(id)
         .danger()
-        .rounded(px(radius::BUTTON))
+        .rounded(px(radius::CONTROL))
         .font_weight(FontWeight::MEDIUM)
         .cursor_pointer()
 }
@@ -303,7 +310,7 @@ pub(in crate::app) fn danger_surface_button(id: impl Into<ElementId>) -> Button 
     Button::new(id)
         .danger()
         .outline()
-        .rounded(px(radius::BUTTON))
+        .rounded(px(radius::CONTROL))
         .font_weight(FontWeight::MEDIUM)
         .cursor_pointer()
 }

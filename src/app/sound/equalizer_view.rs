@@ -110,6 +110,7 @@ impl NavidromeApp {
                                                     ))
                                                     .into(),
                                                     label: label.into(),
+                                                    tooltip: None,
                                                     on_click: Box::new(move |_, _, cx| {
                                                         let _ = app.update(cx, |this, cx| {
                                                             this.set_eq_enabled(enable, cx);

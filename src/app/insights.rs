@@ -113,6 +113,7 @@ impl NavidromeApp {
                 SegmentedItem {
                     id: SharedString::from(format!("insights-range-{}", range.id())).into(),
                     label: range_label(range).into(),
+                    tooltip: None,
                     on_click: Box::new(handler),
                 }
             })

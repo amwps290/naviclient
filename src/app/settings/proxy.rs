@@ -206,6 +206,31 @@ impl NavidromeApp {
             .complete(&proxy, request, result);
     }
 
+    pub(in crate::app) fn render_add_proxy_icon_button(
+        &self,
+        cx: &Context<Self>,
+    ) -> gpui_kit::AnyElement {
+        let p = palette(cx);
+        let dark = cx.theme().is_dark();
+        Button::new("add-proxy")
+            .icon(KitIcon::Plus)
+            .accessibility_label(t!("Add proxy"))
+            .tooltip(t!("Add proxy"))
+            .custom(soft_toggle_style(true, cx))
+            .selected(true)
+            .small()
+            .w(px(tokens::ICON_BUTTON_XS))
+            .h(px(tokens::ICON_BUTTON_XS))
+            .rounded_full()
+            .border_1()
+            .border_color(p.brand.opacity(if dark { 0.30 } else { 0.20 }))
+            .cursor_pointer()
+            .on_click(cx.listener(|this, _, window, cx| {
+                this.open_proxy_dialog(None, window, cx);
+            }))
+            .into_any_element()
+    }
+
     pub(in crate::app) fn render_proxy_settings(&self, cx: &Context<Self>) -> gpui_kit::AnyElement {
         let proxies = &self.config.network.proxies;
         let mut list_card = settings_card(cx);
@@ -272,15 +297,6 @@ impl NavidromeApp {
                                 t!("New music sources use the system proxy. Choose a saved proxy or a direct connection for each source in its menu."),
                                 cx,
                             )),
-                    )
-                    .child(
-                        primary_button("add-proxy")
-                            .label(t!("Add proxy"))
-                            .icon(KitIcon::Plus)
-                            .compact_action()
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                this.open_proxy_dialog(None, window, cx);
-                            })),
                     ),
             )
             .child(list_card)

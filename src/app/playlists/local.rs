@@ -884,14 +884,25 @@ impl NavidromeApp {
                         h_flex()
                             .items_center()
                             .gap_2()
-                            .child(
-                                primary_button("new-local-playlist")
-                                    .label(t!("New local playlist"))
-                                    .compact_action()
+                            .child({
+                                let dark = cx.theme().is_dark();
+                                Button::new("new-local-playlist")
+                                    .icon(KitIcon::Plus)
+                                    .accessibility_label(t!("New local playlist"))
+                                    .tooltip(t!("New local playlist"))
+                                    .custom(soft_toggle_style(true, cx))
+                                    .selected(true)
+                                    .small()
+                                    .w(px(tokens::ICON_BUTTON_SM))
+                                    .h(px(tokens::ICON_BUTTON_SM))
+                                    .rounded_full()
+                                    .border_1()
+                                    .border_color(p.brand.opacity(if dark { 0.30 } else { 0.20 }))
+                                    .cursor_pointer()
                                     .on_click(cx.listener(|this, _, window, cx| {
                                         this.name_local_playlist(None, vec![], window, cx);
-                                    })),
-                            )
+                                    }))
+                            })
                             .child(
                                 surface_button("import-m3u8-playlist")
                                     .label(t!("Import .m3u8"))

@@ -21,22 +21,32 @@ impl NavidromeApp {
             SettingsSection::Shortcuts => vec![self.render_shortcut_settings(cx)],
             SettingsSection::Logs => vec![self.render_log_settings(cx)],
         };
+        let header_action: Option<gpui_kit::AnyElement> = match section {
+            SettingsSection::Sources => Some(self.render_add_source_icon_button(cx)),
+            SettingsSection::Proxies => Some(self.render_add_proxy_icon_button(cx)),
+            _ => None,
+        };
         v_flex()
             .w_full()
             .max_w(px(760.0))
             .gap_5()
             .pb_4()
             .child(
-                div()
+                h_flex()
+                    .w_full()
                     .pb_3()
                     .pr_10()
+                    .items_center()
+                    .justify_between()
+                    .gap_2()
                     .border_b_1()
                     .border_color(if dark {
                         hsla(0.0, 0.0, 1.0, 0.07)
                     } else {
                         p.border.opacity(0.65)
                     })
-                    .child(serif_heading(presentation.title, 22.0, cx)),
+                    .child(serif_heading(presentation.title, 22.0, cx))
+                    .when_some(header_action, |row, action| row.child(action)),
             )
             .children(content)
             .into_any_element()

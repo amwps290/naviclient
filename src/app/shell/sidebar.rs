@@ -62,6 +62,8 @@ impl NavidromeApp {
                 cx,
             );
         }
+        let is_local = self.browsing_local_folder();
+        let is_webdav = self.browsing_webdav();
         v_flex()
             .w(px(layout.sidebar_width))
             .h_full()
@@ -69,6 +71,40 @@ impl NavidromeApp {
             .gap_1()
             .when(collapsed, |this| this.p_2())
             .when(!collapsed, |this| this.p_3())
+            .when(!collapsed && (is_local || is_webdav), |this| {
+                let p = palette(cx);
+                let (badge_icon, badge_label) = if is_local {
+                    (AppIcon::Folder, t!("Local music").to_string())
+                } else {
+                    (AppIcon::Cloud, "WebDAV".to_string())
+                };
+                this.child(
+                    h_flex()
+                        .w_full()
+                        .px_2p5()
+                        .py_1()
+                        .mb_1()
+                        .gap_1p5()
+                        .items_center()
+                        .rounded(px(tokens::radius::CONTROL))
+                        .bg(p.brand_soft.opacity(0.65))
+                        .child(
+                            Icon::new(badge_icon)
+                                .with_size(px(12.0))
+                                .text_color(p.brand),
+                        )
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .text_size(px(11.0))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_color(p.brand)
+                                .truncate()
+                                .child(badge_label),
+                        ),
+                )
+            })
             .child(self.nav_button(View::Home, None, collapsed, cx))
             .child(self.nav_button(
                 View::Favorites,
@@ -414,7 +450,12 @@ impl NavidromeApp {
                                 Tooltip::new(tooltip.clone()).build(window, cx)
                             })
                             .hover(|style| style.bg(p.sunken))
-                            .child(
+                            .child(if self.browsing_local_folder() {
+                                Icon::new(AppIcon::Folder)
+                                    .with_size(px(13.0))
+                                    .text_color(if connected { p.brand } else { p.text_muted })
+                                    .into_any_element()
+                            } else {
                                 div()
                                     .flex_none()
                                     .size(px(7.0))
@@ -425,8 +466,9 @@ impl NavidromeApp {
                                         p.online
                                     } else {
                                         p.text_muted
-                                    }),
-                            )
+                                    })
+                                    .into_any_element()
+                            })
                             .child(
                                 div()
                                     .min_w_0()

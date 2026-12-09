@@ -4786,6 +4786,7 @@ dependencies = [
  "cpal",
  "directories",
  "embed-resource",
+ "encoding_rs",
  "env_logger",
  "gpui-kit",
  "gpui-pre",

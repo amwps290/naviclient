@@ -10,97 +10,161 @@ use crate::source::{ProviderKind, SourceId, SourceProfile};
 use gpui_kit::component::menu::{PopupMenu, PopupMenuItem};
 
 impl NavidromeApp {
-    pub(in crate::app) fn render_source_settings(
+    pub(in crate::app) fn render_add_source_icon_button(
         &self,
         cx: &Context<Self>,
     ) -> gpui_kit::AnyElement {
         let app = cx.entity().downgrade();
-        let rows: Vec<_> = self
-            .config
-            .sources
-            .iter()
-            .filter_map(|profile| self.render_source_row(profile, cx))
-            .collect();
-        let empty = rows.is_empty();
-        let mut list_card = settings_card(cx);
-        if empty {
-            list_card = list_card.child(
-                v_flex()
-                    .py_10()
-                    .px_6()
-                    .gap_2()
-                    .items_center()
-                    .child(
-                        Icon::new(AppIcon::Server)
-                            .with_size(px(26.0))
-                            .text_color(palette(cx).text_muted),
+        let p = palette(cx);
+        let dark = cx.theme().is_dark();
+        Button::new("add-music-source")
+            .icon(KitIcon::Plus)
+            .accessibility_label(t!("Add music source"))
+            .tooltip(t!("Add music source"))
+            .custom(soft_toggle_style(true, cx))
+            .selected(true)
+            .small()
+            .w(px(tokens::ICON_BUTTON_XS))
+            .h(px(tokens::ICON_BUTTON_XS))
+            .rounded_full()
+            .border_1()
+            .border_color(p.brand.opacity(if dark { 0.30 } else { 0.20 }))
+            .cursor_pointer()
+            .dropdown_menu(move |menu, _, cx| {
+                app.update(cx, |_, cx| {
+                    menu.item(
+                        PopupMenuItem::new("Navidrome / OpenSubsonic")
+                            .icon(AppIcon::Server)
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.open_server_dialog(None, window, cx);
+                            })),
                     )
-                    .child(
-                        div()
-                            .text_sm()
-                            .text_center()
-                            .text_color(palette(cx).text_secondary)
-                            .child(t!(
-                                "Add a Navidrome server or a Bilibili account to start listening."
-                            )),
-                    ),
-            );
-        } else {
-            for (index, row) in rows.into_iter().enumerate() {
-                if index > 0 {
-                    list_card = list_card.child(settings_divider(cx));
+                    .item(
+                        PopupMenuItem::new(t!("Bilibili favorites"))
+                            .icon(AppIcon::Video)
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.open_bilibili_login(None, window, cx);
+                            })),
+                    )
+                    .item(
+                        PopupMenuItem::new(t!("Local music folder"))
+                            .icon(AppIcon::Folder)
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.open_local_folder_dialog(None, window, cx);
+                            })),
+                    )
+                    .item(
+                        PopupMenuItem::new(t!("WebDAV / Alist storage"))
+                            .icon(AppIcon::Cloud)
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.open_webdav_dialog(None, window, cx);
+                            })),
+                    )
+                })
+                .expect("app owns source menu")
+            })
+            .into_any_element()
+    }
+
+    pub(in crate::app) fn render_source_settings(
+        &self,
+        cx: &Context<Self>,
+    ) -> gpui_kit::AnyElement {
+        let mut local_rows = Vec::new();
+        let mut network_rows = Vec::new();
+        for profile in &self.config.sources {
+            if let Some(row) = self.render_source_row(profile, cx) {
+                if matches!(profile, SourceProfile::LocalFolder { .. }) {
+                    local_rows.push(row);
+                } else {
+                    network_rows.push(row);
                 }
-                list_card = list_card.child(row);
             }
         }
 
-        v_flex()
-            .w_full()
-            .gap_3()
-            .child(
-                h_flex().justify_end().child(
-                    primary_button("add-music-source")
-                        .label(t!("Add music source"))
-                        .icon(KitIcon::Plus)
-                        .dropdown_caret(true)
-                        .compact_action()
-                        .dropdown_menu(move |menu, _, cx| {
-                            app.update(cx, |_, cx| {
-                                menu.item(
-                                    PopupMenuItem::new("Navidrome / OpenSubsonic")
-                                        .icon(AppIcon::Server)
-                                        .on_click(cx.listener(|this, _, window, cx| {
-                                            this.open_server_dialog(None, window, cx);
-                                        })),
-                                )
-                                .item(
-                                    PopupMenuItem::new(t!("Bilibili favorites"))
-                                        .icon(AppIcon::Video)
-                                        .on_click(cx.listener(|this, _, window, cx| {
-                                            this.open_bilibili_login(None, window, cx);
-                                        })),
-                                )
-                                .item(
-                                    PopupMenuItem::new(t!("Local music folder"))
-                                        .icon(AppIcon::Folder)
-                                        .on_click(cx.listener(|this, _, window, cx| {
-                                            this.open_local_folder_dialog(None, window, cx);
-                                        })),
-                                )
-                                .item(
-                                    PopupMenuItem::new(t!("WebDAV / Alist storage"))
-                                        .icon(AppIcon::Cloud)
-                                        .on_click(cx.listener(|this, _, window, cx| {
-                                            this.open_webdav_dialog(None, window, cx);
-                                        })),
-                                )
-                            })
-                            .expect("app owns source menu")
-                        }),
+        let build_group_card = |rows: Vec<gpui_kit::AnyElement>, cx: &App| {
+            let mut card = settings_card(cx);
+            for (index, row) in rows.into_iter().enumerate() {
+                if index > 0 {
+                    card = card.child(settings_divider(cx));
+                }
+                card = card.child(row);
+            }
+            card
+        };
+
+        let group_label = |icon: AppIcon, title: String, cx: &App| {
+            let p = palette(cx);
+            h_flex()
+                .items_center()
+                .gap_1p5()
+                .px_1()
+                .child(Icon::new(icon).with_size(px(13.0)).text_color(p.text_muted))
+                .child(
+                    div()
+                        .text_xs()
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(p.text_muted)
+                        .child(title),
+                )
+        };
+
+        let mut content = v_flex().w_full().gap_4();
+
+        if local_rows.is_empty() && network_rows.is_empty() {
+            content = content.child(
+                settings_card(cx).child(
+                    v_flex()
+                        .py_10()
+                        .px_6()
+                        .gap_2()
+                        .items_center()
+                        .child(
+                            Icon::new(AppIcon::Server)
+                                .with_size(px(26.0))
+                                .text_color(palette(cx).text_muted),
+                        )
+                        .child(
+                            div()
+                                .text_sm()
+                                .text_center()
+                                .text_color(palette(cx).text_secondary)
+                                .child(t!(
+                                    "Add a Navidrome server or a Bilibili account to start listening."
+                                )),
+                        ),
                 ),
-            )
-            .child(list_card)
-            .into_any_element()
+            );
+        } else {
+            if !local_rows.is_empty() {
+                content = content.child(
+                    v_flex()
+                        .w_full()
+                        .gap_2()
+                        .child(group_label(
+                            AppIcon::Folder,
+                            t!("Local libraries").to_string(),
+                            cx,
+                        ))
+                        .child(build_group_card(local_rows, cx)),
+                );
+            }
+            if !network_rows.is_empty() {
+                content = content.child(
+                    v_flex()
+                        .w_full()
+                        .gap_2()
+                        .child(group_label(
+                            AppIcon::Server,
+                            t!("Network sources").to_string(),
+                            cx,
+                        ))
+                        .child(build_group_card(network_rows, cx)),
+                );
+            }
+        }
+
+        content.into_any_element()
     }
 
     fn source_row_state(&self, profile: &SourceProfile) -> Option<SourceRow> {

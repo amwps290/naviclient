@@ -3,6 +3,9 @@
 use super::components::{settings_group, settings_row, settings_row_with_help};
 use crate::app::playback::display::format_file_size;
 use crate::app::prelude::*;
+use crate::app::widgets::segmented_pill::{
+    sliding_segmented_control, SegmentedItem, SegmentedStyle,
+};
 use gpui_kit::component::menu::PopupMenuItem;
 
 const AUDIO_CACHE_LIMIT_OPTIONS_MB: [u64; 5] = [512, 1024, 2048, 4096, 8192];
@@ -73,7 +76,7 @@ impl NavidromeApp {
                     .child(
                         surface_button("open-cache-directory")
                             .label(t!("Open folder"))
-                            .compact_action()
+                            .dense_action()
                             .on_click(cx.listener(|this, _, _, cx| {
                                 let dir = config::audio_cache_dir(&this.config);
                                 if let Err(error) = config::prepare_audio_cache_dir(&this.config) {
@@ -90,7 +93,7 @@ impl NavidromeApp {
                     .child(
                         surface_button("choose-cache-directory")
                             .label(t!("Choose folder"))
-                            .compact_action()
+                            .dense_action()
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.choose_cache_directory(cx);
                             })),
@@ -98,7 +101,7 @@ impl NavidromeApp {
                     .child(
                         ghost_button("reset-cache-directory")
                             .label(t!("Use default"))
-                            .compact_action()
+                            .dense_action()
                             .disabled(self.config.cache_dir.is_none())
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.apply_cache_directory(None);
@@ -433,31 +436,31 @@ impl NavidromeApp {
     }
 
     fn render_normalization_settings(&self, cx: &Context<Self>) -> gpui_kit::AnyElement {
-        let app = cx.entity().downgrade();
-        let picker = surface_button("volume-normalization-select")
-            .w(px(220.0))
-            .justify_between()
-            .label(self.config.volume_normalization.label())
-            .tooltip(self.config.volume_normalization.tooltip())
-            .dropdown_caret(true)
-            .compact_action()
-            .dropdown_menu(move |menu, _, cx| {
-                app.update(cx, |this, cx| {
-                    let mut menu = menu;
-                    for mode in VolumeNormalization::ALL {
-                        menu = menu.item(
-                            PopupMenuItem::new(mode.label())
-                                .checked(this.config.volume_normalization == mode)
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    this.set_volume_normalization(mode, cx);
-                                })),
-                        );
-                    }
-                    menu
-                })
-                .expect("app owns volume normalization menu")
+        let selected = VolumeNormalization::ALL
+            .iter()
+            .position(|&m| m == self.config.volume_normalization)
+            .unwrap_or(0);
+        let items = VolumeNormalization::ALL
+            .into_iter()
+            .map(|mode| {
+                let handler = cx.listener(move |this, _, _, cx| {
+                    this.set_volume_normalization(mode, cx);
+                });
+                SegmentedItem {
+                    id: SharedString::from(format!("volume-norm-{mode:?}")).into(),
+                    label: mode.label().into(),
+                    tooltip: Some(mode.tooltip().into()),
+                    on_click: Box::new(handler),
+                }
             })
-            .into_any_element();
+            .collect();
+        let picker = sliding_segmented_control(
+            "settings-volume-norm-spring",
+            items,
+            selected,
+            SegmentedStyle::subtle(26.0, 68.0, 12.0, cx),
+            cx,
+        );
 
         let row = settings_row_with_help(
             t!("Volume normalization"),

@@ -24,10 +24,17 @@ impl NavidromeApp {
                         .gap_3()
                         .child(div().flex_1().child(self.page_header(
                             t!("Favorites"),
-                            t!(
-                                "%{total} starred items from your Navidrome library",
-                                total = total
-                            ),
+                            if self.browsing_local_folder() {
+                                t!(
+                                    "%{total} starred items in your local library",
+                                    total = total
+                                )
+                            } else {
+                                t!(
+                                    "%{total} starred items from your Navidrome library",
+                                    total = total
+                                )
+                            },
                             cx,
                         )))
                         .child(self.header_refresh_button(

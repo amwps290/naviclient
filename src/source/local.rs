@@ -107,6 +107,14 @@ impl LocalFolderProvider {
             .map(|guard| guard.clone())
             .unwrap_or_default();
         let (updated, summary) = scan_roots(&self.id, &self.roots, &existing);
+        if !summary.unavailable_roots.is_empty() {
+            log::warn!(
+                "local library {}: {} configured folder(s) unavailable on disk; preserved {} cached track(s)",
+                self.id.profile_id,
+                summary.unavailable_roots.len(),
+                summary.reused_tracks
+            );
+        }
         if let Err(error) = updated.save(&self.data_dir.join("library-index.json")) {
             log::warn!(
                 "failed to save local library index for {}: {error:#}",
@@ -347,12 +355,13 @@ impl LocalFolderProvider {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ScanSummary {
     pub total_tracks: usize,
     pub parsed_tracks: usize,
     pub reused_tracks: usize,
     pub skipped_files: usize,
+    pub unavailable_roots: Vec<PathBuf>,
 }
 
 pub(crate) fn mime_for_path(path: &Path) -> Option<&'static str> {

@@ -79,6 +79,14 @@ impl LocalLibraryIndex {
         self.tracks_by_path.get(path)
     }
 
+    pub(super) fn tracks_under_root(&self, root: &Path) -> Vec<IndexedTrack> {
+        self.tracks
+            .iter()
+            .filter(|track| track.file_path.starts_with(root))
+            .cloned()
+            .collect()
+    }
+
     pub(super) fn track_count(&self) -> usize {
         self.tracks.len()
     }

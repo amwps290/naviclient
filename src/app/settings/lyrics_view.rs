@@ -157,41 +157,72 @@ impl NavidromeApp {
                 ),
                 settings_row(
                     t!("Overlay font size"),
-                    Some(t!("%{size} px", size = overlay.font_size).into()),
-                    h_flex()
-                        .items_center()
-                        .gap_1p5()
-                        .child(
-                            surface_button("settings-overlay-font-smaller")
-                                .label("A-")
-                                .compact_action()
-                                .disabled(
-                                    overlay.font_size
-                                        <= crate::app::player::overlay_lyrics::OVERLAY_MIN_FONT,
-                                )
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.adjust_overlay_lyrics_font(
-                                        -crate::app::player::overlay_lyrics::OVERLAY_FONT_STEP,
-                                        cx,
-                                    );
-                                })),
-                        )
-                        .child(
-                            surface_button("settings-overlay-font-larger")
-                                .label("A+")
-                                .compact_action()
-                                .disabled(
-                                    overlay.font_size
-                                        >= crate::app::player::overlay_lyrics::OVERLAY_MAX_FONT,
-                                )
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.adjust_overlay_lyrics_font(
-                                        crate::app::player::overlay_lyrics::OVERLAY_FONT_STEP,
-                                        cx,
-                                    );
-                                })),
-                        )
-                        .into_any_element(),
+                    None,
+                    {
+                        let p = palette(cx);
+                        let dark = cx.theme().is_dark();
+                        let pill_bg = if dark {
+                            hsla(0.0, 0.0, 1.0, 0.04)
+                        } else {
+                            p.raised.opacity(0.9)
+                        };
+                        let pill_border = if dark {
+                            hsla(0.0, 0.0, 1.0, 0.09)
+                        } else {
+                            p.border.opacity(0.85)
+                        };
+                        h_flex()
+                            .items_center()
+                            .p_0p5()
+                            .gap_0p5()
+                            .rounded_full()
+                            .bg(pill_bg)
+                            .border_1()
+                            .border_color(pill_border)
+                            .child(
+                                ghost_button("settings-overlay-font-smaller")
+                                    .label("A-")
+                                    .dense_action()
+                                    .rounded_full()
+                                    .disabled(
+                                        overlay.font_size
+                                            <= crate::app::player::overlay_lyrics::OVERLAY_MIN_FONT,
+                                    )
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.adjust_overlay_lyrics_font(
+                                            -crate::app::player::overlay_lyrics::OVERLAY_FONT_STEP,
+                                            cx,
+                                        );
+                                    })),
+                            )
+                            .child(
+                                div()
+                                    .min_w(px(52.0))
+                                    .text_center()
+                                    .text_xs()
+                                    .font_family(cx.theme().mono_font_family.clone())
+                                    .font_weight(FontWeight::MEDIUM)
+                                    .text_color(p.text)
+                                    .child(t!("%{size} px", size = overlay.font_size)),
+                            )
+                            .child(
+                                ghost_button("settings-overlay-font-larger")
+                                    .label("A+")
+                                    .dense_action()
+                                    .rounded_full()
+                                    .disabled(
+                                        overlay.font_size
+                                            >= crate::app::player::overlay_lyrics::OVERLAY_MAX_FONT,
+                                    )
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.adjust_overlay_lyrics_font(
+                                            crate::app::player::overlay_lyrics::OVERLAY_FONT_STEP,
+                                            cx,
+                                        );
+                                    })),
+                            )
+                            .into_any_element()
+                    },
                     cx,
                 ),
             ],

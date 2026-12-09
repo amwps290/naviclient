@@ -15,8 +15,10 @@ use super::{mime_for_path, ScanSummary};
 use crate::models::Song;
 use crate::source::SourceId;
 
+// Keep aligned with decoders enabled in `rodio`/symphonia (local files cannot be transcoded
+// server-side, so undecodable `.opus` files are intentionally excluded).
 const SUPPORTED_EXTENSIONS: &[&str] = &[
-    "mp3", "flac", "ogg", "oga", "opus", "m4a", "mp4", "aac", "alac", "wav", "aif", "aiff",
+    "mp3", "flac", "ogg", "oga", "m4a", "mp4", "aac", "alac", "wav", "aif", "aiff",
 ];
 
 const FOLDER_COVER_NAMES: &[&str] = &[
@@ -42,6 +44,14 @@ pub(super) fn scan_roots(
 
     for root in roots {
         if !root.is_dir() {
+            // Preserve previously indexed tracks under temporarily disconnected/unmounted
+            // folders (e.g. external drives or SMB mounts) instead of wiping the library.
+            summary.unavailable_roots.push(root.clone());
+            for mut preserved in existing.tracks_under_root(root) {
+                preserved.song.source = Some(source_id.clone());
+                tracks.push(preserved);
+                summary.reused_tracks += 1;
+            }
             continue;
         }
         for entry in WalkDir::new(root)
@@ -61,6 +71,10 @@ pub(super) fn scan_roots(
                 continue;
             };
             let file_size = meta.len();
+            if file_size == 0 {
+                summary.skipped_files += 1;
+                continue;
+            }
             let mtime_secs = meta
                 .modified()
                 .ok()
@@ -148,13 +162,13 @@ fn parse_audio_file(
         .extension()
         .and_then(|ext| ext.to_str())
         .map(|ext| ext.to_ascii_lowercase());
-    let fallback_title = path
+    let raw_stem = path
         .file_stem()
         .and_then(|stem| stem.to_str())
         .map(str::trim)
         .filter(|stem| !stem.is_empty())
-        .unwrap_or("Unknown Track")
-        .to_string();
+        .unwrap_or("Unknown Track");
+    let (inferred_track, inferred_artist, fallback_title) = parse_filename_metadata(raw_stem);
     let fallback_album = path
         .parent()
         .and_then(|dir| dir.file_name())
@@ -167,11 +181,11 @@ fn parse_audio_file(
     let tagged = Probe::open(path).ok().and_then(|probe| probe.read().ok());
 
     let mut title = fallback_title;
-    let mut artist = String::from("Unknown Artist");
+    let mut artist = inferred_artist.unwrap_or_else(|| String::from("Unknown Artist"));
     let mut album_artist = String::new();
     let mut album = fallback_album;
     let mut genre = None;
-    let mut track = None;
+    let mut track = inferred_track;
     let mut disc = None;
     let mut year = None;
     let mut duration = None;
@@ -287,6 +301,43 @@ fn parse_audio_file(
         cover_origin,
         song,
     })
+}
+
+fn parse_filename_metadata(stem: &str) -> (Option<i32>, Option<String>, String) {
+    let trimmed = stem.trim();
+    if trimmed.is_empty() {
+        return (None, None, String::from("Unknown Track"));
+    }
+
+    // Strip leading track number like "01 - ", "01. ", "1_", "01 ".
+    let digits_len = trimmed.bytes().take_while(|b| b.is_ascii_digit()).count();
+    let (track_num, rest) = if (1..=3).contains(&digits_len) && digits_len < trimmed.len() {
+        let after_digits = &trimmed[digits_len..];
+        let stripped = after_digits
+            .strip_prefix(" - ")
+            .or_else(|| after_digits.strip_prefix(". "))
+            .or_else(|| after_digits.strip_prefix('-'))
+            .or_else(|| after_digits.strip_prefix('.'))
+            .or_else(|| after_digits.strip_prefix('_'))
+            .or_else(|| after_digits.strip_prefix(' '));
+        if let Some(remainder) = stripped.map(str::trim).filter(|r| !r.is_empty()) {
+            (trimmed[..digits_len].parse::<i32>().ok().filter(|&n| n > 0), remainder)
+        } else {
+            (None, trimmed)
+        }
+    } else {
+        (None, trimmed)
+    };
+
+    if let Some((artist_part, title_part)) = rest.split_once(" - ") {
+        let artist = artist_part.trim();
+        let title = title_part.trim();
+        if !artist.is_empty() && !title.is_empty() {
+            return (track_num, Some(artist.to_string()), title.to_string());
+        }
+    }
+
+    (track_num, None, rest.to_string())
 }
 
 fn parse_replaygain_db(value: &str) -> Option<f32> {
