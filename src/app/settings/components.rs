@@ -230,19 +230,6 @@ pub(in crate::app) fn settings_inline_brand_action(
         .text_color(p.brand)
 }
 
-/// Borderless destructive inline text action for settings rows.
-pub(in crate::app) fn settings_inline_danger_action(
-    id: impl Into<ElementId>,
-    label: impl Into<SharedString>,
-    cx: &App,
-) -> Button {
-    ghost_button(id)
-        .label(label)
-        .dense_action()
-        .rounded_full()
-        .text_color(cx.theme().danger)
-}
-
 /// Borderless inline value picker (`Current value ▾`) replacing boxy framed dropdowns
 /// inside settings cards.
 pub(in crate::app) fn settings_inline_picker(

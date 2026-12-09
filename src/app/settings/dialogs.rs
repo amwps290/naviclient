@@ -94,6 +94,9 @@ impl NavidromeApp {
             Some(SettingsDialog::RemoveWebDav(source)) => {
                 self.render_remove_webdav_dialog(dialog, source, cx)
             }
+            Some(SettingsDialog::RestoreBackup(restore)) => {
+                self.render_restore_backup_dialog(dialog, restore, cx)
+            }
             None => dialog,
         }
     }

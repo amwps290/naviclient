@@ -64,6 +64,36 @@ pub(in crate::app) struct WebDavDialog {
     pub(in crate::app) error: Option<String>,
 }
 
+/// Previewing and selecting items before restoring a `.navibackup.json` archive.
+#[derive(Clone)]
+pub(in crate::app) struct RestoreBackupDialog {
+    pub(in crate::app) file_name: String,
+    pub(in crate::app) bundle: crate::backup::BackupBundle,
+    pub(in crate::app) selection: crate::backup::BackupSelection,
+    pub(in crate::app) mode: crate::backup::RestoreMode,
+}
+
+impl std::fmt::Debug for RestoreBackupDialog {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("RestoreBackupDialog")
+            .field("file_name", &self.file_name)
+            .field("selection", &self.selection)
+            .field("mode", &self.mode)
+            .finish()
+    }
+}
+
+impl PartialEq for RestoreBackupDialog {
+    fn eq(&self, other: &Self) -> bool {
+        self.file_name == other.file_name
+            && self.selection == other.selection
+            && self.mode == other.mode
+            && self.bundle.exported_at == other.bundle.exported_at
+    }
+}
+
+impl Eq for RestoreBackupDialog {}
+
 /// The one settings dialog that may be open. The window owns the dialog
 /// itself; this state decides its content and whether it should stay open.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -76,6 +106,7 @@ pub(in crate::app) enum SettingsDialog {
     RemoveLocalFolder(SourceId),
     WebDav(WebDavDialog),
     RemoveWebDav(SourceId),
+    RestoreBackup(Box<RestoreBackupDialog>),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

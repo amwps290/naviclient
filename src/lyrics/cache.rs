@@ -146,12 +146,24 @@ pub(crate) struct LyricsPreferencesBackup {
 
 impl LyricsCache {
     pub fn export_preferences(&self) -> LyricsPreferencesBackup {
+        self.export_backup(false)
+    }
+
+    /// Export saved track preferences (manual picks, timing offsets, word edits)
+    /// and optionally all automatically cached lyrics bodies for offline migration.
+    pub fn export_backup(&self, include_automatic_bodies: bool) -> LyricsPreferencesBackup {
         self.writer.read(|store| {
             let mut bodies = HashMap::new();
-            for pref in store.songs.values() {
-                if let Some(body_key) = pref.body.as_ref() {
-                    if let Some(record) = store.bodies.get(body_key) {
-                        bodies.insert(body_key.clone(), (**record).clone());
+            if include_automatic_bodies {
+                for (body_key, record) in &store.bodies {
+                    bodies.insert(body_key.clone(), (**record).clone());
+                }
+            } else {
+                for pref in store.songs.values() {
+                    if let Some(body_key) = pref.body.as_ref() {
+                        if let Some(record) = store.bodies.get(body_key) {
+                            bodies.insert(body_key.clone(), (**record).clone());
+                        }
                     }
                 }
             }
@@ -173,15 +185,43 @@ impl LyricsCache {
                 store.songs.clear();
             }
             for (body_key, record) in backup.bodies {
-                if !store.bodies.contains_key(&body_key) {
+                if overwrite || !store.bodies.contains_key(&body_key) {
                     let bytes = serde_json::to_vec(&record).map_or(0, |body| body.len());
                     store.insert_body(body_key, record, bytes);
                 }
             }
             for (song_key, pref) in backup.songs {
-                if overwrite || !store.songs.contains_key(&song_key) {
+                if overwrite {
                     store.songs.insert(song_key, pref);
                     imported += 1;
+                } else {
+                    match store.songs.get_mut(&song_key) {
+                        None => {
+                            store.songs.insert(song_key, pref);
+                            imported += 1;
+                        }
+                        Some(existing) => {
+                            let mut updated = false;
+                            if existing.offset_ms == 0 && pref.offset_ms != 0 {
+                                existing.offset_ms = pref.offset_ms;
+                                updated = true;
+                            }
+                            if existing.timing_edits.is_none() && pref.timing_edits.is_some() {
+                                existing.timing_edits = pref.timing_edits;
+                                updated = true;
+                            }
+                            if existing.body.is_none() && pref.body.is_some() {
+                                existing.body = pref.body;
+                                existing.record_id = pref.record_id;
+                                existing.provider = pref.provider;
+                                existing.plain = pref.plain;
+                                updated = true;
+                            }
+                            if updated {
+                                imported += 1;
+                            }
+                        }
+                    }
                 }
             }
         })?;

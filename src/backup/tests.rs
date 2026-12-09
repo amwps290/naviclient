@@ -1,6 +1,7 @@
 use crate::backup::{
-    apply_config_backup, apply_equalizer_backup, build_bundle, read_bundle,
-    sanitize_config_for_backup, write_bundle, write_safety_snapshot, BackupSelection, RestoreMode,
+    apply_config_backup, apply_equalizer_backup, apply_sources_backup, build_bundle,
+    extract_sources_backup, read_bundle, sanitize_config_for_backup, write_bundle,
+    write_safety_snapshot, BackupBundle, BackupSelection, RestoreMode,
 };
 use crate::listening_stats::ListeningLog;
 use crate::local_playlists::LocalPlaylistStore;
@@ -212,4 +213,46 @@ fn full_bundle_roundtrip_merge_overwrite_and_safety_snapshot() {
         .import_entries(loaded.listening_log.unwrap(), false)
         .unwrap();
     assert_eq!(log_count, 1);
+}
+
+#[test]
+fn restoring_sources_only_preserves_local_theme_and_reads_v1_archives() {
+    let mut backup_cfg = Config::default();
+    backup_cfg.theme = ThemePreference::Dark;
+    backup_cfg.store_active("https://nas.example.com", "alice", "secret");
+    let sources_backup = extract_sources_backup(&backup_cfg);
+    assert_eq!(sources_backup.servers.len(), 1);
+    assert!(sources_backup.servers[0].password.is_empty());
+
+    let mut local_cfg = Config::default();
+    local_cfg.theme = ThemePreference::Light;
+    let (merged, added) = apply_sources_backup(&local_cfg, &sources_backup, RestoreMode::Merge);
+    assert_eq!(added, 1);
+    assert_eq!(merged.theme, ThemePreference::Light);
+    assert!(merged
+        .servers
+        .iter()
+        .any(|s| s.url == "https://nas.example.com"));
+
+    // v1 bundle without dedicated `sources` field still exposes `effective_sources()`.
+    let v1 = BackupBundle {
+        schema_version: 1,
+        exported_at: 1_700_000_000,
+        app_version: "0.1.0".into(),
+        config: Some(sanitize_config_for_backup(&backup_cfg)),
+        sources: None,
+        equalizer: None,
+        lyrics_preferences: None,
+        local_favorites: None,
+        local_playlists: None,
+        playback_sessions: None,
+        listening_log: None,
+    };
+    let dir = tempfile::tempdir().unwrap();
+    let v1_path = dir.path().join("legacy-v1.navibackup.json");
+    write_bundle(&v1_path, &v1).unwrap();
+    let loaded = read_bundle(&v1_path).unwrap();
+    assert_eq!(loaded.schema_version, 1);
+    assert!(loaded.effective_sources().is_some());
+    assert!(loaded.selection_from_contents().sources);
 }

@@ -269,6 +269,11 @@ pub fn load_source_session(source: &SourceId, server_url: Option<&str>) -> Optio
     )
 }
 
+pub fn save_source_session(source: &SourceId, session: &PlaybackSession) -> Result<()> {
+    ServerCache::for_source(config_dir(), source)
+        .save_snapshot(&CacheSnapshot::Session(session.clone()))
+}
+
 pub fn load_source_history(source: &SourceId) -> ListeningHistory {
     source_history(&ServerCache::for_source(config_dir(), source), source)
 }

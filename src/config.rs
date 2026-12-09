@@ -25,5 +25,5 @@ pub use paths::{
 pub use preferences::{load, save};
 pub use server_cache::{
     load_daily_mix, load_genres_cache, load_source_history, load_source_loudness,
-    load_source_session, remove_source_cache,
+    load_source_session, remove_source_cache, save_source_session,
 };
