@@ -2,7 +2,10 @@
 
 use std::path::PathBuf;
 
-use super::components::{settings_group, settings_help_tip, settings_row, settings_row_with_help};
+use super::components::{
+    settings_group, settings_help_tip, settings_inline_action, settings_inline_brand_action,
+    settings_inline_danger_action, settings_row, settings_row_with_help,
+};
 use crate::app::prelude::*;
 use crate::backup::{
     apply_config_backup, apply_equalizer_backup, build_bundle, default_backups_dir, read_bundle,
@@ -109,31 +112,36 @@ impl NavidromeApp {
                         .gap_2()
                         .flex_wrap()
                         .child(
-                            surface_button("export-backup-btn")
-                                .icon(AppIcon::Download)
-                                .label(t!("Export backup…"))
-                                .dense_action()
-                                .disabled(!sel.any())
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.prompt_export_backup(cx);
-                                })),
+                            settings_inline_brand_action(
+                                "export-backup-btn",
+                                t!("Export backup…"),
+                                cx,
+                            )
+                            .icon(AppIcon::Download)
+                            .disabled(!sel.any())
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.prompt_export_backup(cx);
+                            })),
                         )
                         .child(
-                            surface_button("restore-backup-merge-btn")
-                                .label(t!("Restore (merge)…"))
-                                .dense_action()
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.prompt_restore_backup(RestoreMode::Merge, cx);
-                                })),
+                            settings_inline_action(
+                                "restore-backup-merge-btn",
+                                t!("Restore (merge)…"),
+                                cx,
+                            )
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.prompt_restore_backup(RestoreMode::Merge, cx);
+                            })),
                         )
                         .child(
-                            ghost_button("restore-backup-overwrite-btn")
-                                .label(t!("Restore (overwrite)…"))
-                                .dense_action()
-                                .text_color(cx.theme().danger)
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.prompt_restore_backup(RestoreMode::Overwrite, cx);
-                                })),
+                            settings_inline_danger_action(
+                                "restore-backup-overwrite-btn",
+                                t!("Restore (overwrite)…"),
+                                cx,
+                            )
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.prompt_restore_backup(RestoreMode::Overwrite, cx);
+                            })),
                         )
                         .into_any_element(),
                     cx,

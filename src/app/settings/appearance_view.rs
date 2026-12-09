@@ -1,6 +1,8 @@
 //! Theme and interface language preferences.
 
-use super::components::{settings_card, settings_group, settings_group_header, settings_row};
+use super::components::{
+    settings_card, settings_group, settings_group_header, settings_inline_picker, settings_row,
+};
 use crate::app::prelude::*;
 use gpui_kit::component::menu::PopupMenuItem;
 
@@ -218,12 +220,11 @@ impl NavidromeApp {
 
     fn render_language_settings(&self, cx: &Context<Self>) -> gpui_kit::AnyElement {
         let app = cx.entity().downgrade();
-        let picker = surface_button("language-select")
-            .w(px(220.0))
-            .justify_between()
-            .label(self.config.language.native_label())
-            .dropdown_caret(true)
-            .compact_action()
+        let picker = settings_inline_picker(
+            "language-select",
+            self.config.language.native_label(),
+            cx,
+        )
             .dropdown_menu(move |menu, _, cx| {
                 app.update(cx, |this, cx| {
                     let mut menu = menu;

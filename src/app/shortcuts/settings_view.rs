@@ -1,7 +1,9 @@
 //! 应用内与系统全局快捷键设置的渲染。
 
 use crate::app::prelude::*;
-use crate::app::settings::components::{settings_group_header, settings_help_tip};
+use crate::app::settings::components::{
+    settings_group_header, settings_help_tip, settings_inline_action,
+};
 
 impl NavidromeApp {
     pub(in crate::app) fn render_shortcut_settings(
@@ -69,13 +71,15 @@ impl NavidromeApp {
                                     )),
                             )
                             .child(
-                                surface_button("reset-all-shortcuts")
-                                    .label(t!("Restore app defaults"))
-                                    .compact_action()
-                                    .disabled(all_default)
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.reset_all_shortcuts(cx);
-                                    })),
+                                settings_inline_action(
+                                    "reset-all-shortcuts",
+                                    t!("Restore app defaults"),
+                                    cx,
+                                )
+                                .disabled(all_default)
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.reset_all_shortcuts(cx);
+                                })),
                             ),
                     )
                     .child(self.render_shortcut_group(t!("Playback controls"), PLAYBACK, cx))
@@ -107,13 +111,15 @@ impl NavidromeApp {
                                     )),
                             )
                             .child(
-                                surface_button("reset-all-global-shortcuts")
-                                    .label(t!("Restore global defaults"))
-                                    .compact_action()
-                                    .disabled(!cfg!(target_os = "windows") || all_global_default)
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.reset_all_global_shortcuts(cx);
-                                    })),
+                                settings_inline_action(
+                                    "reset-all-global-shortcuts",
+                                    t!("Restore global defaults"),
+                                    cx,
+                                )
+                                .disabled(!cfg!(target_os = "windows") || all_global_default)
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.reset_all_global_shortcuts(cx);
+                                })),
                             ),
                     )
                     .child(self.render_shortcut_rows(&ShortcutAction::GLOBAL_PLAYBACK, true, cx)),

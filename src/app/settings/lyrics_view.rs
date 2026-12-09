@@ -1,6 +1,9 @@
 //! Lyrics preferences are persisted before changing live request behavior.
 
-use super::components::{settings_group, settings_help_tip, settings_row, settings_row_with_help};
+use super::components::{
+    settings_group, settings_help_tip, settings_inline_action, settings_inline_picker,
+    settings_row, settings_row_with_help,
+};
 use crate::app::prelude::*;
 use crate::lyrics::provider::ProviderId;
 use crate::lyrics::{LyricsPolicy, LyricsSettings};
@@ -249,12 +252,7 @@ impl NavidromeApp {
                 settings_row(
                     t!("Loading policy"),
                     None,
-                    surface_button("lyrics-policy")
-                        .w(px(220.0))
-                        .justify_between()
-                        .label(policy.label())
-                        .dropdown_caret(true)
-                        .compact_action()
+                    settings_inline_picker("lyrics-policy", policy.label(), cx)
                         .dropdown_menu(move |menu, _, cx| {
                             app.update(cx, |_, cx| {
                                 [
@@ -348,10 +346,12 @@ impl NavidromeApp {
                 ),
                 "help-lyrics-cache",
                 t!("Clearing online cache keeps remembered choices and timing adjustments."),
-                surface_button("clear-online-lyrics-cache")
-                    .label(t!("Clear online cache"))
-                    .compact_action()
-                    .on_click(cx.listener(|this, _, _, cx| {
+                settings_inline_action(
+                    "clear-online-lyrics-cache",
+                    t!("Clear online cache"),
+                    cx,
+                )
+                .on_click(cx.listener(|this, _, _, cx| {
                         match this.lyrics_cache.clear_automatic() {
                             Ok(()) => this.notify_success(t!("Online lyrics cache cleared.")),
                             Err(error) => this

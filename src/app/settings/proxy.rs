@@ -2,7 +2,9 @@
 //! persistence that is saved before any live client is replaced.
 
 use super::bilibili_state::AccountStatus;
-use super::components::{settings_card, settings_divider, settings_help_tip};
+use super::components::{
+    settings_card, settings_divider, settings_help_tip, settings_inline_action,
+};
 use super::proxy_probe::ProbeState;
 use super::state::{ProxyDialog, SettingsDialog};
 use crate::app::prelude::*;
@@ -402,14 +404,16 @@ impl NavidromeApp {
                     ),
             )
             .child(
-                surface_button(SharedString::from(format!("test-proxy-{}", proxy.id)))
-                    .label(t!("Test"))
-                    .compact_action()
-                    .loading(probe == Some(ProbeState::Testing))
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.test_proxy(&test);
-                        cx.notify();
-                    })),
+                settings_inline_action(
+                    SharedString::from(format!("test-proxy-{}", proxy.id)),
+                    t!("Test"),
+                    cx,
+                )
+                .loading(probe == Some(ProbeState::Testing))
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.test_proxy(&test);
+                    cx.notify();
+                })),
             )
             .child(
                 icon_button(

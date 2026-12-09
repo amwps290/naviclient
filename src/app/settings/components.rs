@@ -198,3 +198,63 @@ pub(in crate::app) fn settings_row_with_help(
         .child(div().flex_none().child(control))
         .into_any_element()
 }
+
+/// Borderless, quiet inline text action for settings rows (macOS/iOS settings style):
+/// sits flush with row typography at rest and reveals a soft pill fill only on hover.
+pub(in crate::app) fn settings_inline_action(
+    id: impl Into<ElementId>,
+    label: impl Into<SharedString>,
+    cx: &App,
+) -> Button {
+    let p = palette(cx);
+    ghost_button(id)
+        .label(label)
+        .dense_action()
+        .rounded_full()
+        .text_color(p.text_secondary)
+}
+
+/// Borderless brand-tinted inline action for primary row actions (e.g. Use / Export / Sign in)
+/// without heavy solid fills or hard rectangular borders.
+pub(in crate::app) fn settings_inline_brand_action(
+    id: impl Into<ElementId>,
+    label: impl Into<SharedString>,
+    cx: &App,
+) -> Button {
+    let p = palette(cx);
+    ghost_button(id)
+        .label(label)
+        .dense_action()
+        .rounded_full()
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(p.brand)
+}
+
+/// Borderless destructive inline text action for settings rows.
+pub(in crate::app) fn settings_inline_danger_action(
+    id: impl Into<ElementId>,
+    label: impl Into<SharedString>,
+    cx: &App,
+) -> Button {
+    ghost_button(id)
+        .label(label)
+        .dense_action()
+        .rounded_full()
+        .text_color(cx.theme().danger)
+}
+
+/// Borderless inline value picker (`Current value ▾`) replacing boxy framed dropdowns
+/// inside settings cards.
+pub(in crate::app) fn settings_inline_picker(
+    id: impl Into<ElementId>,
+    label: impl Into<SharedString>,
+    cx: &App,
+) -> Button {
+    let p = palette(cx);
+    ghost_button(id)
+        .label(label)
+        .dropdown_caret(true)
+        .compact_action()
+        .rounded_full()
+        .text_color(p.text)
+}

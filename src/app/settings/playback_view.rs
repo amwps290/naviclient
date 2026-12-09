@@ -1,6 +1,9 @@
 //! Streaming, audio output, normalization and lyrics preferences.
 
-use super::components::{settings_group, settings_row, settings_row_with_help};
+use super::components::{
+    settings_group, settings_inline_action, settings_inline_picker, settings_row,
+    settings_row_with_help,
+};
 use crate::app::playback::display::format_file_size;
 use crate::app::prelude::*;
 use crate::app::widgets::segmented_pill::{
@@ -74,9 +77,7 @@ impl NavidromeApp {
                             .child(cache_dir.display().to_string()),
                     )
                     .child(
-                        surface_button("open-cache-directory")
-                            .label(t!("Open folder"))
-                            .dense_action()
+                        settings_inline_action("open-cache-directory", t!("Open folder"), cx)
                             .on_click(cx.listener(|this, _, _, cx| {
                                 let dir = config::audio_cache_dir(&this.config);
                                 if let Err(error) = config::prepare_audio_cache_dir(&this.config) {
@@ -91,17 +92,13 @@ impl NavidromeApp {
                             })),
                     )
                     .child(
-                        surface_button("choose-cache-directory")
-                            .label(t!("Choose folder"))
-                            .dense_action()
+                        settings_inline_action("choose-cache-directory", t!("Choose folder"), cx)
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.choose_cache_directory(cx);
                             })),
                     )
                     .child(
-                        ghost_button("reset-cache-directory")
-                            .label(t!("Use default"))
-                            .dense_action()
+                        settings_inline_action("reset-cache-directory", t!("Use default"), cx)
                             .disabled(self.config.cache_dir.is_none())
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.apply_cache_directory(None);
@@ -138,31 +135,33 @@ impl NavidromeApp {
                             .items_center()
                             .gap_1p5()
                             .child(
-                                ghost_button("refresh-cache-usage")
-                                    .label(t!("Scan"))
-                                    .compact_action()
+                                settings_inline_action("refresh-cache-usage", t!("Scan"), cx)
                                     .disabled(self.state.settings.cache_busy)
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         this.refresh_cache_usage(cx);
                                     })),
                             )
                             .child(
-                                surface_button("clear-audio-cache")
-                                    .label(t!("Clear audio cache"))
-                                    .compact_action()
-                                    .disabled(self.state.settings.cache_busy)
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.clear_audio_cache_action(cx);
-                                    })),
+                                settings_inline_action(
+                                    "clear-audio-cache",
+                                    t!("Clear audio cache"),
+                                    cx,
+                                )
+                                .disabled(self.state.settings.cache_busy)
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.clear_audio_cache_action(cx);
+                                })),
                             )
                             .child(
-                                surface_button("clear-cover-cache")
-                                    .label(t!("Clear cover cache"))
-                                    .compact_action()
-                                    .disabled(self.state.settings.cache_busy)
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.clear_cover_cache_action(cx);
-                                    })),
+                                settings_inline_action(
+                                    "clear-cover-cache",
+                                    t!("Clear cover cache"),
+                                    cx,
+                                )
+                                .disabled(self.state.settings.cache_busy)
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.clear_cover_cache_action(cx);
+                                })),
                             ),
                     )
             })
@@ -171,13 +170,12 @@ impl NavidromeApp {
         let cache_limit_row = {
             let app = cx.entity().downgrade();
             let current_mb = self.config.audio_cache_limit_mb;
-            let picker = surface_button("audio-cache-limit-select")
-                .w(px(140.0))
-                .justify_between()
-                .label(format_cache_limit_label(current_mb))
-                .dropdown_caret(true)
-                .compact_action()
-                .dropdown_menu(move |menu, _, cx| {
+            let picker = settings_inline_picker(
+                "audio-cache-limit-select",
+                format_cache_limit_label(current_mb),
+                cx,
+            )
+            .dropdown_menu(move |menu, _, cx| {
                     app.update(cx, |this, cx| {
                         let mut menu = menu;
                         for mb in AUDIO_CACHE_LIMIT_OPTIONS_MB {
@@ -199,13 +197,12 @@ impl NavidromeApp {
 
         let quality_row = {
             let app = cx.entity().downgrade();
-            let picker = surface_button("streaming-quality-select")
-                .w(px(220.0))
-                .justify_between()
-                .label(self.config.transcoding_quality.label())
-                .dropdown_caret(true)
-                .compact_action()
-                .dropdown_menu(move |menu, _, cx| {
+            let picker = settings_inline_picker(
+                "streaming-quality-select",
+                self.config.transcoding_quality.label(),
+                cx,
+            )
+            .dropdown_menu(move |menu, _, cx| {
                     app.update(cx, |this, cx| {
                         let mut menu = menu;
                         for quality in TranscodingQuality::ALL {
@@ -249,21 +246,21 @@ impl NavidromeApp {
                 .items_center()
                 .gap_2()
                 .child(
-                    surface_button("toggle-offline-mode-setting")
-                        .label(if offline_mode {
+                    settings_inline_action(
+                        "toggle-offline-mode-setting",
+                        if offline_mode {
                             t!("Go online")
                         } else {
                             t!("Offline mode")
-                        })
-                        .compact_action()
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.set_offline_mode(!offline_mode, cx);
-                        })),
+                        },
+                        cx,
+                    )
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.set_offline_mode(!offline_mode, cx);
+                    })),
                 )
                 .child(
-                    surface_button("clear-offline-library")
-                        .label(t!("Clear offline files"))
-                        .compact_action()
+                    settings_inline_action("clear-offline-library", t!("Clear offline files"), cx)
                         .disabled(stats.track_count == 0)
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.clear_all_offline_action(cx);
@@ -307,14 +304,9 @@ impl NavidromeApp {
             .gap_1p5()
             .items_center()
             .child(
-                surface_button("output-device-select")
-                    .w(px(240.0))
-                    .max_w_full()
-                    .justify_between()
-                    .label(selected_label.clone())
+                settings_inline_picker("output-device-select", selected_label.clone(), cx)
+                    .max_w(px(260.0))
                     .tooltip(selected_label)
-                    .dropdown_caret(true)
-                    .compact_action()
                     .dropdown_menu(move |menu, _, cx| {
                         app.update(cx, |this, cx| {
                             let mut menu = menu.item(

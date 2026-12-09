@@ -2,7 +2,9 @@
 //! one inline action and a menu for editing, connection and removal.
 
 use super::bilibili_state::AccountStatus;
-use super::components::{settings_card, settings_divider};
+use super::components::{
+    settings_card, settings_divider, settings_inline_action, settings_inline_brand_action,
+};
 use super::source_row::{Connection, SourceAction, SourceHealth, SourceRow};
 use crate::app::prelude::*;
 use crate::models::network::SourceConnection;
@@ -242,19 +244,18 @@ impl NavidromeApp {
         let action = row.action.map(|action| {
             let target = source.clone();
             let id = SharedString::from(format!("source-action-{key}"));
+            let label = match action {
+                SourceAction::SetUp => t!("Set up"),
+                SourceAction::SignIn => t!("Sign in"),
+                SourceAction::Retry => t!("Retry"),
+                SourceAction::Switch => t!("Use"),
+            };
             let button = if action == SourceAction::Switch {
-                surface_button(id)
+                settings_inline_action(id, label, cx)
             } else {
-                primary_button(id)
+                settings_inline_brand_action(id, label, cx)
             };
             button
-                .label(match action {
-                    SourceAction::SetUp => t!("Set up"),
-                    SourceAction::SignIn => t!("Sign in"),
-                    SourceAction::Retry => t!("Retry"),
-                    SourceAction::Switch => t!("Use"),
-                })
-                .compact_action()
                 .disabled(row.busy)
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.run_source_action(&target, action, window, cx);

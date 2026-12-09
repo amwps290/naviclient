@@ -6,7 +6,9 @@ use std::time::Instant;
 use chrono::{DateTime, Local};
 use gpui_kit::ClipboardItem;
 
-use super::components::{settings_group, settings_help_tip, settings_row};
+use super::components::{
+    settings_group, settings_help_tip, settings_inline_action, settings_row,
+};
 use crate::app::playback::display::format_file_size;
 use crate::app::prelude::*;
 use crate::diagnostics::{sanitize_urls, LogFilter};
@@ -317,32 +319,30 @@ impl NavidromeApp {
                         .items_center()
                         .gap_2()
                         .child(
-                            surface_button("open-log-file")
-                                .label(t!("Open log file"))
-                                .dense_action()
+                            settings_inline_action("open-log-file", t!("Open log file"), cx)
                                 .disabled(!log_file_exists)
                                 .on_click(cx.listener(move |_, _, _, cx| {
                                     cx.open_with_system(&config::log_path());
                                 })),
                         )
                         .child(
-                            surface_button("open-log-directory")
-                                .label(t!("Open log directory"))
-                                .dense_action()
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    match crate::logging::open_directory() {
-                                        Ok(directory) => cx.open_with_system(&directory),
-                                        Err(error) => this.notify_error(t!(
-                                            "Could not open log directory: %{error}",
-                                            error = error
-                                        )),
-                                    }
-                                })),
+                            settings_inline_action(
+                                "open-log-directory",
+                                t!("Open log directory"),
+                                cx,
+                            )
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                match crate::logging::open_directory() {
+                                    Ok(directory) => cx.open_with_system(&directory),
+                                    Err(error) => this.notify_error(t!(
+                                        "Could not open log directory: %{error}",
+                                        error = error
+                                    )),
+                                }
+                            })),
                         )
                         .child(
-                            surface_button("copy-logs")
-                                .label(t!("Copy log report"))
-                                .dense_action()
+                            settings_inline_action("copy-logs", t!("Copy log report"), cx)
                                 .on_click(
                                     cx.listener(|this, _, _, cx| this.copy_log_report(cx)),
                                 ),
@@ -401,10 +401,12 @@ impl NavidromeApp {
                             cx,
                         ))
                         .child(
-                            surface_button("purge-cover-memory-cache")
-                                .label(t!("Release image memory"))
-                                .compact_action()
-                                .on_click(cx.listener(|this, _, window, cx| {
+                            settings_inline_action(
+                                "purge-cover-memory-cache",
+                                t!("Release image memory"),
+                                cx,
+                            )
+                            .on_click(cx.listener(|this, _, window, cx| {
                                     let (count, freed) = this.purge_cover_memory_cache(window, cx);
                                     this.logs.memory = this.sample_memory_snapshot(window, cx);
                                     this.notify_success(t!(
