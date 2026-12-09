@@ -3,6 +3,9 @@
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::app::prelude::*;
+use crate::app::widgets::segmented_pill::{
+    sliding_segmented_control, SegmentedItem, SegmentedStyle,
+};
 use crate::listening_stats::{
     aggregate_insights, ListeningInsights, ListeningRange, RankedStat,
 };
@@ -96,60 +99,31 @@ impl NavidromeApp {
         let active_range = self.state.insights.range;
         let snapshot = self.state.insights.snapshot();
 
-        let range_bar = h_flex()
-            .items_center()
-            .p_0p5()
-            .gap_0p5()
-            .rounded_full()
-            .bg(card_bg)
-            .border_1()
-            .border_color(card_border)
-            .children(ListeningRange::ALL.into_iter().map(|range| {
-                let selected = range == active_range;
-                let label = range_label(range);
-                let hover_bg = if dark {
-                    hsla(0.0, 0.0, 1.0, 0.05)
-                } else {
-                    p.raised.opacity(0.6)
-                };
-                div()
-                    .id(SharedString::from(format!("insights-range-{}", range.id())))
-                    .px_3()
-                    .h(px(28.0))
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .rounded_full()
-                    .cursor_pointer()
-                    .text_size(px(12.0))
-                    .font_weight(if selected {
-                        FontWeight::SEMIBOLD
-                    } else {
-                        FontWeight::MEDIUM
-                    })
-                    .text_color(if selected {
-                        p.brand
-                    } else {
-                        p.text_secondary
-                    })
-                    .when(selected, |this| {
-                        this.bg(if dark { p.brand_soft } else { p.raised })
-                            .border_1()
-                            .border_color(if dark {
-                                p.brand.opacity(0.26)
-                            } else {
-                                p.border.opacity(0.75)
-                            })
-                    })
-                    .when(!selected, |this| {
-                        this.hover(move |style| style.bg(hover_bg).text_color(p.text))
-                    })
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.set_insights_range(range);
-                        cx.notify();
-                    }))
-                    .child(label)
-            }));
+        let selected_range_idx = ListeningRange::ALL
+            .iter()
+            .position(|&r| r == active_range)
+            .unwrap_or(0);
+        let range_items = ListeningRange::ALL
+            .into_iter()
+            .map(|range| {
+                let handler = cx.listener(move |this, _, _, cx| {
+                    this.set_insights_range(range);
+                    cx.notify();
+                });
+                SegmentedItem {
+                    id: SharedString::from(format!("insights-range-{}", range.id())).into(),
+                    label: range_label(range).into(),
+                    on_click: Box::new(handler),
+                }
+            })
+            .collect();
+        let range_bar = sliding_segmented_control(
+            "insights-range-spring",
+            range_items,
+            selected_range_idx,
+            SegmentedStyle::subtle(28.0, 74.0, 12.0, cx),
+            cx,
+        );
 
         let header = h_flex()
             .w_full()

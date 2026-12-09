@@ -1,6 +1,9 @@
 //! Equalizer popover controls, presets and band sliders.
 
 use crate::app::prelude::*;
+use crate::app::widgets::segmented_pill::{
+    sliding_segmented_control, SegmentedItem, SegmentedStyle,
+};
 use gpui_kit::component::popover::Popover;
 
 impl NavidromeApp {
@@ -96,37 +99,37 @@ impl NavidromeApp {
                                                 });
                                             })
                                     })
-                                    .child(
-                                        h_flex()
-                                            .p_0p5()
-                                            .gap_0p5()
-                                            .rounded_full()
-                                            .bg(stage_bg)
-                                            .border_1()
-                                            .border_color(hairline)
-                                            .children([(true, t!("On")), (false, t!("Off"))].map(
-                                                |(enable, label)| {
-                                                    let app = app.clone();
-                                                    let active = enabled == enable;
-                                                    pill_filter_button(
-                                                        SharedString::from(format!(
-                                                            "eq-popover-{enable}"
-                                                        )),
-                                                        label,
-                                                        active,
-                                                        popover_cx,
-                                                    )
-                                                    .h(px(24.0))
-                                                    .px_2p5()
-                                                    .text_xs()
-                                                    .on_click(move |_, _, cx| {
+                                    .child({
+                                        let items = [(true, t!("On")), (false, t!("Off"))]
+                                            .into_iter()
+                                            .map(|(enable, label)| {
+                                                let app = app.clone();
+                                                SegmentedItem {
+                                                    id: SharedString::from(format!(
+                                                        "eq-popover-{enable}"
+                                                    ))
+                                                    .into(),
+                                                    label: label.into(),
+                                                    on_click: Box::new(move |_, _, cx| {
                                                         let _ = app.update(cx, |this, cx| {
                                                             this.set_eq_enabled(enable, cx);
                                                         });
-                                                    })
-                                                },
-                                            )),
-                                    ),
+                                                    }),
+                                                }
+                                            })
+                                            .collect();
+                                        let mut style =
+                                            SegmentedStyle::soft(24.0, 44.0, 12.0, popover_cx);
+                                        style.track_bg = stage_bg;
+                                        style.track_border = Some(hairline);
+                                        sliding_segmented_control(
+                                            "eq-popover-enabled-spring",
+                                            items,
+                                            usize::from(!enabled),
+                                            style,
+                                            popover_cx,
+                                        )
+                                    }),
                             ),
                     )
                     // Built-in presets

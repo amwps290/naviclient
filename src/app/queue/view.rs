@@ -3,6 +3,9 @@
 //! and queue actions so the main view router does not absorb another large UI.
 
 use crate::app::prelude::*;
+use crate::app::widgets::segmented_pill::{
+    sliding_segmented_control, SegmentedItem, SegmentedStyle,
+};
 use gpui_kit::component::menu::PopupMenuItem;
 
 impl NavidromeApp {
@@ -131,30 +134,37 @@ impl NavidromeApp {
                     .items_center()
                     .justify_between()
                     .gap_2()
-                    .child(
-                        h_flex()
-                            .p_0p5()
-                            .gap_0p5()
-                            .rounded_full()
-                            .bg(p.sunken)
-                            .children(QueueDrawerTab::ALL.map(|choice| {
-                                let active = tab == choice;
-                                pill_filter_button(
-                                    match choice {
-                                        QueueDrawerTab::UpNext => "queue-tab-up-next",
-                                        QueueDrawerTab::History => "queue-tab-history",
-                                    },
-                                    choice.label(),
-                                    active,
-                                    cx,
-                                )
-                                .on_click(cx.listener(move |this, _, _, cx| {
+                    .child({
+                        let selected = QueueDrawerTab::ALL
+                            .iter()
+                            .position(|&c| c == tab)
+                            .unwrap_or(0);
+                        let items = QueueDrawerTab::ALL
+                            .into_iter()
+                            .map(|choice| {
+                                let handler = cx.listener(move |this, _, _, cx| {
                                     this.state.queue_drawer_tab = choice;
                                     this.clear_song_multi();
                                     cx.notify();
-                                }))
-                            })),
-                    )
+                                });
+                                SegmentedItem {
+                                    id: match choice {
+                                        QueueDrawerTab::UpNext => "queue-tab-up-next".into(),
+                                        QueueDrawerTab::History => "queue-tab-history".into(),
+                                    },
+                                    label: choice.label().into(),
+                                    on_click: Box::new(handler),
+                                }
+                            })
+                            .collect();
+                        sliding_segmented_control(
+                            "queue-drawer-tabs-spring",
+                            items,
+                            selected,
+                            SegmentedStyle::soft(30.0, 96.0, 13.0, cx),
+                            cx,
+                        )
+                    })
                     .child(
                         h_flex()
                             .flex_none()
