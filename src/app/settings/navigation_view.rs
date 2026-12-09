@@ -4,66 +4,24 @@ use crate::app::prelude::*;
 
 pub(in crate::app) struct SettingsSectionPresentation {
     pub(in crate::app) title: SharedString,
-    pub(in crate::app) description: SharedString,
     navigation_id: &'static str,
     icon: AppIcon,
 }
 
 impl SettingsSection {
     pub(in crate::app) fn presentation(self) -> SettingsSectionPresentation {
-        let (title, description, navigation_id, icon) = match self {
-            Self::Sources => (
-                t!("Music sources"),
-                t!("Manage music sources, accounts, and their network connections."),
-                "settings-nav-sources",
-                AppIcon::Server,
-            ),
-            Self::Proxies => (
-                t!("Proxies"),
-                t!("Save proxies here, then choose a connection for each music source."),
-                "settings-nav-proxies",
-                AppIcon::Globe,
-            ),
-            Self::Playback => (
-                t!("Playback"),
-                t!("Configure streaming, audio output, and listening preferences."),
-                "settings-nav-playback",
-                AppIcon::VolumeHigh,
-            ),
-            Self::Desktop => (
-                t!("Desktop"),
-                t!("Control notifications and window behavior."),
-                "settings-nav-desktop",
-                AppIcon::MiniPlayer,
-            ),
-            Self::Lyrics => (
-                t!("Lyrics"),
-                t!("Choose lyrics sources, matching and display preferences."),
-                "settings-nav-lyrics",
-                AppIcon::Translation,
-            ),
-            Self::Appearance => (
-                t!("Appearance"),
-                t!("Choose the theme and interface language."),
-                "settings-nav-appearance",
-                AppIcon::Eye,
-            ),
-            Self::Shortcuts => (
-                t!("Shortcuts"),
-                t!("Customize keyboard shortcuts for playback and navigation."),
-                "settings-nav-shortcuts",
-                AppIcon::Keyboard,
-            ),
-            Self::Logs => (
-                t!("Logs"),
-                t!("View recent logs and playback details to troubleshoot problems."),
-                "settings-nav-logs",
-                AppIcon::Queue,
-            ),
+        let (title, navigation_id, icon) = match self {
+            Self::Sources => (t!("Music sources"), "settings-nav-sources", AppIcon::Server),
+            Self::Proxies => (t!("Proxies"), "settings-nav-proxies", AppIcon::Globe),
+            Self::Playback => (t!("Playback"), "settings-nav-playback", AppIcon::VolumeHigh),
+            Self::Desktop => (t!("Desktop"), "settings-nav-desktop", AppIcon::MiniPlayer),
+            Self::Lyrics => (t!("Lyrics"), "settings-nav-lyrics", AppIcon::Translation),
+            Self::Appearance => (t!("Appearance"), "settings-nav-appearance", AppIcon::Eye),
+            Self::Shortcuts => (t!("Shortcuts"), "settings-nav-shortcuts", AppIcon::Keyboard),
+            Self::Logs => (t!("Logs"), "settings-nav-logs", AppIcon::Queue),
         };
         SettingsSectionPresentation {
             title: title.into(),
-            description: description.into(),
             navigation_id,
             icon,
         }

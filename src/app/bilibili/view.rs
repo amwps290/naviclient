@@ -580,17 +580,7 @@ impl NavidromeApp {
             .child(
                 v_flex()
                     .gap_6()
-                    .child(
-                        v_flex()
-                            .gap_1()
-                            .child(serif_heading(current_greeting(), tokens::PAGE_TITLE, cx))
-                            .child(
-                                div()
-                                    .text_size(px(tokens::META))
-                                    .text_color(p.text_secondary)
-                                    .child(t!("Your Bilibili listening, in one place.")),
-                            ),
-                    )
+                    .child(serif_heading(current_greeting(), tokens::PAGE_TITLE, cx))
                     .when(self.api.is_none(), |this| {
                         this.child(
                             div()

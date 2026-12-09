@@ -98,23 +98,57 @@ impl NavidromeApp {
 
         let range_bar = h_flex()
             .items_center()
-            .gap_1p5()
-            .flex_wrap()
+            .p_0p5()
+            .gap_0p5()
+            .rounded_full()
+            .bg(card_bg)
+            .border_1()
+            .border_color(card_border)
             .children(ListeningRange::ALL.into_iter().map(|range| {
                 let selected = range == active_range;
                 let label = range_label(range);
-                let button = if selected {
-                    primary_button(SharedString::from(format!("insights-range-{}", range.id())))
+                let hover_bg = if dark {
+                    hsla(0.0, 0.0, 1.0, 0.05)
                 } else {
-                    surface_button(SharedString::from(format!("insights-range-{}", range.id())))
+                    p.raised.opacity(0.6)
                 };
-                button
-                    .label(label)
-                    .compact_action()
+                div()
+                    .id(SharedString::from(format!("insights-range-{}", range.id())))
+                    .px_3()
+                    .h(px(28.0))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .rounded_full()
+                    .cursor_pointer()
+                    .text_size(px(12.0))
+                    .font_weight(if selected {
+                        FontWeight::SEMIBOLD
+                    } else {
+                        FontWeight::MEDIUM
+                    })
+                    .text_color(if selected {
+                        p.brand
+                    } else {
+                        p.text_secondary
+                    })
+                    .when(selected, |this| {
+                        this.bg(if dark { p.brand_soft } else { p.raised })
+                            .border_1()
+                            .border_color(if dark {
+                                p.brand.opacity(0.26)
+                            } else {
+                                p.border.opacity(0.75)
+                            })
+                    })
+                    .when(!selected, |this| {
+                        this.hover(move |style| style.bg(hover_bg).text_color(p.text))
+                    })
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.set_insights_range(range);
                         cx.notify();
                     }))
+                    .child(label)
             }));
 
         let header = h_flex()
@@ -123,11 +157,12 @@ impl NavidromeApp {
             .justify_between()
             .gap_3()
             .flex_wrap()
-            .child(div().flex_1().min_w(px(240.0)).child(self.page_header(
-                t!("Listening Insights"),
-                t!("Stored locally on your device · never uploaded"),
-                cx,
-            )))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w(px(240.0))
+                    .child(serif_heading(t!("Listening Insights"), tokens::PAGE_TITLE, cx)),
+            )
             .child(
                 h_flex()
                     .items_center()
@@ -189,10 +224,32 @@ impl NavidromeApp {
         };
 
         // Top KPI cards
+        let completion_rate = if stats.play_count > 0 {
+            let pct = (stats.completed_count as f32 / stats.play_count as f32 * 100.0).min(100.0);
+            format!(" · {pct:.0}%")
+        } else {
+            String::new()
+        };
+        let peak_subtitle = match stats.peak_hour {
+            Some(hour) => format!(
+                "{hour:02}:00–{:02}:00 · {}",
+                (hour + 1) % 24,
+                format_listening_duration(stats.hourly_secs[hour])
+            ),
+            None => t!("Local time").to_string(),
+        };
+        let hero_bg = if dark {
+            p.brand_soft.opacity(0.45)
+        } else {
+            p.brand_soft.opacity(0.55)
+        };
+        let hero_border = p.brand.opacity(if dark { 0.30 } else { 0.22 });
+
         let kpis = h_flex()
             .w_full()
             .gap_3()
             .flex_wrap()
+            .items_stretch()
             .child(render_kpi_card(
                 t!("Total listening time").to_string(),
                 format_listening_duration(stats.total_listened_secs),
@@ -202,14 +259,22 @@ impl NavidromeApp {
                     days = stats.active_days
                 )
                 .to_string(),
-                card_bg,
-                card_border,
+                AppIcon::Insights,
+                true,
+                hero_bg,
+                hero_border,
                 cx,
             ))
             .child(render_kpi_card(
                 t!("Plays").to_string(),
                 stats.play_count.to_string(),
-                t!("%{count} completed", count = stats.completed_count).to_string(),
+                format!(
+                    "{}{}",
+                    t!("%{count} completed", count = stats.completed_count),
+                    completion_rate
+                ),
+                AppIcon::Waveform,
+                false,
                 card_bg,
                 card_border,
                 cx,
@@ -223,6 +288,8 @@ impl NavidromeApp {
                     albums = stats.unique_albums
                 )
                 .to_string(),
+                AppIcon::Albums,
+                false,
                 card_bg,
                 card_border,
                 cx,
@@ -233,7 +300,9 @@ impl NavidromeApp {
                     .peak_hour
                     .map(|h| format!("{h:02}:00"))
                     .unwrap_or_else(|| "—".to_string()),
-                t!("Local time").to_string(),
+                peak_subtitle,
+                AppIcon::VinylGrooves,
+                false,
                 card_bg,
                 card_border,
                 cx,
@@ -241,6 +310,12 @@ impl NavidromeApp {
 
         // 24-hour rhythm chart
         let max_hour_secs = stats.hourly_secs.iter().copied().max().unwrap_or(1).max(1);
+        let peak_badge = stats.peak_hour.map(|h| {
+            format!(
+                "{h:02}:00 · {}",
+                format_listening_duration(stats.hourly_secs[h])
+            )
+        });
         let hourly_chart = v_flex()
             .w_full()
             .p_4()
@@ -254,6 +329,7 @@ impl NavidromeApp {
                     .w_full()
                     .items_center()
                     .justify_between()
+                    .gap_2()
                     .child(
                         div()
                             .text_size(px(tokens::BODY))
@@ -262,25 +338,43 @@ impl NavidromeApp {
                             .child(t!("Listening rhythm (24h)")),
                     )
                     .child(
-                        div()
-                            .text_size(px(tokens::CAPTION))
-                            .text_color(p.text_muted)
-                            .child(t!("Time spent by hour of day")),
+                        h_flex()
+                            .items_center()
+                            .gap_2()
+                            .when_some(peak_badge, |this, label| {
+                                this.child(
+                                    div()
+                                        .px_2()
+                                        .py_0p5()
+                                        .rounded_full()
+                                        .bg(p.brand_soft)
+                                        .text_size(px(11.0))
+                                        .font_weight(FontWeight::MEDIUM)
+                                        .text_color(p.brand)
+                                        .child(label),
+                                )
+                            })
+                            .child(
+                                div()
+                                    .text_size(px(tokens::CAPTION))
+                                    .text_color(p.text_muted)
+                                    .child(t!("Time spent by hour of day")),
+                            ),
                     ),
             )
             .child(
                 h_flex()
                     .w_full()
-                    .h(px(88.0))
+                    .h(px(116.0))
                     .items_end()
-                    .gap_1()
+                    .gap_1p5()
                     .children((0..24).map(|hour| {
                         let secs = stats.hourly_secs[hour];
                         let ratio = (secs as f32 / max_hour_secs as f32).clamp(0.0, 1.0);
                         let height = if secs == 0 {
-                            4.0
+                            3.0
                         } else {
-                            (ratio * 66.0).max(8.0)
+                            (ratio * 86.0).max(4.0)
                         };
                         let is_peak = stats.peak_hour == Some(hour);
                         let tip = format!(
@@ -288,6 +382,15 @@ impl NavidromeApp {
                             (hour + 1) % 24,
                             format_listening_duration(secs)
                         );
+                        let bar_color = if is_peak {
+                            p.brand
+                        } else if secs > 0 {
+                            p.brand.opacity(0.24 + ratio * 0.42)
+                        } else if dark {
+                            hsla(0.0, 0.0, 1.0, 0.08)
+                        } else {
+                            p.border.opacity(0.65)
+                        };
                         v_flex()
                             .id(SharedString::from(format!("insights-hour-{hour}")))
                             .flex_1()
@@ -295,27 +398,39 @@ impl NavidromeApp {
                             .h_full()
                             .justify_end()
                             .items_center()
-                            .gap_1()
+                            .gap_1p5()
                             .tooltip(move |window, cx| Tooltip::new(tip.clone()).build(window, cx))
                             .child(
                                 div()
                                     .w_full()
-                                    .h(px(height))
-                                    .rounded_t(px(4.0))
-                                    .bg(if is_peak {
-                                        p.brand
-                                    } else if secs > 0 {
-                                        p.brand.opacity(0.45)
-                                    } else {
-                                        p.border.opacity(0.45)
-                                    }),
+                                    .flex_1()
+                                    .flex()
+                                    .items_end()
+                                    .justify_center()
+                                    .px_0p5()
+                                    .border_b_1()
+                                    .border_color(card_border.opacity(0.65))
+                                    .child(
+                                        div()
+                                            .w_full()
+                                            .max_w(px(28.0))
+                                            .h(px(height))
+                                            .rounded_t(px(5.0))
+                                            .bg(bar_color),
+                                    ),
                             )
                             .child(
                                 div()
+                                    .h(px(14.0))
                                     .text_size(px(10.0))
                                     .font_family(cx.theme().mono_font_family.clone())
-                                    .text_color(p.text_muted)
-                                    .child(if hour % 6 == 0 {
+                                    .text_color(if is_peak { p.brand } else { p.text_muted })
+                                    .font_weight(if is_peak {
+                                        FontWeight::SEMIBOLD
+                                    } else {
+                                        FontWeight::NORMAL
+                                    })
+                                    .child(if hour % 4 == 0 || is_peak {
                                         format!("{hour:02}")
                                     } else {
                                         String::new()
@@ -449,14 +564,15 @@ impl NavidromeApp {
                 },
             )));
 
-        // Ranked cards: Top Artists, Top Albums, Top Genres
+        // Ranked cards: Top Artists, Top Albums, Top Genres (equal-height cards, Top 8, clickable)
         let rankings = h_flex()
             .w_full()
             .gap_3()
             .flex_wrap()
-            .items_start()
+            .items_stretch()
             .when(!stats.top_artists.is_empty(), |this| {
-                this.child(render_ranked_card(
+                this.child(self.render_ranked_card(
+                    RankedKind::Artist,
                     t!("Top artists").to_string(),
                     &stats.top_artists,
                     card_bg,
@@ -465,7 +581,8 @@ impl NavidromeApp {
                 ))
             })
             .when(!stats.top_albums.is_empty(), |this| {
-                this.child(render_ranked_card(
+                this.child(self.render_ranked_card(
+                    RankedKind::Album,
                     t!("Top albums").to_string(),
                     &stats.top_albums,
                     card_bg,
@@ -474,7 +591,8 @@ impl NavidromeApp {
                 ))
             })
             .when(!stats.top_genres.is_empty(), |this| {
-                this.child(render_ranked_card(
+                this.child(self.render_ranked_card(
+                    RankedKind::Genre,
                     t!("Top genres").to_string(),
                     &stats.top_genres,
                     card_bg,
@@ -492,6 +610,288 @@ impl NavidromeApp {
             .child(top_songs_section)
             .into_any_element()
     }
+
+    fn render_ranked_card(
+        &self,
+        kind: RankedKind,
+        title: String,
+        items: &[RankedStat],
+        bg: Hsla,
+        border: Hsla,
+        cx: &Context<Self>,
+    ) -> gpui_kit::AnyElement {
+        let p = palette(cx);
+        let dark = cx.theme().is_dark();
+        let visible = &items[..items.len().min(8)];
+        let max_secs = visible
+            .iter()
+            .map(|i| i.listened_secs)
+            .max()
+            .unwrap_or(1)
+            .max(1);
+        let track_bg = if dark {
+            hsla(0.0, 0.0, 1.0, 0.09)
+        } else {
+            p.border.opacity(0.65)
+        };
+        let row_hover = if dark {
+            hsla(0.0, 0.0, 1.0, 0.045)
+        } else {
+            p.sunken.opacity(0.85)
+        };
+
+        v_flex()
+            .flex_1()
+            .min_w(px(260.0))
+            .p_4()
+            .gap_3()
+            .rounded(px(tokens::radius::LARGE))
+            .bg(bg)
+            .border_1()
+            .border_color(border)
+            .child(
+                h_flex()
+                    .w_full()
+                    .items_center()
+                    .justify_between()
+                    .child(
+                        div()
+                            .text_size(px(tokens::BODY))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(p.text)
+                            .child(title),
+                    )
+                    .child(
+                        div()
+                            .text_size(px(11.0))
+                            .font_family(cx.theme().mono_font_family.clone())
+                            .text_color(p.text_muted)
+                            .child(format!("Top {}", visible.len())),
+                    ),
+            )
+            .child(v_flex().gap_1p5().children(visible.iter().enumerate().map(
+                |(idx, item)| {
+                    let ratio = (item.listened_secs as f32 / max_secs as f32).clamp(0.0, 1.0);
+                    // 轻微开方压缩长尾差异，同时保留真实顺序与右侧精确数字
+                    let pct = (ratio.powf(0.82) * 100.0).clamp(5.0, 100.0);
+                    let name_for_click = item.name.clone();
+                    let subtitle_for_click = item.subtitle.clone();
+                    let row_tooltip = item
+                        .subtitle
+                        .as_ref()
+                        .filter(|s| !s.trim().is_empty())
+                        .map(|sub| format!("{} — {sub}", item.name));
+                    let is_top3 = idx < 3;
+                    v_flex()
+                        .id(SharedString::from(format!(
+                            "insights-rank-{}-{idx}",
+                            kind.id()
+                        )))
+                        .px_2()
+                        .py_1p5()
+                        .gap_1()
+                        .rounded(px(tokens::radius::CONTROL))
+                        .cursor_pointer()
+                        .hover(move |style| style.bg(row_hover))
+                        .when_some(row_tooltip, |this, tip| {
+                            this.tooltip(move |window, cx| Tooltip::new(tip.clone()).build(window, cx))
+                        })
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.open_insights_ranked_item(
+                                kind,
+                                &name_for_click,
+                                subtitle_for_click.as_deref(),
+                            );
+                            cx.notify();
+                        }))
+                        .child(
+                            h_flex()
+                                .w_full()
+                                .items_baseline()
+                                .justify_between()
+                                .gap_2()
+                                .child(
+                                    h_flex()
+                                        .flex_1()
+                                        .min_w_0()
+                                        .items_baseline()
+                                        .gap_2()
+                                        .child(
+                                            div()
+                                                .flex_none()
+                                                .w(px(18.0))
+                                                .text_size(px(11.0))
+                                                .font_family(cx.theme().mono_font_family.clone())
+                                                .font_weight(if is_top3 {
+                                                    FontWeight::SEMIBOLD
+                                                } else {
+                                                    FontWeight::NORMAL
+                                                })
+                                                .text_color(if is_top3 {
+                                                    p.brand
+                                                } else {
+                                                    p.text_muted
+                                                })
+                                                .child(format!("{:02}", idx + 1)),
+                                        )
+                                        .child(
+                                            h_flex()
+                                                .flex_1()
+                                                .min_w_0()
+                                                .items_baseline()
+                                                .gap_1()
+                                                .child(
+                                                    div()
+                                                        .min_w_0()
+                                                        .text_size(px(tokens::META))
+                                                        .font_weight(FontWeight::MEDIUM)
+                                                        .text_color(p.text)
+                                                        .truncate()
+                                                        .child(item.name.clone()),
+                                                )
+                                                .when_some(
+                                                    item.subtitle
+                                                        .as_ref()
+                                                        .filter(|s| !s.trim().is_empty()),
+                                                    |this, subtitle| {
+                                                        this.child(
+                                                            div()
+                                                                .flex_shrink_0()
+                                                                .max_w(px(110.0))
+                                                                .text_size(px(tokens::CAPTION))
+                                                                .text_color(p.text_muted)
+                                                                .truncate()
+                                                                .child(format!("· {subtitle}")),
+                                                        )
+                                                    },
+                                                ),
+                                        ),
+                                )
+                                .child(
+                                    div()
+                                        .flex_none()
+                                        .text_size(px(tokens::CAPTION))
+                                        .text_color(p.text_muted)
+                                        .child(format!(
+                                            "{} · {}",
+                                            t!("%{count} plays", count = item.play_count),
+                                            format_listening_duration(item.listened_secs)
+                                        )),
+                                ),
+                        )
+                        .child(
+                            div()
+                                .ml(px(26.0))
+                                .h(px(5.0))
+                                .rounded_full()
+                                .bg(track_bg)
+                                .overflow_hidden()
+                                .child(
+                                    div()
+                                        .h_full()
+                                        .w(gpui_kit::relative(pct / 100.0))
+                                        .rounded_full()
+                                        .bg(if is_top3 {
+                                            p.brand.opacity(0.88)
+                                        } else {
+                                            p.brand.opacity(0.48)
+                                        }),
+                                ),
+                        )
+                },
+            )))
+            .into_any_element()
+    }
+
+    fn open_insights_ranked_item(&mut self, kind: RankedKind, name: &str, subtitle: Option<&str>) {
+        match kind {
+            RankedKind::Genre => {
+                self.open_genre(name.to_string());
+            }
+            RankedKind::Artist => {
+                let matched = self
+                    .state
+                    .artists
+                    .visible_items()
+                    .iter()
+                    .find(|a| a.name.eq_ignore_ascii_case(name))
+                    .cloned()
+                    .or_else(|| {
+                        self.state.insights.snapshot().and_then(|s| {
+                            s.top_songs.iter().find_map(|item| {
+                                if item.song.artist.eq_ignore_ascii_case(name) {
+                                    item.song.artist_id.clone().map(|id| Artist {
+                                        id,
+                                        name: item.song.artist.clone(),
+                                        album_count: None,
+                                        cover_art: None,
+                                    })
+                                } else {
+                                    None
+                                }
+                            })
+                        })
+                    });
+                if let Some(artist) = matched {
+                    self.open_artist(artist);
+                } else {
+                    self.navigate_to(View::Artists);
+                }
+            }
+            RankedKind::Album => {
+                let matched = self
+                    .state
+                    .albums
+                    .items()
+                    .iter()
+                    .find(|a| {
+                        a.name.eq_ignore_ascii_case(name)
+                            && subtitle.is_none_or(|sub| a.artist.eq_ignore_ascii_case(sub))
+                    })
+                    .cloned()
+                    .or_else(|| {
+                        self.state.insights.snapshot().and_then(|s| {
+                            s.top_songs.iter().find_map(|item| {
+                                if item.song.album.eq_ignore_ascii_case(name) {
+                                    item.song.album_id.clone().map(|id| Album {
+                                        id,
+                                        name: item.song.album.clone(),
+                                        artist: item.song.artist.clone(),
+                                        artist_id: item.song.artist_id.clone(),
+                                        cover_art: item.song.cover_art.clone(),
+                                        ..Default::default()
+                                    })
+                                } else {
+                                    None
+                                }
+                            })
+                        })
+                    });
+                if let Some(album) = matched {
+                    self.open_album(album);
+                } else {
+                    self.navigate_to(View::Albums);
+                }
+            }
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+enum RankedKind {
+    Artist,
+    Album,
+    Genre,
+}
+
+impl RankedKind {
+    fn id(self) -> &'static str {
+        match self {
+            Self::Artist => "artist",
+            Self::Album => "album",
+            Self::Genre => "genre",
+        }
+    }
 }
 
 fn range_label(range: ListeningRange) -> String {
@@ -503,10 +903,13 @@ fn range_label(range: ListeningRange) -> String {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn render_kpi_card(
     label: String,
     value: String,
     subtitle: String,
+    icon: AppIcon,
+    accent: bool,
     bg: Hsla,
     border: Hsla,
     cx: &App,
@@ -516,16 +919,29 @@ fn render_kpi_card(
         .flex_1()
         .min_w(px(170.0))
         .p_4()
-        .gap_1()
+        .gap_1p5()
         .rounded(px(tokens::radius::LARGE))
         .bg(bg)
         .border_1()
         .border_color(border)
         .child(
-            div()
-                .text_size(px(tokens::CAPTION))
-                .text_color(p.text_muted)
-                .child(label),
+            h_flex()
+                .w_full()
+                .items_center()
+                .justify_between()
+                .gap_2()
+                .child(
+                    div()
+                        .text_size(px(tokens::CAPTION))
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(if accent { p.brand } else { p.text_muted })
+                        .child(label),
+                )
+                .child(
+                    Icon::new(icon)
+                        .with_size(px(14.0))
+                        .text_color(if accent { p.brand } else { p.text_muted.opacity(0.75) }),
+                ),
         )
         .child(
             div()
@@ -541,90 +957,6 @@ fn render_kpi_card(
                 .truncate()
                 .child(subtitle),
         )
-        .into_any_element()
-}
-
-fn render_ranked_card(
-    title: String,
-    items: &[RankedStat],
-    bg: Hsla,
-    border: Hsla,
-    cx: &App,
-) -> gpui_kit::AnyElement {
-    let p = palette(cx);
-    let max_secs = items.iter().map(|i| i.listened_secs).max().unwrap_or(1).max(1);
-    v_flex()
-        .flex_1()
-        .min_w(px(240.0))
-        .p_4()
-        .gap_3()
-        .rounded(px(tokens::radius::LARGE))
-        .bg(bg)
-        .border_1()
-        .border_color(border)
-        .child(
-            div()
-                .text_size(px(tokens::BODY))
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(p.text)
-                .child(title),
-        )
-        .child(v_flex().gap_2p5().children(items.iter().map(|item| {
-            let pct = ((item.listened_secs as f32 / max_secs as f32) * 100.0).clamp(4.0, 100.0);
-            v_flex()
-                .gap_1()
-                .child(
-                    h_flex()
-                        .w_full()
-                        .items_baseline()
-                        .justify_between()
-                        .gap_2()
-                        .child(
-                            div()
-                                .flex_1()
-                                .min_w_0()
-                                .text_size(px(tokens::META))
-                                .font_weight(FontWeight::MEDIUM)
-                                .text_color(p.text)
-                                .truncate()
-                                .child(item.name.clone()),
-                        )
-                        .child(
-                            div()
-                                .flex_none()
-                                .text_size(px(tokens::CAPTION))
-                                .text_color(p.text_muted)
-                                .child(format!(
-                                    "{} · {}",
-                                    t!("%{count} plays", count = item.play_count),
-                                    format_listening_duration(item.listened_secs)
-                                )),
-                        ),
-                )
-                .when_some(item.subtitle.as_ref(), |this, subtitle| {
-                    this.child(
-                        div()
-                            .text_size(px(tokens::CAPTION))
-                            .text_color(p.text_secondary)
-                            .truncate()
-                            .child(subtitle.clone()),
-                    )
-                })
-                .child(
-                    div()
-                        .w_full()
-                        .h(px(5.0))
-                        .rounded_full()
-                        .bg(p.border.opacity(0.4))
-                        .child(
-                            div()
-                                .h_full()
-                                .w(gpui_kit::relative(pct / 100.0))
-                                .rounded_full()
-                                .bg(p.brand.opacity(0.75)),
-                        ),
-                )
-        })))
         .into_any_element()
 }
 

@@ -3,6 +3,7 @@
 
 use crate::app::prelude::*;
 use crate::app::style::cover_tint::{tint_background, TintSurface};
+use gpui_kit::{point, ObjectFit, ScrollWheelEvent, SpringAnimation, SpringConfig};
 
 pub(in crate::app) struct DetailHero {
     pub(in crate::app) kind: SharedString,
@@ -45,7 +46,254 @@ fn hero_sizes(
     }
 }
 
+const HERO_COLLAPSE_OFFSET: f32 = 48.0;
+const HERO_EXPAND_OFFSET: f32 = 12.0;
+const HERO_MIN_SCROLL_OVERFLOW: f32 = 180.0;
+const HERO_COLLAPSE_SPRING: SpringConfig = SpringConfig::new(420.0, 41.0, 1.0);
+
+fn lerp(a: f32, b: f32, t: f32) -> f32 {
+    a + (b - a) * t
+}
+
+pub(in crate::app) fn next_hero_collapsed(
+    currently_collapsed: bool,
+    scroll_offset: f32,
+    max_scroll_offset: f32,
+) -> bool {
+    if currently_collapsed {
+        scroll_offset > HERO_EXPAND_OFFSET
+    } else {
+        scroll_offset >= HERO_COLLAPSE_OFFSET && max_scroll_offset >= HERO_MIN_SCROLL_OVERFLOW
+    }
+}
+
 impl NavidromeApp {
+    /// Update and return whether the detail hero for `scope` transitioned
+    /// between expanded and collapsed states based on the current scroll offset.
+    pub(in crate::app) fn sync_detail_hero_collapse(&self, scope: SongScope) -> bool {
+        let Some(handle) = self.song_list_scrolls.borrow().get(&scope).cloned() else {
+            return self
+                .detail_hero_collapsed
+                .borrow_mut()
+                .remove(&scope)
+                .unwrap_or(false);
+        };
+        let base = handle.0.borrow().base_handle.clone();
+        let offset = f32::from(-base.offset().y).max(0.0);
+        let max_offset = f32::from(base.max_offset().y).max(0.0);
+        let mut map = self.detail_hero_collapsed.borrow_mut();
+        let prev = map.get(&scope).copied().unwrap_or(false);
+        let next = next_hero_collapsed(prev, offset, max_offset);
+        if next != prev {
+            map.insert(scope, next);
+            true
+        } else {
+            false
+        }
+    }
+
+    pub(in crate::app) fn is_detail_hero_collapsed(&self, scope: SongScope) -> bool {
+        let _ = self.sync_detail_hero_collapse(scope);
+        self.detail_hero_collapsed
+            .borrow()
+            .get(&scope)
+            .copied()
+            .unwrap_or(false)
+    }
+
+    /// Forward scroll wheel events over the hero area into the song list so
+    /// the user can scroll from anywhere on the detail page.
+    pub(in crate::app) fn scroll_detail_list_by(
+        &mut self,
+        scope: SongScope,
+        event: &ScrollWheelEvent,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(handle) = self.song_list_scrolls.borrow().get(&scope).cloned() else {
+            return;
+        };
+        let base = handle.0.borrow().base_handle.clone();
+        let current = base.offset();
+        let delta_y = event.delta.pixel_delta(px(24.0)).y;
+        let max_y = base.max_offset().y;
+        let next_y = (current.y + delta_y).clamp(-max_y, px(0.0));
+        if next_y == current.y {
+            return;
+        }
+        base.set_offset(point(current.x, next_y));
+        self.maybe_load_visible_song_covers();
+        let _ = self.sync_detail_hero_collapse(scope);
+        cx.notify();
+    }
+
+    pub(in crate::app) fn render_detail_hero_for_scope(
+        &self,
+        scope: SongScope,
+        hero: DetailHero,
+        window: &Window,
+        cx: &Context<Self>,
+    ) -> gpui_kit::AnyElement {
+        let collapsed = self.is_detail_hero_collapsed(scope);
+        let target = if collapsed { 1.0_f32 } else { 0.0_f32 };
+        let p = palette(cx);
+        let dark = cx.theme().is_dark();
+        let viewport = window.viewport_size();
+        let sizes = hero_sizes(
+            f32::from(viewport.width),
+            f32::from(viewport.height),
+            hero.round_cover,
+            hero.wide_cover,
+        );
+        let padding = self.shell_layout(window).page_padding;
+        let tint = self
+            .tint_for_cover(TintSurface::DetailHeader, hero.cover_id.as_deref(), cx)
+            .map(|(start, _)| (start, cx.theme().background));
+
+        let (expanded_w, expanded_h, collapsed_w, collapsed_h) = if hero.wide_cover {
+            let ew = sizes.cover;
+            let cw = 72.0_f32;
+            (ew, ew * 9.0 / 16.0, cw, cw * 9.0 / 16.0)
+        } else {
+            (sizes.cover, sizes.cover, 44.0_f32, 44.0_f32)
+        };
+        let cover_radius = if hero.round_cover {
+            tokens::radius::FULL
+        } else {
+            tokens::radius::COVER
+        };
+        let cover_image = hero
+            .cover_id
+            .as_deref()
+            .and_then(|id| self.browsing_cover_image(id))
+            .cloned()
+            .unwrap_or_else(|| self.default_cover.clone());
+        self.mark_cover_image_used(&cover_image);
+
+        let animated_artwork = div()
+            .flex_none()
+            .overflow_hidden()
+            .rounded(px(cover_radius))
+            .shadow(cover_shadow(false, cx))
+            .child(
+                img(cover_image)
+                    .size_full()
+                    .object_fit(ObjectFit::Cover),
+            )
+            .with_spring(
+                SharedString::from(format!("hero-cover-{scope}")),
+                SpringAnimation::new(HERO_COLLAPSE_SPRING)
+                    .to(target)
+                    .from(0.0),
+                move |this, progress| {
+                    let t = progress.clamp(0.0, 1.0);
+                    let w = lerp(expanded_w, collapsed_w, t);
+                    let h = lerp(expanded_h, collapsed_h, t);
+                    let r = if hero.round_cover {
+                        tokens::radius::FULL
+                    } else {
+                        lerp(tokens::radius::COVER, tokens::radius::CONTROL, t)
+                    };
+                    this.w(px(w)).h(px(h)).rounded(px(r))
+                },
+            );
+
+        let border_base = if dark {
+            hsla(0.0, 0.0, 1.0, 0.07)
+        } else {
+            p.border.opacity(0.65)
+        };
+
+        let body: gpui_kit::AnyElement = if collapsed {
+            // Compact single-row sticky bar: title + meta on the left, actions on the right.
+            h_flex()
+                .flex_1()
+                .min_w_0()
+                .items_center()
+                .justify_between()
+                .gap_4()
+                .child(
+                    v_flex()
+                        .flex_1()
+                        .min_w_0()
+                        .gap_0p5()
+                        .child(serif_heading(hero.title, 18.0, cx).truncate())
+                        .child(
+                            div()
+                                .min_w_0()
+                                .text_xs()
+                                .text_color(p.text_muted)
+                                .truncate()
+                                .child(hero.meta),
+                        ),
+                )
+                .child(
+                    h_flex()
+                        .flex_none()
+                        .items_center()
+                        .gap_2()
+                        .child(hero.actions),
+                )
+                .into_any_element()
+        } else {
+            v_flex()
+                .flex_1()
+                .min_w_0()
+                .gap_2()
+                .child(
+                    div()
+                        .text_size(px(tokens::META))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(p.text_secondary)
+                        .child(hero.kind),
+                )
+                .child(serif_heading(hero.title, sizes.title, cx).truncate())
+                .child(
+                    div()
+                        .min_w_0()
+                        .text_size(px(tokens::BODY))
+                        .text_color(p.text_secondary)
+                        .child(hero.meta),
+                )
+                .child(
+                    h_flex()
+                        .pt_2()
+                        .gap_2()
+                        .flex_wrap()
+                        .items_center()
+                        .child(hero.actions),
+                )
+                .into_any_element()
+        };
+
+        h_flex()
+            .id(SharedString::from(format!("detail-hero-{scope}")))
+            .w_full()
+            .flex_none()
+            .when(collapsed, |this| this.items_center())
+            .when(!collapsed, |this| this.items_end())
+            .px(px(padding))
+            .border_b_1()
+            .bg(tint_background(tint, cx.theme().background, 180.0))
+            .on_scroll_wheel(cx.listener(move |this, event: &ScrollWheelEvent, _, cx| {
+                this.scroll_detail_list_by(scope, event, cx);
+            }))
+            .child(animated_artwork)
+            .child(body)
+            .with_spring(
+                SharedString::from(format!("hero-container-{scope}")),
+                SpringAnimation::new(HERO_COLLAPSE_SPRING)
+                    .to(target)
+                    .from(0.0),
+                move |this, progress| {
+                    let t = progress.clamp(0.0, 1.0);
+                    this.py(px(lerp(padding, 10.0, t)))
+                        .gap(px(lerp(24.0, 12.0, t)))
+                        .border_color(border_base.opacity(t))
+                },
+            )
+            .into_any_element()
+    }
+
     pub(in crate::app) fn render_detail_hero(
         &self,
         hero: DetailHero,

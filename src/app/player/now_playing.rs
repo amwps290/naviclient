@@ -659,6 +659,7 @@ impl NavidromeApp {
                     )
                     .child(
                         v_flex()
+                            .group("now-playing-lyrics")
                             .flex_1()
                             .min_w_0()
                             .h_full()

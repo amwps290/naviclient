@@ -5,7 +5,7 @@
 //! quiet uppercase-like group headers.
 
 use crate::app::prelude::*;
-use gpui_kit::Div;
+use gpui_kit::{Div, ElementId};
 
 /// Subtle card container grouping related settings rows.
 pub(in crate::app) fn settings_card(cx: &App) -> Div {
@@ -89,7 +89,40 @@ pub(in crate::app) fn settings_group(
         .into_any_element()
 }
 
-/// Standard horizontal settings row: left label (+ optional description),
+/// Quiet circular `?` icon that reveals supplementary help text on hover
+/// instead of cluttering settings rows with permanent multi-line prose.
+pub(in crate::app) fn settings_help_tip(
+    id: impl Into<ElementId>,
+    tooltip: impl Into<SharedString>,
+    cx: &App,
+) -> gpui_kit::AnyElement {
+    let p = palette(cx);
+    let tip: SharedString = tooltip.into();
+    div()
+        .id(id.into())
+        .flex()
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .size(px(16.0))
+        .rounded_full()
+        .border_1()
+        .border_color(p.text_muted.opacity(0.45))
+        .text_size(px(10.0))
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(p.text_muted)
+        .cursor_default()
+        .hover(|style| {
+            style
+                .border_color(p.text_secondary)
+                .text_color(p.text_secondary)
+        })
+        .tooltip(move |window, cx| Tooltip::new(tip.clone()).build(window, cx))
+        .child("?")
+        .into_any_element()
+}
+
+/// Standard horizontal settings row: left label (+ optional dynamic subtitle),
 /// right control.
 pub(in crate::app) fn settings_row(
     label: impl Into<SharedString>,
@@ -125,6 +158,42 @@ pub(in crate::app) fn settings_row(
                             .child(description),
                     )
                 }),
+        )
+        .child(div().flex_none().child(control))
+        .into_any_element()
+}
+
+/// Single-line settings row whose supplementary explanation is tucked inside
+/// an inline `?` hover tooltip next to the label.
+pub(in crate::app) fn settings_row_with_help(
+    label: impl Into<SharedString>,
+    help_id: impl Into<ElementId>,
+    help: impl Into<SharedString>,
+    control: gpui_kit::AnyElement,
+    cx: &App,
+) -> gpui_kit::AnyElement {
+    let p = palette(cx);
+    h_flex()
+        .w_full()
+        .px_4()
+        .py_3p5()
+        .justify_between()
+        .items_center()
+        .gap_4()
+        .child(
+            h_flex()
+                .flex_1()
+                .min_w_0()
+                .items_center()
+                .gap_1p5()
+                .child(
+                    div()
+                        .text_sm()
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(p.text)
+                        .child(label.into()),
+                )
+                .child(settings_help_tip(help_id, help, cx)),
         )
         .child(div().flex_none().child(control))
         .into_any_element()

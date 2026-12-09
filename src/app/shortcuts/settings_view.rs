@@ -1,7 +1,7 @@
 //! 应用内与系统全局快捷键设置的渲染。
 
 use crate::app::prelude::*;
-use crate::app::settings::components::settings_group_header;
+use crate::app::settings::components::{settings_group_header, settings_help_tip};
 
 impl NavidromeApp {
     pub(in crate::app) fn render_shortcut_settings(
@@ -45,8 +45,6 @@ impl NavidromeApp {
                     .default_global_binding()
                     .expect("global shortcut actions have defaults")
         });
-        let p = palette(cx);
-
         v_flex()
             .w_full()
             .gap_6()
@@ -55,27 +53,30 @@ impl NavidromeApp {
                     .w_full()
                     .gap_4()
                     .child(
-                        v_flex()
-                            .gap_1()
+                        h_flex()
+                            .justify_between()
+                            .items_center()
+                            .gap_4()
                             .child(
                                 h_flex()
-                                    .justify_between()
                                     .items_center()
-                                    .gap_4()
+                                    .gap_1p5()
                                     .child(section_title(t!("App shortcuts"), cx))
-                                    .child(
-                                        surface_button("reset-all-shortcuts")
-                                            .label(t!("Restore app defaults"))
-                                            .compact_action()
-                                            .disabled(all_default)
-                                            .on_click(cx.listener(|this, _, _, cx| {
-                                                this.reset_all_shortcuts(cx);
-                                            })),
-                                    ),
+                                    .child(settings_help_tip(
+                                        "help-app-shortcuts",
+                                        t!("These shortcuts work while the app window is active. Click a shortcut, then press a new combination; press Esc to cancel."),
+                                        cx,
+                                    )),
                             )
-                            .child(div().text_xs().text_color(p.text_secondary).child(t!(
-                                "These shortcuts work while the app window is active. Click a shortcut, then press a new combination; press Esc to cancel."
-                            ))),
+                            .child(
+                                surface_button("reset-all-shortcuts")
+                                    .label(t!("Restore app defaults"))
+                                    .compact_action()
+                                    .disabled(all_default)
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.reset_all_shortcuts(cx);
+                                    })),
+                            ),
                     )
                     .child(self.render_shortcut_group(t!("Playback controls"), PLAYBACK, cx))
                     .child(self.render_shortcut_group(t!("Navigation"), NAVIGATION, cx))
@@ -86,31 +87,34 @@ impl NavidromeApp {
                     .w_full()
                     .gap_3()
                     .child(
-                        v_flex()
-                            .gap_1()
+                        h_flex()
+                            .justify_between()
+                            .items_center()
+                            .gap_4()
                             .child(
                                 h_flex()
-                                    .justify_between()
                                     .items_center()
-                                    .gap_4()
+                                    .gap_1p5()
                                     .child(section_title(t!("Global shortcuts"), cx))
-                                    .child(
-                                        surface_button("reset-all-global-shortcuts")
-                                            .label(t!("Restore global defaults"))
-                                            .compact_action()
-                                            .disabled(!cfg!(target_os = "windows") || all_global_default)
-                                            .on_click(cx.listener(|this, _, _, cx| {
-                                                this.reset_all_global_shortcuts(cx);
-                                            })),
-                                    ),
+                                    .child(settings_help_tip(
+                                        "help-global-shortcuts",
+                                        if cfg!(target_os = "windows") {
+                                            t!("Control playback while the app is hidden or another window is active. Use the Windows key or at least two modifier keys.")
+                                        } else {
+                                            t!("Custom global shortcuts are currently available on Windows.")
+                                        },
+                                        cx,
+                                    )),
                             )
-                            .child(div().text_xs().text_color(p.text_secondary).child(
-                                if cfg!(target_os = "windows") {
-                                    t!("Control playback while the app is hidden or another window is active. Use the Windows key or at least two modifier keys.")
-                                } else {
-                                    t!("Custom global shortcuts are currently available on Windows.")
-                                },
-                            )),
+                            .child(
+                                surface_button("reset-all-global-shortcuts")
+                                    .label(t!("Restore global defaults"))
+                                    .compact_action()
+                                    .disabled(!cfg!(target_os = "windows") || all_global_default)
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.reset_all_global_shortcuts(cx);
+                                    })),
+                            ),
                     )
                     .child(self.render_shortcut_rows(&ShortcutAction::GLOBAL_PLAYBACK, true, cx)),
             )

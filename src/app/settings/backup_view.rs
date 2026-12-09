@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 
-use super::components::{settings_group, settings_row};
+use super::components::{settings_group, settings_help_tip, settings_row, settings_row_with_help};
 use crate::app::prelude::*;
 use crate::backup::{
     apply_config_backup, apply_equalizer_backup, build_bundle, default_backups_dir, read_bundle,
@@ -22,20 +22,16 @@ impl NavidromeApp {
 
         settings_group(
             Some(t!("Backup & migration").into()),
-            None,
+            Some(settings_help_tip(
+                "help-backup-overview",
+                t!("Export or restore your settings, shortcuts, EQ presets, lyrics preferences, local playlists, and listening history. Passwords and login sessions are never exported."),
+                cx,
+            )),
             vec![
-                settings_row(
-                    t!("Export or restore your settings, shortcuts, EQ presets, lyrics preferences, local playlists, and listening history. Passwords and login sessions are never exported."),
-                    None,
-                    div().into_any_element(),
-                    cx,
-                ),
-                settings_row(
+                settings_row_with_help(
                     t!("App settings & shortcuts"),
-                    Some(
-                        t!("Includes preferences, shortcuts, proxies, and source list (credentials stripped).")
-                            .into(),
-                    ),
+                    "help-backup-config",
+                    t!("Includes preferences, shortcuts, proxies, and source list (credentials stripped)."),
                     Switch::new("backup-include-config")
                         .checked(sel.config)
                         .accessibility_label(t!("App settings & shortcuts"))
@@ -104,12 +100,10 @@ impl NavidromeApp {
                         .into_any_element(),
                     cx,
                 ),
-                settings_row(
+                settings_row_with_help(
                     t!("Backup archive"),
-                    Some(
-                        t!("Before restoring, an automatic safety snapshot is saved to your local backups folder.")
-                            .into(),
-                    ),
+                    "help-backup-archive",
+                    t!("Before restoring, an automatic safety snapshot is saved to your local backups folder."),
                     h_flex()
                         .items_center()
                         .gap_2()

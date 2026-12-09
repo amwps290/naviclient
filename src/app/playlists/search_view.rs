@@ -5,11 +5,11 @@ use crate::app::prelude::*;
 use gpui_kit::component::input::Escape;
 use gpui_kit::{Focusable, SpringAnimation, SpringConfig};
 
-const SEARCH_HEIGHT: f32 = 32.0;
+const SEARCH_HEIGHT: f32 = 40.0;
 const SEARCH_MIN_WIDTH: f32 = 216.0;
 const SEARCH_MAX_WIDTH: f32 = 384.0;
 const SEARCH_REVEAL_SPRING: SpringConfig = SpringConfig::new(900.0, 60.0, 1.0);
-const SEARCH_BUTTON_SIZE: f32 = SEARCH_HEIGHT - 8.0;
+const SEARCH_BUTTON_SIZE: f32 = 28.0;
 const SEARCH_CONTENT_HEIGHT: f32 = SEARCH_HEIGHT - 2.0;
 
 impl NavidromeApp {

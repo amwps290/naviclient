@@ -56,7 +56,6 @@ fn record_duration(record: &Record) -> SharedString {
 impl NavidromeApp {
     pub(in crate::app) fn render_lyrics_header(&self, cx: &Context<Self>) -> gpui_kit::AnyElement {
         let p = palette(cx);
-        let dark = cx.theme().is_dark();
         let document = self.state.lyrics.document.as_ref();
         let lyrics = self.state.lyrics.lyrics();
         let synced = lyrics.is_some_and(|l| l.is_synced());
@@ -74,10 +73,6 @@ impl NavidromeApp {
         });
         let has_lyrics_text =
             lyrics.is_some_and(|l| l.lines.iter().any(|line| !line.text.trim().is_empty()));
-        let line_count = lyrics.map_or(0, |l| l.lines.len());
-        let active_line = lyrics
-            .and_then(|l| l.display_line_index(self.playback_for_display().position))
-            .and_then(|index| self.lyrics_ui.timing.display_line(Some(index)));
         let timing_open = self.lyrics_ui.timing.is_open();
         // A closed bar still tells the listener that this song is shifted.
         let shift = document
@@ -85,113 +80,51 @@ impl NavidromeApp {
             .map(|d| super::lyrics_timing::shift_label(d.offset_ms));
         let app = cx.entity().downgrade();
         let source = document.map(|d| {
-            let origin = match d.origin {
+            match d.origin {
                 LyricsOrigin::Native => t!("Music source"),
                 LyricsOrigin::Lrclib => t!("LRCLIB"),
                 LyricsOrigin::Kugou => t!("Kugou"),
                 LyricsOrigin::Netease => t!("NetEase Cloud Music"),
-            };
-            let format = if d.instrumental {
-                t!("Instrumental")
-            } else if !plain && word_timing && d.lyrics.has_word_timing() {
-                t!("Word-by-word lyrics")
-            } else if synced {
-                t!("Synced lyrics")
-            } else {
-                t!("Plain text lyrics")
-            };
-            let mut label = format!("{origin} · {format}");
-            if d.manual {
-                let selection = if d.temporary {
-                    t!("Selected for this session")
-                } else {
-                    t!("Remembered selection")
-                };
-                label.push_str(&format!(" · {selection}"));
             }
-            label
+            .to_string()
         });
-        let pill_bg = if dark {
-            hsla(0.0, 0.0, 1.0, 0.04)
-        } else {
-            p.raised.opacity(0.65)
-        };
-        let pill_border = if dark {
-            hsla(0.0, 0.0, 1.0, 0.08)
-        } else {
-            p.border.opacity(0.75)
-        };
         v_flex()
             .w_full()
             .max_w(px(740.0))
             .gap_1p5()
-            .pb_2()
+            .pb_1()
             .pl_3()
             .child(
                 h_flex()
                     .w_full()
-                    .justify_between()
+                    .justify_end()
                     .items_center()
                     .gap_2()
-                    .child(
-                        h_flex()
-                            .min_w_0()
-                            .flex_1()
-                            .items_center()
-                            .gap_2()
-                            .child(div().size(px(6.0)).flex_none().rounded_full().bg(if synced {
-                                p.brand
-                            } else {
-                                p.text_muted.opacity(0.6)
-                            }))
-                            .child(
-                                div()
-                                    .min_w_0()
-                                    .truncate()
-                                    .text_xs()
-                                    .font_weight(FontWeight::MEDIUM)
-                                    .text_color(p.text_secondary)
-                                    .child(source.unwrap_or_else(|| t!("Lyrics").to_string())),
-                            )
-                            .when(line_count > 0 && synced, |this| {
-                                this.child(
-                                    div()
-                                        .flex_none()
-                                        .text_xs()
-                                        .text_color(p.text_muted)
-                                        .child(format!(
-                                            "· {:02}/{line_count}",
-                                            active_line.map_or(0, |index| index + 1)
-                                        )),
-                                )
-                            })
-                            .when_some(shift, |this, shift| {
-                                this.child(
-                                    div()
-                                        .id("lyrics-shift")
-                                        .flex_none()
-                                        .cursor_pointer()
-                                        .text_xs()
-                                        .font_weight(FontWeight::MEDIUM)
-                                        .text_color(p.brand)
-                                        .child(format!("· {shift}"))
-                                        .on_click(cx.listener(|this, _, _, cx| {
-                                            this.toggle_lyrics_timing(cx)
-                                        })),
-                                )
-                            }),
-                    )
+                    .when_some(shift, |this, shift| {
+                        this.child(
+                            div()
+                                .id("lyrics-shift")
+                                .flex_none()
+                                .cursor_pointer()
+                                .text_xs()
+                                .font_weight(FontWeight::MEDIUM)
+                                .text_color(p.brand)
+                                .child(shift)
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.toggle_lyrics_timing(cx)
+                                })),
+                        )
+                    })
                     .child(
                         h_flex()
                             .flex_none()
-                            .px_1p5()
-                            .py_0p5()
                             .items_center()
                             .gap_0p5()
-                            .rounded_full()
-                            .bg(pill_bg)
-                            .border_1()
-                            .border_color(pill_border)
+                            .when(!timing_open, |this| {
+                                this.opacity(0.0)
+                                    .group_hover("now-playing-lyrics", |style| style.opacity(0.85))
+                                    .hover(|style| style.opacity(1.0))
+                            })
                             .when(has_translation, |this| {
                                 this.child(
                                     icon_button(
@@ -209,24 +142,24 @@ impl NavidromeApp {
                                 )
                             })
                             .child(
-                                ghost_button("change-lyrics")
-                                    .label(t!("Change lyrics"))
+                                ghost_button("lyrics-actions")
+                                    .label(t!("Lyrics"))
+                                    .dropdown_caret(true)
                                     .compact_action()
-                                    .on_click(cx.listener(|this, _, window, cx| {
-                                        this.open_lyrics_dialog(LyricsDialog::Search, window, cx)
-                                    })),
-                            )
-                            .child(
-                                icon_button(
-                                    "lyrics-actions",
-                                    IconName::Ellipsis,
-                                    t!("Lyrics actions"),
-                                    tokens::ICON_BUTTON_XS,
-                                )
-                                .dropdown_menu(
+                                    .tooltip(t!("Lyrics actions"))
+                                    .dropdown_menu(
                                     move |menu, _, cx| {
+                                        let source = source.clone();
                                         app.update(cx, |_, cx| {
-                                            let mut menu = menu
+                                            let mut menu = menu;
+                                            if let Some(source) = source {
+                                                menu = menu
+                                                    .item(
+                                                        PopupMenuItem::new(source).disabled(true),
+                                                    )
+                                                    .separator();
+                                            }
+                                            menu = menu
                                                 .item(
                                                     PopupMenuItem::new(t!("Word-by-word lyrics"))
                                                         .checked(word_timing)
@@ -250,31 +183,11 @@ impl NavidromeApp {
                                                                 )
                                                             },
                                                         )),
-                                                )
-                                                .item(
-                                                    PopupMenuItem::new(t!(
-                                                        "Search / change lyrics"
-                                                    ))
-                                                    .on_click(cx.listener(|this, _, window, cx| {
-                                                        this.open_lyrics_dialog(
-                                                            LyricsDialog::Search,
-                                                            window,
-                                                            cx,
-                                                        )
-                                                    })),
-                                                )
-                                                .item(
-                                                    PopupMenuItem::new(t!("Lyrics timing"))
-                                                        .checked(timing_open)
-                                                        .disabled(!synced)
-                                                        .on_click(cx.listener(|this, _, _, cx| {
-                                                            this.toggle_lyrics_timing(cx)
-                                                        })),
-                                                )
-                                                .item(
+                                                );
+                                            if original_synced {
+                                                menu = menu.item(
                                                     PopupMenuItem::new(t!("Display as plain text"))
                                                         .checked(plain)
-                                                        .disabled(!original_synced)
                                                         .on_click(cx.listener(
                                                             move |this, _, _, cx| {
                                                                 this.change_lyrics_display(
@@ -283,21 +196,43 @@ impl NavidromeApp {
                                                                 )
                                                             },
                                                         )),
-                                                )
-                                                .item(
-                                                    PopupMenuItem::new(t!("Copy lyrics"))
-                                                        .disabled(!has_lyrics_text)
+                                                );
+                                            }
+                                            menu = menu.separator().item(
+                                                PopupMenuItem::new(t!("Search / change lyrics"))
+                                                    .on_click(cx.listener(|this, _, window, cx| {
+                                                        this.open_lyrics_dialog(
+                                                            LyricsDialog::Search,
+                                                            window,
+                                                            cx,
+                                                        )
+                                                    })),
+                                            );
+                                            if synced {
+                                                menu = menu.item(
+                                                    PopupMenuItem::new(t!("Lyrics timing"))
+                                                        .checked(timing_open)
                                                         .on_click(cx.listener(|this, _, _, cx| {
-                                                            this.copy_all_lyrics(cx)
-                                                        })),
-                                                )
-                                                .item(
-                                                    PopupMenuItem::new(t!("Retry lyrics lookup"))
-                                                        .on_click(cx.listener(|this, _, _, cx| {
-                                                            this.refresh_lyrics();
-                                                            cx.notify();
+                                                            this.toggle_lyrics_timing(cx)
                                                         })),
                                                 );
+                                            }
+                                            if has_lyrics_text {
+                                                menu = menu.item(
+                                                    PopupMenuItem::new(t!("Copy lyrics")).on_click(
+                                                        cx.listener(|this, _, _, cx| {
+                                                            this.copy_all_lyrics(cx)
+                                                        }),
+                                                    ),
+                                                );
+                                            }
+                                            menu = menu.separator().item(
+                                                PopupMenuItem::new(t!("Retry lyrics lookup"))
+                                                    .on_click(cx.listener(|this, _, _, cx| {
+                                                        this.refresh_lyrics();
+                                                        cx.notify();
+                                                    })),
+                                            );
                                             if personal {
                                                 menu = menu.item(
                                                     PopupMenuItem::new(t!(

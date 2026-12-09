@@ -2,7 +2,7 @@
 //! persistence that is saved before any live client is replaced.
 
 use super::bilibili_state::AccountStatus;
-use super::components::{settings_card, settings_divider};
+use super::components::{settings_card, settings_divider, settings_help_tip};
 use super::proxy_probe::ProbeState;
 use super::state::{ProxyDialog, SettingsDialog};
 use crate::app::prelude::*;
@@ -252,15 +252,26 @@ impl NavidromeApp {
             .child(
                 h_flex()
                     .w_full()
+                    .justify_between()
                     .gap_3()
                     .items_center()
                     .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .text_xs()
-                            .text_color(palette(cx).text_secondary)
-                            .child(t!("New music sources use the system proxy. Choose a saved proxy or a direct connection for each source in its menu.")),
+                        h_flex()
+                            .items_center()
+                            .gap_1p5()
+                            .px_1()
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .text_color(palette(cx).text_muted)
+                                    .child(t!("Proxies")),
+                            )
+                            .child(settings_help_tip(
+                                "help-proxy-routing",
+                                t!("New music sources use the system proxy. Choose a saved proxy or a direct connection for each source in its menu."),
+                                cx,
+                            )),
                     )
                     .child(
                         primary_button("add-proxy")
@@ -443,24 +454,32 @@ impl NavidromeApp {
                     .into_any_element(),
                 cx,
             ))
-            .child(self.render_form_row(
-                t!("Address"),
-                Input::new(&self.proxy_url_input)
-                    .w_full()
-                    .bg(palette(cx).sunken)
-                    .into_any_element(),
-                cx,
-            ))
             .child(
-                div()
-                    .text_xs()
-                    .map(|text| match state.error {
-                        Some(error) => text.text_color(cx.theme().danger).child(error.message()),
-                        None => text
-                            .text_color(palette(cx).text_secondary)
-                            .child(t!("HTTP, HTTPS or SOCKS5 (socks5:// or socks5h://). Without a scheme, HTTP is used. Proxies that need a username and password are not supported.")),
-                    }),
-            );
+                v_flex()
+                    .w_full()
+                    .gap_1p5()
+                    .child(
+                        h_flex()
+                            .items_center()
+                            .gap_1p5()
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .font_weight(FontWeight::MEDIUM)
+                                    .text_color(palette(cx).text_secondary)
+                                    .child(t!("Address")),
+                            )
+                            .child(settings_help_tip(
+                                "help-proxy-address",
+                                t!("HTTP, HTTPS or SOCKS5 (socks5:// or socks5h://). Without a scheme, HTTP is used. Proxies that need a username and password are not supported."),
+                                cx,
+                            )),
+                    )
+                    .child(Input::new(&self.proxy_url_input).w_full().bg(palette(cx).sunken)),
+            )
+            .when_some(state.error, |form, error| {
+                form.child(div().text_xs().text_color(cx.theme().danger).child(error.message()))
+            });
         let footer = h_flex()
             .justify_end()
             .gap_2()

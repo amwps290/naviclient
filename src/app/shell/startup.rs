@@ -191,7 +191,7 @@ impl NavidromeApp {
             cx.new(|cx| InputState::new(window, cx).placeholder(t!("Preset name")));
 
         let mut app = Self {
-            logs: crate::app::settings::logs::LogViewer::new(window, cx),
+            logs: crate::app::settings::logs::LogViewer::new(),
             lyrics_cache: Default::default(),
             lyrics_gate: Default::default(),
             lyrics_client: None,
@@ -265,6 +265,7 @@ impl NavidromeApp {
             content_scroll_handle: ScrollHandle::new(),
             settings_scroll: ScrollHandle::new(),
             song_list_scrolls: RefCell::new(HashMap::new()),
+            detail_hero_collapsed: RefCell::new(HashMap::new()),
             pending_notifications: Vec::new(),
             cover_slots: Arc::new(tokio::sync::Semaphore::new(4)),
             folder_cover_slots: Arc::new(tokio::sync::Semaphore::new(4)),
@@ -307,7 +308,6 @@ impl NavidromeApp {
         }
         app.state.playback_modes = app.config.playback_modes;
         app.subscribe_lyrics_inputs(cx);
-        app.subscribe_log_search(cx);
         app.subscribe_playlist_search(cx);
         app.subscribe_bilibili_folder_search(cx);
         app.subscribe_bilibili_discovery(cx);

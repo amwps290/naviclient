@@ -12,7 +12,6 @@ impl NavidromeApp {
         player_clearance: f32,
         cx: &Context<Self>,
     ) -> gpui_kit::AnyElement {
-        let compact = width <= 340.0;
         let tab = self.state.queue_drawer_tab;
         let visible_count = match tab {
             QueueDrawerTab::UpNext => self.state.queue.len(),
@@ -35,10 +34,8 @@ impl NavidromeApp {
         )
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .child(self.render_queue_drawer_header(tab, visible_count, cx))
-        .child(self.render_queue_drawer_tabs(tab, cx))
         .when(tab == QueueDrawerTab::UpNext, |this| {
-            this.child(self.render_auto_continue_control(cx))
-                .children(self.render_queue_undo_banner(cx))
+            this.children(self.render_queue_undo_banner(cx))
         })
         .when(
             tab == QueueDrawerTab::UpNext && self.state.queue.is_empty(),
@@ -47,10 +44,11 @@ impl NavidromeApp {
         .when(
             tab == QueueDrawerTab::UpNext && !self.state.queue.is_empty(),
             |this| {
-                this.child(self.render_queue_action_bar(compact, cx)).child(
+                this.child(
                     v_flex()
                         .flex_1()
                         .min_h(px(200.0))
+                        .pt_1()
                         .child(self.render_song_list(SongScope::Queue, cx)),
                 )
             },
@@ -66,6 +64,7 @@ impl NavidromeApp {
                     v_flex()
                         .flex_1()
                         .min_h(px(200.0))
+                        .pt_1()
                         .child(self.render_song_list(SongScope::History, cx)),
                 )
             },
@@ -100,148 +99,242 @@ impl NavidromeApp {
         visible_count: usize,
         cx: &Context<Self>,
     ) -> gpui_kit::AnyElement {
-        h_flex()
-            .h(px(56.0))
-            .flex_none()
-            .px_4()
-            .items_center()
-            .justify_between()
-            .child(
-                v_flex()
-                    .gap_0p5()
-                    .child(section_title(tab.label(), cx))
-                    .child(
-                        div()
-                            .text_xs()
-                            .text_color(cx.theme().muted_foreground)
-                            .child(self.queue_drawer_subtitle(tab, visible_count)),
-                    ),
-            )
-            .child(
-                icon_button(
-                    "close-queue-drawer",
-                    AppIcon::Close,
-                    t!("Close"),
-                    tokens::ICON_BUTTON_SM,
-                )
-                .on_click(cx.listener(|this, _, _, cx| {
-                    this.state.queue_drawer_open = false;
-                    this.clear_song_multi();
-                    cx.notify();
-                })),
-            )
-            .into_any_element()
-    }
-
-    pub(in crate::app) fn render_queue_drawer_tabs(
-        &self,
-        selected: QueueDrawerTab,
-        cx: &Context<Self>,
-    ) -> gpui_kit::AnyElement {
-        let p = palette(cx);
-        div()
-            .w_full()
-            .flex_none()
-            .px_4()
-            .pb_3()
-            .border_b_1()
-            .border_color(p.border.opacity(0.55))
-            .child(
-                h_flex()
-                    .w_full()
-                    .p_1()
-                    .gap_1()
-                    .rounded_full()
-                    .bg(p.sunken)
-                    .children(QueueDrawerTab::ALL.map(|tab| {
-                        let active = selected == tab;
-                        pill_filter_button(
-                            match tab {
-                                QueueDrawerTab::UpNext => "queue-tab-up-next",
-                                QueueDrawerTab::History => "queue-tab-history",
-                            },
-                            tab.label(),
-                            active,
-                            cx,
-                        )
-                        .flex_1()
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.state.queue_drawer_tab = tab;
-                            this.clear_song_multi();
-                            cx.notify();
-                        }))
-                    })),
-            )
-            .into_any_element()
-    }
-
-    pub(in crate::app) fn render_auto_continue_control(
-        &self,
-        cx: &Context<Self>,
-    ) -> gpui_kit::AnyElement {
         let p = palette(cx);
         let dark = cx.theme().is_dark();
-        let card_bg = if dark {
-            hsla(0.0, 0.0, 1.0, 0.035)
-        } else {
-            p.sunken.opacity(0.65)
-        };
-        let card_border = if dark {
+        let divider = if dark {
             hsla(0.0, 0.0, 1.0, 0.07)
         } else {
-            p.border.opacity(0.75)
+            p.border.opacity(0.6)
         };
-        div()
+        let has_current = self
+            .state
+            .queue_index
+            .is_some_and(|index| index < self.state.queue.len());
+        let subtitle = if tab == QueueDrawerTab::UpNext && self.state.auto_continue.loading() {
+            t!("Finding more music…").to_string()
+        } else {
+            self.queue_drawer_subtitle(tab, visible_count)
+        };
+
+        v_flex()
             .flex_none()
-            .px_3()
-            .pt_2p5()
-            .pb_1()
+            .w_full()
+            .px_3p5()
+            .pt_3()
+            .pb_2p5()
+            .gap_2()
+            .border_b_1()
+            .border_color(divider)
             .child(
                 h_flex()
                     .w_full()
-                    .px_3()
-                    .py_2()
-                    .gap_3()
                     .items_center()
                     .justify_between()
-                    .rounded(px(tokens::radius::COVER))
-                    .bg(card_bg)
-                    .border_1()
-                    .border_color(card_border)
+                    .gap_2()
                     .child(
-                        v_flex()
-                            .flex_1()
-                            .min_w_0()
+                        h_flex()
+                            .p_0p5()
                             .gap_0p5()
-                            .child(
-                                div()
-                                    .text_xs()
-                                    .font_weight(FontWeight::SEMIBOLD)
-                                    .text_color(p.text)
-                                    .child(t!("Automatic continuation")),
-                            )
-                            .child(
-                                div()
-                                    .text_xs()
-                                    .text_color(p.text_muted)
-                                    .truncate()
-                                    .child(if self.state.auto_continue.loading() {
-                                        t!("Finding more music…")
-                                    } else {
-                                        t!("Keep playing recommendations when the queue ends")
-                                    }),
-                            ),
+                            .rounded_full()
+                            .bg(p.sunken)
+                            .children(QueueDrawerTab::ALL.map(|choice| {
+                                let active = tab == choice;
+                                pill_filter_button(
+                                    match choice {
+                                        QueueDrawerTab::UpNext => "queue-tab-up-next",
+                                        QueueDrawerTab::History => "queue-tab-history",
+                                    },
+                                    choice.label(),
+                                    active,
+                                    cx,
+                                )
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    this.state.queue_drawer_tab = choice;
+                                    this.clear_song_multi();
+                                    cx.notify();
+                                }))
+                            })),
                     )
                     .child(
-                        Switch::new("queue-auto-continue-switch")
-                            .checked(self.config.auto_continue)
-                            .accessibility_label(t!("Automatic continuation"))
-                            .on_change(cx.listener(|this, checked, _, cx| {
-                                this.set_auto_continue(*checked, cx);
-                            })),
+                        h_flex()
+                            .flex_none()
+                            .items_center()
+                            .gap_0p5()
+                            .when(tab == QueueDrawerTab::UpNext && has_current, |this| {
+                                this.child(
+                                    icon_button(
+                                        "drawer-queue-locate-current",
+                                        AppIcon::VinylGrooves,
+                                        t!("Jump to current track"),
+                                        tokens::ICON_BUTTON_XS,
+                                    )
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.scroll_queue_to_current();
+                                        cx.notify();
+                                    })),
+                                )
+                            })
+                            .when(tab == QueueDrawerTab::UpNext, |this| {
+                                this.child(self.render_queue_menu_button(cx))
+                            })
+                            .child(
+                                icon_button(
+                                    "close-queue-drawer",
+                                    AppIcon::Close,
+                                    t!("Close"),
+                                    tokens::ICON_BUTTON_XS,
+                                )
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.state.queue_drawer_open = false;
+                                    this.clear_song_multi();
+                                    cx.notify();
+                                })),
+                            ),
                     ),
             )
+            .child(
+                div()
+                    .px_0p5()
+                    .text_xs()
+                    .text_color(p.text_muted)
+                    .truncate()
+                    .child(subtitle),
+            )
             .into_any_element()
+    }
+
+    fn render_queue_menu_button(&self, cx: &Context<Self>) -> gpui_kit::AnyElement {
+        let app = cx.entity().downgrade();
+        let auto_continue = self.config.auto_continue;
+        let has_queue = !self.state.queue.is_empty();
+        let has_after = self
+            .state
+            .queue_index
+            .is_some_and(|index| index + 1 < self.state.queue.len());
+        let can_save_playlist = has_queue
+            && !self.state.playlists.editing()
+            && self.api.as_ref().is_some_and(|api| {
+                api.capabilities().playlist_write
+                    && self
+                        .state
+                        .queue
+                        .songs()
+                        .all(|song| song.belongs_to(api.id()))
+            });
+        let split_save_scope = can_save_playlist
+            && self
+                .state
+                .queue_index
+                .is_some_and(|index| index > 0 && index < self.state.queue.len());
+
+        icon_button(
+            "drawer-queue-actions",
+            AppIcon::More,
+            t!("More actions"),
+            tokens::ICON_BUTTON_XS,
+        )
+        .dropdown_menu(move |menu, _, cx| {
+            app.update(cx, |this, cx| {
+                let mut menu = menu.item(
+                    PopupMenuItem::new(t!("Automatic continuation"))
+                        .checked(auto_continue)
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.set_auto_continue(!auto_continue, cx);
+                        })),
+                );
+                if has_queue {
+                    menu = menu.separator().item(
+                        PopupMenuItem::new(t!("Play all")).on_click(cx.listener(
+                            |this, _, _, cx| {
+                                if !this.state.queue.is_empty() {
+                                    this.play_song_at_scope(SongScope::Queue, 0);
+                                }
+                                cx.notify();
+                            },
+                        )),
+                    );
+                    if split_save_scope {
+                        let total = this.state.queue.len();
+                        let current = this.state.queue_index.unwrap_or(0).min(total);
+                        let remaining = total.saturating_sub(current);
+                        menu = menu
+                            .item(
+                                PopupMenuItem::new(t!(
+                                    "Save entire queue (%{count})",
+                                    count = total
+                                ))
+                                .on_click(cx.listener(|this, _, window, cx| {
+                                    this.name_playlist(
+                                        None,
+                                        this.state.queue.song_ids(),
+                                        window,
+                                        cx,
+                                    );
+                                })),
+                            )
+                            .item(
+                                PopupMenuItem::new(t!(
+                                    "Save current & upcoming (%{count})",
+                                    count = remaining
+                                ))
+                                .disabled(remaining == 0)
+                                .on_click(cx.listener(|this, _, window, cx| {
+                                    if let Some(index) = this.state.queue_index {
+                                        let ids = this.state.queue.song_ids_from(index);
+                                        if !ids.is_empty() {
+                                            this.name_playlist(None, ids, window, cx);
+                                        }
+                                    }
+                                })),
+                            );
+                    } else if can_save_playlist {
+                        menu = menu.item(
+                            PopupMenuItem::new(t!("Save as playlist")).on_click(cx.listener(
+                                |this, _, window, cx| {
+                                    if this.api.as_ref().is_some_and(|api| {
+                                        api.capabilities().playlist_write
+                                            && this
+                                                .state
+                                                .queue
+                                                .songs()
+                                                .all(|song| song.belongs_to(api.id()))
+                                    }) {
+                                        this.name_playlist(
+                                            None,
+                                            this.state.queue.song_ids(),
+                                            window,
+                                            cx,
+                                        );
+                                    }
+                                },
+                            )),
+                        );
+                    }
+                    menu = menu.separator();
+                    if has_after {
+                        menu = menu.item(
+                            PopupMenuItem::new(t!("Clear after current")).on_click(cx.listener(
+                                |this, _, _, cx| {
+                                    this.clear_queue_after_current();
+                                    cx.notify();
+                                },
+                            )),
+                        );
+                    }
+                    menu = menu.item(
+                        PopupMenuItem::new(t!("Clear queue")).on_click(cx.listener(
+                            |this, _, _, cx| {
+                                this.clear_queue();
+                                cx.notify();
+                            },
+                        )),
+                    );
+                }
+                menu
+            })
+            .expect("app owns queue menu")
+        })
+        .into_any_element()
     }
 
     pub(in crate::app) fn render_queue_empty_state(
@@ -360,173 +453,5 @@ impl NavidromeApp {
                 )
                 .into_any_element(),
         )
-    }
-
-    pub(in crate::app) fn render_queue_action_bar(
-        &self,
-        compact: bool,
-        cx: &Context<Self>,
-    ) -> gpui_kit::AnyElement {
-        let can_save_playlist = !self.state.playlists.editing()
-            && self.api.as_ref().is_some_and(|api| {
-                api.capabilities().playlist_write
-                    && self
-                        .state
-                        .queue
-                        .songs()
-                        .all(|song| song.belongs_to(api.id()))
-            });
-        let split_save_scope = can_save_playlist
-            && self
-                .state
-                .queue_index
-                .is_some_and(|index| index > 0 && index < self.state.queue.len());
-        let save_button: gpui_kit::AnyElement = if split_save_scope {
-            let app = cx.entity().downgrade();
-            icon_button(
-                "drawer-save-queue-playlist",
-                AppIcon::Playlists,
-                t!("Save as playlist"),
-                tokens::ICON_BUTTON_SM,
-            )
-            .dropdown_menu(move |menu, _, cx| {
-                app.update(cx, |this, cx| {
-                    let total = this.state.queue.len();
-                    let current = this.state.queue_index.unwrap_or(0).min(total);
-                    let remaining = total.saturating_sub(current);
-                    menu.item(
-                        PopupMenuItem::new(t!("Save entire queue (%{count})", count = total))
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                this.name_playlist(None, this.state.queue.song_ids(), window, cx);
-                            })),
-                    )
-                    .item(
-                        PopupMenuItem::new(t!(
-                            "Save current & upcoming (%{count})",
-                            count = remaining
-                        ))
-                        .disabled(remaining == 0)
-                        .on_click(cx.listener(|this, _, window, cx| {
-                            if let Some(index) = this.state.queue_index {
-                                let ids = this.state.queue.song_ids_from(index);
-                                if !ids.is_empty() {
-                                    this.name_playlist(None, ids, window, cx);
-                                }
-                            }
-                        })),
-                    )
-                })
-                .expect("app owns save queue menu")
-            })
-            .into_any_element()
-        } else {
-            icon_button(
-                "drawer-save-queue-playlist",
-                AppIcon::Playlists,
-                t!("Save as playlist"),
-                tokens::ICON_BUTTON_SM,
-            )
-            .disabled(!can_save_playlist)
-            .on_click(cx.listener(|this, _, window, cx| {
-                if this.api.as_ref().is_some_and(|api| {
-                    api.capabilities().playlist_write
-                        && this
-                            .state
-                            .queue
-                            .songs()
-                            .all(|song| song.belongs_to(api.id()))
-                }) {
-                    this.name_playlist(None, this.state.queue.song_ids(), window, cx);
-                }
-            }))
-            .into_any_element()
-        };
-        let has_current = self
-            .state
-            .queue_index
-            .is_some_and(|index| index < self.state.queue.len());
-        let has_after = self
-            .state
-            .queue_index
-            .is_some_and(|index| index + 1 < self.state.queue.len());
-        let p = palette(cx);
-        let dark = cx.theme().is_dark();
-        let divider = if dark {
-            hsla(0.0, 0.0, 1.0, 0.07)
-        } else {
-            p.border.opacity(0.65)
-        };
-        h_flex()
-            .flex_none()
-            .when(compact, |this| this.px_3())
-            .when(!compact, |this| this.px_3p5())
-            .py_2()
-            .mb_1()
-            .border_b_1()
-            .border_color(divider)
-            .items_center()
-            .gap_1()
-            .child(
-                primary_button("drawer-queue-play-all")
-                    .icon(PlayerIcon::Play)
-                    .label(t!("Play all"))
-                    .tooltip(t!("Play all"))
-                    .rounded(px(tokens::radius::FULL))
-                    .h(px(30.0))
-                    .px_3()
-                    .text_xs()
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        if !this.state.queue.is_empty() {
-                            this.play_song_at_scope(SongScope::Queue, 0);
-                        }
-                        cx.notify();
-                    })),
-            )
-            .child(
-                ghost_button("drawer-queue-clear-after")
-                    .label(if compact {
-                        t!("Clear after")
-                    } else {
-                        t!("Clear after current")
-                    })
-                    .tooltip(t!("Clear after current"))
-                    .rounded(px(tokens::radius::FULL))
-                    .h(px(30.0))
-                    .px_2p5()
-                    .text_xs()
-                    .disabled(!has_after)
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.clear_queue_after_current();
-                        cx.notify();
-                    })),
-            )
-            .child(div().flex_1())
-            .child(
-                icon_button(
-                    "drawer-queue-locate-current",
-                    AppIcon::VinylGrooves,
-                    t!("Jump to current track"),
-                    tokens::ICON_BUTTON_SM,
-                )
-                .disabled(!has_current)
-                .on_click(cx.listener(|this, _, _, cx| {
-                    this.scroll_queue_to_current();
-                    cx.notify();
-                })),
-            )
-            .child(save_button)
-            .child(
-                icon_button(
-                    "drawer-queue-clear-all",
-                    AppIcon::Trash,
-                    t!("Clear queue"),
-                    tokens::ICON_BUTTON_SM,
-                )
-                .on_click(cx.listener(|this, _, _, cx| {
-                    this.clear_queue();
-                    cx.notify();
-                })),
-            )
-            .into_any_element()
     }
 }

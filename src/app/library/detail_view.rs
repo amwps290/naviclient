@@ -214,7 +214,8 @@ impl NavidromeApp {
         let padding = layout.page_padding;
         let player_clearance = layout.player_clearance();
         let p = palette(cx);
-        let hero = self.render_detail_hero(
+        let hero = self.render_detail_hero_for_scope(
+            SongScope::AlbumDetail,
             DetailHero {
                 kind: t!("Album").into(),
                 title: album.name.clone().into(),
@@ -411,7 +412,33 @@ impl NavidromeApp {
         let layout = self.shell_layout(window);
         let padding = layout.page_padding;
         let player_clearance = layout.player_clearance();
-        let hero = self.render_detail_hero(
+        let app = cx.entity().downgrade();
+        let show_offline_action = !self.browsing_local_folder();
+        let songs = self.state.playlists.songs();
+        let all_pinned = !songs.is_empty()
+            && songs.iter().all(|song| self.song_is_pinned_offline(song));
+        let any_downloading = songs.iter().any(|song| {
+            self.song_offline_status(song) == crate::offline::OfflineTrackStatus::Downloading
+        });
+        let offline_label = if any_downloading {
+            t!("Downloading…")
+        } else if all_pinned {
+            t!("Saved offline")
+        } else {
+            t!("Download offline")
+        };
+        let offline_disabled =
+            playback_disabled || any_downloading || (self.offline_mode_active() && !all_pinned);
+        let pl_snapshot = playlist.clone();
+        let refresh_disabled =
+            self.state.playlists.editing() || self.state.playlists.detail_loading();
+        let show_load_status = self.state.playlists.editing()
+            || !self.state.playlists.detail_ready()
+            || self.state.playlists.detail_error().is_some()
+            || read_only;
+
+        let hero = self.render_detail_hero_for_scope(
+            SongScope::PlaylistDetail,
             DetailHero {
                 kind: if bilibili {
                     t!("Bilibili favorite folder")
@@ -430,7 +457,6 @@ impl NavidromeApp {
                     ))
                     .into_any_element(),
                 actions: h_flex()
-                    .w_full()
                     .gap_2()
                     .flex_wrap()
                     .items_center()
@@ -448,93 +474,93 @@ impl NavidromeApp {
                             cx.notify();
                         })),
                     )
-                    .child(
-                        capsule_button("append-playlist")
-                            .icon(AppIcon::Queue)
-                            .label(t!("Append all"))
-                            .disabled_tonal(playback_disabled)
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.append_playlist_all();
-                                cx.notify();
-                            })),
-                    )
-                    .when(!self.browsing_local_folder(), |this| {
-                        let songs = self.state.playlists.songs();
-                        let all_pinned = !songs.is_empty()
-                            && songs.iter().all(|song| self.song_is_pinned_offline(song));
-                        let any_downloading = songs.iter().any(|song| {
-                            self.song_offline_status(song)
-                                == crate::offline::OfflineTrackStatus::Downloading
-                        });
-                        let label = if any_downloading {
-                            t!("Downloading…")
-                        } else if all_pinned {
-                            t!("Saved offline")
-                        } else {
-                            t!("Download offline")
-                        };
-                        let pl_snapshot = playlist.clone();
-                        this.child(
-                            capsule_button("playlist-offline-pin")
-                                .icon(AppIcon::Download)
-                                .label(label)
-                                .disabled_tonal(
-                                    playback_disabled
-                                        || any_downloading
-                                        || (self.offline_mode_active() && !all_pinned),
-                                )
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    let tracks = this.state.playlists.songs().to_vec();
-                                    if all_pinned {
-                                        this.unpin_songs_offline(&tracks);
-                                    } else {
-                                        this.pin_songs_offline(tracks, Some(pl_snapshot.clone()));
-                                    }
-                                    cx.notify();
-                                })),
-                        )
-                    })
-                    .when(!bilibili, |this| {
-                        this.child(
-                            ghost_button("rename-playlist")
-                                .label(t!("Rename"))
-                                .rounded(px(tokens::radius::FULL))
-                                .compact_action()
-                                .disabled(edit_disabled)
-                                .on_click(cx.listener(move |this, _, window, cx| {
-                                    this.name_playlist(Some(rename.clone()), vec![], window, cx)
-                                })),
-                        )
-                    })
-                    .when(!bilibili, |this| {
-                        this.child(
-                            ghost_button("delete-playlist")
-                                .label(t!("Delete"))
-                                .rounded(px(tokens::radius::FULL))
-                                .compact_action()
-                                .text_color(cx.theme().danger)
-                                .disabled(edit_disabled)
-                                .on_click(cx.listener(move |this, _, window, cx| {
-                                    this.delete_playlist(delete.clone(), window, cx)
-                                })),
-                        )
+                    .child(self.render_playlist_search(window, cx))
+                    .when(self.state.playlists.search.expanded, |this| {
+                        this.child(self.render_playlist_search_feedback(cx))
                     })
                     .child(
                         icon_button(
-                            "refresh-playlist",
-                            AppIcon::Refresh,
-                            t!("Refresh playlist"),
-                            tokens::ICON_BUTTON_MD,
+                            "playlist-more-actions",
+                            AppIcon::More,
+                            t!("More actions"),
+                            40.0,
                         )
-                        .disabled(
-                            self.state.playlists.editing() || self.state.playlists.detail_loading(),
-                        )
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.load_playlist_detail();
-                            cx.notify();
-                        })),
+                        .dropdown_menu(move |menu, _, cx| {
+                            let rename = rename.clone();
+                            let delete = delete.clone();
+                            let pl_snapshot = pl_snapshot.clone();
+                            let offline_label = offline_label.clone();
+                            app.update(cx, |_, cx| {
+                                let mut menu = menu.item(
+                                    gpui_kit::component::menu::PopupMenuItem::new(t!("Append all"))
+                                        .disabled(playback_disabled)
+                                        .on_click(cx.listener(|this, _, _, cx| {
+                                            this.append_playlist_all();
+                                            cx.notify();
+                                        })),
+                                );
+                                if show_offline_action {
+                                    menu = menu.item(
+                                        gpui_kit::component::menu::PopupMenuItem::new(
+                                            offline_label,
+                                        )
+                                        .disabled(offline_disabled)
+                                        .on_click(cx.listener(move |this, _, _, cx| {
+                                            let tracks = this.state.playlists.songs().to_vec();
+                                            if all_pinned {
+                                                this.unpin_songs_offline(&tracks);
+                                            } else {
+                                                this.pin_songs_offline(
+                                                    tracks,
+                                                    Some(pl_snapshot.clone()),
+                                                );
+                                            }
+                                            cx.notify();
+                                        })),
+                                    );
+                                }
+                                menu = menu.item(
+                                    gpui_kit::component::menu::PopupMenuItem::new(t!(
+                                        "Refresh playlist"
+                                    ))
+                                    .disabled(refresh_disabled)
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.load_playlist_detail();
+                                        cx.notify();
+                                    })),
+                                );
+                                if !bilibili {
+                                    menu = menu
+                                        .separator()
+                                        .item(
+                                            gpui_kit::component::menu::PopupMenuItem::new(t!(
+                                                "Rename"
+                                            ))
+                                            .disabled(edit_disabled)
+                                            .on_click(cx.listener(move |this, _, window, cx| {
+                                                this.name_playlist(
+                                                    Some(rename.clone()),
+                                                    vec![],
+                                                    window,
+                                                    cx,
+                                                )
+                                            })),
+                                        )
+                                        .item(
+                                            gpui_kit::component::menu::PopupMenuItem::new(t!(
+                                                "Delete"
+                                            ))
+                                            .disabled(edit_disabled)
+                                            .on_click(cx.listener(move |this, _, window, cx| {
+                                                this.delete_playlist(delete.clone(), window, cx)
+                                            })),
+                                        );
+                                }
+                                menu
+                            })
+                            .expect("app owns playlist actions menu")
+                        }),
                     )
-                    .child(self.render_playlist_search(window, cx))
                     .into_any_element(),
             },
             window,
@@ -550,22 +576,10 @@ impl NavidromeApp {
                     .min_h_0()
                     .px(px(padding))
                     .pb(px(player_clearance))
-                    .gap_3()
-                    .child(
-                        h_flex()
-                            .w_full()
-                            .items_center()
-                            .gap_3()
-                            .child(
-                                div()
-                                    .flex_1()
-                                    .min_w_0()
-                                    .child(self.render_playlist_status(bilibili, read_only, cx)),
-                            )
-                            .when(self.state.playlists.search.expanded, |this| {
-                                this.child(self.render_playlist_search_feedback(cx))
-                            }),
-                    )
+                    .gap_2()
+                    .when(show_load_status, |this| {
+                        this.child(self.render_playlist_status(bilibili, read_only, cx))
+                    })
                     .child(self.render_song_list(SongScope::PlaylistDetail, cx)),
             )
             .into_any_element()

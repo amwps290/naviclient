@@ -27,11 +27,7 @@ impl NavidromeApp {
         let mut content = v_flex().gap(px(tokens::SECTION_GAP)).child(
             v_flex()
                 .gap_5()
-                .child(self.page_header(
-                    t!("Search"),
-                    t!("Find music across the entire server library."),
-                    cx,
-                ))
+                .child(serif_heading(t!("Search"), tokens::PAGE_TITLE, cx))
                 .child(
                     h_flex()
                         .w_full()

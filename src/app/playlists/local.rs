@@ -878,12 +878,6 @@ impl NavidromeApp {
                                     .font_weight(FontWeight::SEMIBOLD)
                                     .text_color(p.text)
                                     .child(t!("Local playlists")),
-                            )
-                            .child(
-                                div()
-                                    .text_size(px(tokens::CAPTION))
-                                    .text_color(p.text_muted)
-                                    .child(t!("Cross-source playlists stored locally · supports .m3u8")),
                             ),
                     )
                     .child(
@@ -950,7 +944,8 @@ impl NavidromeApp {
         let cover_id = cover_song.as_ref().and_then(|song| song.cover_art.clone());
         let subtitle = local_playlist_card_subtitle(playlist);
 
-        let hero = self.render_detail_hero(
+        let hero = self.render_detail_hero_for_scope(
+            SongScope::LocalPlaylist,
             DetailHero {
                 kind: t!("Local playlist").into(),
                 title: playlist.name.clone().into(),
@@ -966,7 +961,6 @@ impl NavidromeApp {
                 wide_cover: false,
                 meta: div().child(subtitle).into_any_element(),
                 actions: h_flex()
-                    .w_full()
                     .gap_2()
                     .flex_wrap()
                     .items_center()
@@ -1033,16 +1027,6 @@ impl NavidromeApp {
                     .px(px(padding))
                     .pb(px(player_clearance))
                     .gap_2()
-                    .child(
-                        div()
-                            .text_size(px(tokens::META))
-                            .text_color(palette(cx).text_muted)
-                            .child(if empty {
-                                t!("This local playlist is empty. Use any song’s menu to add tracks from any source.")
-                            } else {
-                                t!("Use a song’s menu to reorder or remove tracks.")
-                            }),
-                    )
                     .child(if empty {
                         crate::app::songs::view::render_empty_song_list(
                             t!("No tracks here yet").to_string(),

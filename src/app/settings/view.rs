@@ -27,8 +27,7 @@ impl NavidromeApp {
             .gap_5()
             .pb_4()
             .child(
-                v_flex()
-                    .gap_1()
+                div()
                     .pb_3()
                     .pr_10()
                     .border_b_1()
@@ -37,13 +36,7 @@ impl NavidromeApp {
                     } else {
                         p.border.opacity(0.65)
                     })
-                    .child(serif_heading(presentation.title, 22.0, cx))
-                    .child(
-                        div()
-                            .text_size(px(tokens::META))
-                            .text_color(p.text_secondary)
-                            .child(presentation.description),
-                    ),
+                    .child(serif_heading(presentation.title, 22.0, cx)),
             )
             .children(content)
             .into_any_element()

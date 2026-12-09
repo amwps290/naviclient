@@ -14,10 +14,13 @@ pub(crate) const MAX_READ_BYTES: u64 = 512 * 1024;
 pub(crate) enum LogFilter {
     #[default]
     All,
+    #[cfg(test)]
     WarningsAndErrors,
+    #[cfg(test)]
     Playback,
 }
 
+#[allow(dead_code)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Level {
     Error,
@@ -28,7 +31,9 @@ enum Level {
 #[derive(Debug, PartialEq, Eq)]
 struct LogEntry {
     text: String,
+    #[allow(dead_code)]
     level: Level,
+    #[allow(dead_code)]
     playback: bool,
 }
 
@@ -52,7 +57,9 @@ impl LogTail {
         let entries = self.entries.iter().rev().filter(|entry| {
             (match filter {
                 LogFilter::All => true,
+                #[cfg(test)]
                 LogFilter::WarningsAndErrors => matches!(entry.level, Level::Error | Level::Warn),
+                #[cfg(test)]
                 LogFilter::Playback => entry.playback,
             }) && (search.is_empty() || entry.text.to_lowercase().contains(&search))
         });

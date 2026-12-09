@@ -90,8 +90,10 @@ impl NavidromeApp {
         } else {
             p.border.opacity(0.75)
         };
+        let row_group: SharedString = format!("song-row-{key}").into();
         let row = h_flex()
             .id(SharedString::from(key.clone()))
+            .group(row_group.clone())
             .w_full()
             .h(px(SONG_ROW_HEIGHT))
             .px_3()
@@ -146,6 +148,7 @@ impl NavidromeApp {
         } else {
             div()
                 .w_full()
+                .whitespace_nowrap()
                 .text_size(px(tokens::CAPTION))
                 .font_family(cx.theme().mono_font_family.clone())
                 .text_center()
@@ -164,7 +167,7 @@ impl NavidromeApp {
         };
         row.child(
             div()
-                .w(px(if queue_drawer { 20.0 } else { 28.0 }))
+                .w(px(32.0))
                 .h_full()
                 .flex_none()
                 .flex()
@@ -307,29 +310,23 @@ impl NavidromeApp {
                     )),
             )
         })
-        .child(
-            div()
-                .w(px(if queue_drawer {
-                    40.0
-                } else if compact_columns {
-                    48.0
-                } else {
-                    64.0
-                }))
-                .text_size(px(tokens::CAPTION))
-                .font_family(cx.theme().mono_font_family.clone())
-                .text_right()
-                .text_color(p.text_muted)
-                .child(format_duration(song.duration)),
-        )
-        .child(
-            // 常规列表只保留收藏、播放与更多操作；“下一首/加入队列”等
-            // 低频动作仍完整保留在右键和省略号菜单中。
-            h_flex()
+        .when(!queue_drawer, |row| {
+            row.child(
+                div()
+                    .w(px(if compact_columns { 48.0 } else { 64.0 }))
+                    .text_size(px(tokens::CAPTION))
+                    .font_family(cx.theme().mono_font_family.clone())
+                    .text_right()
+                    .text_color(p.text_muted)
+                    .child(format_duration(song.duration)),
+            )
+        })
+        .child({
+            let actions = h_flex()
                 .flex_none()
                 .h_full()
                 .w(px(match (editable, compact_columns) {
-                    (true, true) | (false, true) => 60.0,
+                    (true, true) | (false, true) => 56.0,
                     (true, false) => 124.0,
                     (false, false) => 100.0,
                 }))
@@ -390,28 +387,54 @@ impl NavidromeApp {
                             .api
                             .as_ref()
                             .is_some_and(|api| api.capabilities().favorite_write),
-                    |slot| slot.child(self.favorite_button(FavoriteKind::Song, &song.id, cx)),
+                    |slot| {
+                        let starred = self
+                            .state
+                            .favorites
+                            .is_starred(&FavoriteKey::new(FavoriteKind::Song, &song.id));
+                        slot.child(
+                            div()
+                                .flex_none()
+                                .when(!starred, |this| {
+                                    this.opacity(0.0)
+                                        .group_hover(row_group.clone(), |style| style.opacity(1.0))
+                                })
+                                .child(self.favorite_button(FavoriteKind::Song, &song.id, cx)),
+                        )
+                    },
                 )
                 .when(!editable, |slot| {
                     slot.child(
-                        icon_button(
-                            SharedString::from(format!("play-song-{key}")),
-                            PlayerIcon::Play,
-                            t!("Play"),
-                            tokens::ICON_BUTTON_XS,
-                        )
-                        .disabled(!self.state.song_scope_ready(scope))
-                        .text_color(if current { p.brand } else { p.text_secondary })
-                        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.click_song_row(target, SongRowClickAction::Play);
-                            cx.notify();
-                        })),
+                        div()
+                            .flex_none()
+                            .when(!queue_drawer, |this| {
+                                this.opacity(0.0)
+                                    .group_hover(row_group.clone(), |style| style.opacity(1.0))
+                            })
+                            .child(
+                                icon_button(
+                                    SharedString::from(format!("play-song-{key}")),
+                                    PlayerIcon::Play,
+                                    t!("Play"),
+                                    tokens::ICON_BUTTON_XS,
+                                )
+                                .disabled(!self.state.song_scope_ready(scope))
+                                .text_color(if current { p.brand } else { p.text_secondary })
+                                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    this.click_song_row(target, SongRowClickAction::Play);
+                                    cx.notify();
+                                })),
+                            ),
                     )
                 })
                 .child(
                     div()
                         .id("song-actions-trigger")
+                        .when(!queue_drawer, |this| {
+                            this.opacity(0.0)
+                                .group_hover(row_group.clone(), |style| style.opacity(1.0))
+                        })
                         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                         .on_click(|_, _, cx| cx.stop_propagation())
                         .child(
@@ -438,8 +461,39 @@ impl NavidromeApp {
                                     .expect("app owns song menu")
                             }),
                         ),
-                ),
-        )
+                );
+            if queue_drawer {
+                div()
+                    .relative()
+                    .flex_none()
+                    .w(px(56.0))
+                    .h_full()
+                    .child(
+                        h_flex()
+                            .size_full()
+                            .items_center()
+                            .justify_end()
+                            .text_size(px(tokens::CAPTION))
+                            .font_family(cx.theme().mono_font_family.clone())
+                            .text_color(p.text_muted)
+                            .group_hover(row_group.clone(), |style| style.opacity(0.0))
+                            .child(format_duration(song.duration)),
+                    )
+                    .child(
+                        h_flex()
+                            .absolute()
+                            .inset_0()
+                            .items_center()
+                            .justify_end()
+                            .opacity(0.0)
+                            .group_hover(row_group, |style| style.opacity(1.0))
+                            .child(actions),
+                    )
+                    .into_any_element()
+            } else {
+                actions.into_any_element()
+            }
+        })
         .on_click(
             cx.listener(move |this, event: &gpui_kit::ClickEvent, _, cx| {
                 this.click_song_row(

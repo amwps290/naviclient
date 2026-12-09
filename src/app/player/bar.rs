@@ -1,7 +1,6 @@
 //! Player bar layout, current-track information and accessory controls.
 
 use crate::app::library::navigation::{album_for_song, artist_for_song};
-use crate::app::playback::display::playback_technical_info;
 use crate::app::prelude::*;
 use crate::app::shortcuts::bindings::shortcut_display;
 use gpui_kit::component::menu::{PopupMenu, PopupMenuItem};
@@ -14,12 +13,8 @@ impl NavidromeApp {
     ) -> gpui_kit::AnyElement {
         let playback = self.playback_for_display();
         let brand = palette(cx).brand;
-        let viewport_width = f32::from(window.viewport_size().width);
         let layout = self.shell_layout(window);
         let compact_player = layout.compact;
-        // Keep the technical chip on wider windows; details are also available
-        // on the now-playing page.
-        let show_technical_chip = viewport_width >= 1080.0;
         let cover_tint = self.now_playing_cover_palette().map(|(base, _)| base);
         translucent_surface(
             h_flex()
@@ -51,7 +46,7 @@ impl NavidromeApp {
                 .child(self.render_player_transport(&playback, compact_player, cx))
                 .child(self.render_player_progress(&playback, brand, cx)),
         )
-        .child(self.render_player_actions(compact_player, show_technical_chip, brand, cx))
+        .child(self.render_player_actions(compact_player, brand, cx))
         .into_any_element()
     }
 
@@ -185,51 +180,58 @@ impl NavidromeApp {
     fn render_player_actions(
         &self,
         compact_player: bool,
-        show_technical_chip: bool,
         accent: Hsla,
         cx: &Context<Self>,
     ) -> gpui_kit::AnyElement {
         let right_controls_width = if compact_player { 180.0 } else { 260.0 };
         let queue_open = self.state.queue_drawer_open;
-        let technical_info = self
-            .state
-            .now_playing
-            .as_ref()
-            .zip(self.state.now_playing_quality)
-            .map(|(song, quality)| {
-                if song.bilibili_part.is_some() {
-                    crate::app::playback::display::bilibili_technical_info(
-                        self.state.now_playing_audio_quality.as_ref(),
-                    )
-                } else {
-                    playback_technical_info(song, quality)
-                }
-            });
+        let reveal_secondary = self.overlay_lyrics_open() && self.config.lyrics.overlay.locked;
+        let action_gap = if compact_player { px(4.0) } else { px(8.0) };
         h_flex()
+            .group("player-bar-actions")
             .w(px(right_controls_width))
             .h(px(40.0))
             .min_w_0()
             .flex_shrink_0()
             .justify_end()
             .items_center()
-            .gap(if compact_player { px(4.0) } else { px(8.0) })
+            .gap(action_gap)
             .when(compact_player, |this| this.pl_2())
             .when(!compact_player, |this| this.pl_3())
-            .when_some(
-                technical_info.filter(|_| show_technical_chip),
-                |this, info| {
-                    let tooltip = info.tooltip.clone();
-                    this.child(
-                        h_flex()
-                            .id("player-technical-info")
-                            .min_w_0()
-                            .gap_0p5()
-                            .tooltip(move |window, cx| {
-                                Tooltip::new(tooltip.clone()).build(window, cx)
-                            })
-                            .child(technical_info_chip("player-format", info.format, cx)),
+            .child(
+                h_flex()
+                    .items_center()
+                    .gap(action_gap)
+                    .when(!reveal_secondary, |this| {
+                        this.opacity(0.0)
+                            .group_hover("player-bar-actions", |style| style.opacity(1.0))
+                    })
+                    .child(
+                        toggle_icon_button(
+                            "player-overlay-lyrics",
+                            AppIcon::Translation,
+                            if self.overlay_lyrics_open() {
+                                if self.config.lyrics.overlay.locked {
+                                    t!("Unlock desktop lyrics")
+                                } else {
+                                    t!("Close desktop lyrics")
+                                }
+                            } else {
+                                t!("Desktop lyrics")
+                            },
+                            self.overlay_lyrics_open(),
+                            tokens::ICON_BUTTON_MD,
+                            cx,
+                        )
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            if this.overlay_lyrics_open() && this.config.lyrics.overlay.locked {
+                                this.set_overlay_lyrics_locked(false, cx);
+                            } else {
+                                this.toggle_overlay_lyrics(cx);
+                            }
+                        })),
                     )
-                },
+                    .child(self.render_eq_popover(cx)),
             )
             .when_some(self.state.now_playing.as_ref(), |this, song| {
                 this.child(self.favorite_button_sized(
@@ -239,32 +241,6 @@ impl NavidromeApp {
                     cx,
                 ))
             })
-            .child(
-                toggle_icon_button(
-                    "player-overlay-lyrics",
-                    AppIcon::Translation,
-                    if self.overlay_lyrics_open() {
-                        if self.config.lyrics.overlay.locked {
-                            t!("Unlock desktop lyrics")
-                        } else {
-                            t!("Close desktop lyrics")
-                        }
-                    } else {
-                        t!("Desktop lyrics")
-                    },
-                    self.overlay_lyrics_open(),
-                    tokens::ICON_BUTTON_MD,
-                    cx,
-                )
-                .on_click(cx.listener(|this, _, _, cx| {
-                    if this.overlay_lyrics_open() && this.config.lyrics.overlay.locked {
-                        this.set_overlay_lyrics_locked(false, cx);
-                    } else {
-                        this.toggle_overlay_lyrics(cx);
-                    }
-                })),
-            )
-            .child(self.render_eq_popover(cx))
             .child(
                 toggle_icon_button(
                     "player-queue",
@@ -412,30 +388,4 @@ impl NavidromeApp {
                 },
             )))
     }
-}
-
-fn technical_info_chip(
-    id: &'static str,
-    label: String,
-    cx: &Context<NavidromeApp>,
-) -> gpui_kit::AnyElement {
-    let p = palette(cx);
-    div()
-        .id(id)
-        .h(px(20.0))
-        .max_w(px(68.0))
-        .px_2()
-        .flex()
-        .items_center()
-        .justify_center()
-        .rounded_full()
-        .bg(p.brand_soft)
-        .border_1()
-        .border_color(p.brand.opacity(0.18))
-        .text_size(px(11.0))
-        .font_weight(FontWeight::MEDIUM)
-        .text_color(p.brand)
-        .truncate()
-        .child(label)
-        .into_any_element()
 }

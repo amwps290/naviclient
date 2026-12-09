@@ -1,6 +1,6 @@
 //! Lyrics preferences are persisted before changing live request behavior.
 
-use super::components::{settings_group, settings_row};
+use super::components::{settings_group, settings_help_tip, settings_row, settings_row_with_help};
 use crate::app::prelude::*;
 use crate::lyrics::provider::ProviderId;
 use crate::lyrics::{LyricsPolicy, LyricsSettings};
@@ -76,12 +76,10 @@ impl NavidromeApp {
             None,
             None,
             vec![
-                settings_row(
+                settings_row_with_help(
                     t!("Word-by-word lyrics"),
-                    Some(
-                        t!("Highlight words when timing is available; otherwise follow whole lines.")
-                            .into(),
-                    ),
+                    "help-word-lyrics",
+                    t!("Highlight words when timing is available; otherwise follow whole lines."),
                     Switch::new("word-lyrics-enabled")
                         .checked(self.config.lyrics.word_timing)
                         .accessibility_label(t!("Word-by-word lyrics"))
@@ -91,9 +89,10 @@ impl NavidromeApp {
                         .into_any_element(),
                     cx,
                 ),
-                settings_row(
+                settings_row_with_help(
                     t!("Show translation"),
-                    Some(t!("Only translations provided by the lyrics source are displayed.").into()),
+                    "help-lyrics-translation",
+                    t!("Only translations provided by the lyrics source are displayed."),
                     Switch::new("lyrics-translation-switch")
                         .checked(self.config.show_lyrics_translation)
                         .accessibility_label(t!("Show translation"))
@@ -113,12 +112,10 @@ impl NavidromeApp {
             Some(t!("Desktop overlay lyrics").into()),
             None,
             vec![
-                settings_row(
+                settings_row_with_help(
                     t!("Desktop lyrics window"),
-                    Some(
-                        t!("Show a floating, always-on-top lyrics bar over other windows. Hover to reveal playback controls.")
-                            .into(),
-                    ),
+                    "help-overlay-lyrics-open",
+                    t!("Show a floating, always-on-top lyrics bar over other windows. Hover to reveal playback controls."),
                     Switch::new("overlay-lyrics-open-switch")
                         .checked(overlay_open)
                         .accessibility_label(t!("Desktop lyrics window"))
@@ -132,12 +129,10 @@ impl NavidromeApp {
                         .into_any_element(),
                     cx,
                 ),
-                settings_row(
+                settings_row_with_help(
                     t!("Two-line display"),
-                    Some(
-                        t!("Show translation or the next lyric line below the active line.")
-                            .into(),
-                    ),
+                    "help-overlay-lyrics-two-line",
+                    t!("Show translation or the next lyric line below the active line."),
                     Switch::new("overlay-lyrics-two-line-switch")
                         .checked(overlay.two_line)
                         .accessibility_label(t!("Two-line display"))
@@ -147,12 +142,10 @@ impl NavidromeApp {
                         .into_any_element(),
                     cx,
                 ),
-                settings_row(
+                settings_row_with_help(
                     t!("Lock click-through"),
-                    Some(
-                        t!("Hide the hover toolbar and let clicks pass through. Click the lyrics button on the player bar or toggle here to unlock.")
-                            .into(),
-                    ),
+                    "help-overlay-lyrics-lock",
+                    t!("Hide the hover toolbar and let clicks pass through. Click the lyrics button on the player bar or toggle here to unlock."),
                     Switch::new("overlay-lyrics-lock-switch")
                         .checked(overlay.locked)
                         .accessibility_label(t!("Lock click-through"))
@@ -209,12 +202,10 @@ impl NavidromeApp {
             Some(t!("Online lyrics").into()),
             None,
             vec![
-                settings_row(
+                settings_row_with_help(
                     t!("Online lyrics"),
-                    Some(
-                        t!("When enabled, song metadata is sent to the selected lyrics services.")
-                            .into(),
-                    ),
+                    "help-online-lyrics",
+                    t!("When enabled, song metadata is sent to the selected lyrics services."),
                     Switch::new("online-lyrics-enabled")
                         .checked(self.config.lyrics.enabled)
                         .accessibility_label(t!("Online lyrics"))
@@ -277,53 +268,55 @@ impl NavidromeApp {
             cx,
         );
 
-        let mut source_rows = vec![div()
-            .px_4()
-            .py_2p5()
-            .text_xs()
-            .text_color(palette(cx).text_secondary)
-            .child(t!(
-                "Automatic lookup tries enabled sources from top to bottom. No account is required."
-            ))
-            .into_any_element()];
-        source_rows.extend(ProviderId::ALL.into_iter().map(|id| {
-            settings_row(
-                id.label(),
-                None,
-                Switch::new(SharedString::from(format!("lyrics-source-{}", id.key())))
-                    .checked(self.config.lyrics.sources.contains(&id))
-                    .accessibility_label(id.label())
-                    .on_change(cx.listener(move |this, checked, _, cx| {
-                        this.change_lyrics_settings(
-                            |settings| {
-                                settings.sources.retain(|source| *source != id);
-                                if *checked {
-                                    settings.sources.push(id);
-                                }
-                            },
-                            cx,
-                        );
-                    }))
-                    .into_any_element(),
+        let source_rows: Vec<_> = ProviderId::ALL
+            .into_iter()
+            .map(|id| {
+                settings_row(
+                    id.label(),
+                    None,
+                    Switch::new(SharedString::from(format!("lyrics-source-{}", id.key())))
+                        .checked(self.config.lyrics.sources.contains(&id))
+                        .accessibility_label(id.label())
+                        .on_change(cx.listener(move |this, checked, _, cx| {
+                            this.change_lyrics_settings(
+                                |settings| {
+                                    settings.sources.retain(|source| *source != id);
+                                    if *checked {
+                                        settings.sources.push(id);
+                                    }
+                                },
+                                cx,
+                            );
+                        }))
+                        .into_any_element(),
+                    cx,
+                )
+            })
+            .collect();
+        let sources_group = settings_group(
+            Some(t!("Lyrics sources").into()),
+            Some(settings_help_tip(
+                "help-lyrics-sources",
+                t!(
+                    "Automatic lookup tries enabled sources from top to bottom. No account is required."
+                ),
                 cx,
-            )
-        }));
-        let sources_group =
-            settings_group(Some(t!("Lyrics sources").into()), None, source_rows, cx);
+            )),
+            source_rows,
+            cx,
+        );
 
         let cache_group = settings_group(
             None,
             None,
-            vec![settings_row(
+            vec![settings_row_with_help(
                 t!(
                     "Saved lyrics: %{count} · %{size} MB",
                     count = count,
                     size = format!("{:.2}", bytes as f64 / 1048576.0)
                 ),
-                Some(
-                    t!("Clearing online cache keeps remembered choices and timing adjustments.")
-                        .into(),
-                ),
+                "help-lyrics-cache",
+                t!("Clearing online cache keeps remembered choices and timing adjustments."),
                 surface_button("clear-online-lyrics-cache")
                     .label(t!("Clear online cache"))
                     .compact_action()

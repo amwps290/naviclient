@@ -143,6 +143,7 @@ impl NavidromeApp {
             .unwrap_or_else(|| t!("Now Playing").to_string());
 
         h_flex()
+            .group("now-playing-titlebar")
             .h_full()
             .w_full()
             .items_center()
@@ -184,11 +185,19 @@ impl NavidromeApp {
                     .truncate()
                     .child(track_label),
             )
-            .child(self.render_titlebar_actions(
-                "now-playing-mini-player",
-                "now-playing-settings",
-                cx,
-            ))
+            .child(
+                div()
+                    .flex_none()
+                    .when(!self.state.settings.open, |this| {
+                        this.opacity(0.0)
+                            .group_hover("now-playing-titlebar", |style| style.opacity(1.0))
+                    })
+                    .child(self.render_titlebar_actions(
+                        "now-playing-mini-player",
+                        "now-playing-settings",
+                        cx,
+                    )),
+            )
             .into_any_element()
     }
 }

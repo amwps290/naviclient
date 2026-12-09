@@ -246,15 +246,7 @@ impl NavidromeApp {
                                                     )),
                                             )
                                         }),
-                                )
-                                .when(synced, |this| {
-                                    this.child(
-                                        div()
-                                            .text_size(px(12.0))
-                                            .text_color(p.muted.opacity(0.75))
-                                            .child(t!("Click a lyric to seek")),
-                                    )
-                                }),
+                                ),
                         )
                     }),
             )

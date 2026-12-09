@@ -245,12 +245,7 @@ impl NavidromeApp {
         settings_group(
             Some(t!("Language").into()),
             None,
-            vec![settings_row(
-                t!("Language"),
-                Some(t!("Interface language. Changes apply instantly.").into()),
-                picker,
-                cx,
-            )],
+            vec![settings_row(t!("Language"), None, picker, cx)],
             cx,
         )
     }

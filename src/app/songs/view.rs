@@ -65,8 +65,21 @@ impl NavidromeApp {
             rows,
         )
         .track_scroll(&handle)
-        .on_scroll_wheel(cx.listener(|this, _: &ScrollWheelEvent, _, _| {
+        .on_scroll_wheel(cx.listener(move |this, _: &ScrollWheelEvent, _, cx| {
             this.maybe_load_visible_song_covers();
+            if matches!(
+                scope,
+                SongScope::PlaylistDetail | SongScope::LocalPlaylist | SongScope::AlbumDetail
+            ) {
+                let entity = cx.entity().downgrade();
+                cx.defer(move |cx| {
+                    let _ = entity.update(cx, |this, cx| {
+                        if this.sync_detail_hero_collapse(scope) {
+                            cx.notify();
+                        }
+                    });
+                });
+            }
         }))
         .when(fill, |list| list.flex_1().min_h_0())
         .when(!fill, |list| list.h(capped_height));
@@ -145,7 +158,7 @@ impl NavidromeApp {
                         .text_color(p.text_muted)
                         .child(
                             div()
-                                .w(px(28.0))
+                                .w(px(32.0))
                                 .flex()
                                 .justify_center()
                                 .font_family(cx.theme().mono_font_family.clone())

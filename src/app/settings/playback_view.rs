@@ -1,6 +1,6 @@
 //! Streaming, audio output, normalization and lyrics preferences.
 
-use super::components::{settings_group, settings_row};
+use super::components::{settings_group, settings_row, settings_row_with_help};
 use crate::app::playback::display::format_file_size;
 use crate::app::prelude::*;
 use gpui_kit::component::menu::PopupMenuItem;
@@ -235,7 +235,7 @@ impl NavidromeApp {
                 .to_string()
             } else {
                 t!(
-                    "%{count} tracks saved (%{size}) · Protected from automatic cache cleanup.",
+                    "%{count} tracks saved (%{size})",
                     count = stats.track_count,
                     size = format_file_size(stats.total_bytes)
                 )
@@ -410,12 +410,10 @@ impl NavidromeApp {
             .child(device_controls)
             .into_any_element();
 
-        let disconnect_row = settings_row(
+        let disconnect_row = settings_row_with_help(
             t!("Pause when output device disconnects"),
-            Some(
-                t!("Keep playback paused after switching back from a disconnected headset or DAC.")
-                    .into(),
-            ),
+            "help-pause-on-output-disconnect",
+            t!("Keep playback paused after switching back from a disconnected headset or DAC."),
             Switch::new("pause-on-output-disconnect")
                 .checked(self.config.pause_on_output_disconnect)
                 .accessibility_label(t!("Pause when output device disconnects"))
@@ -461,12 +459,10 @@ impl NavidromeApp {
             })
             .into_any_element();
 
-        let row = settings_row(
+        let row = settings_row_with_help(
             t!("Volume normalization"),
-            Some(
-                t!("Adjust per-song loudness with ReplayGain so quiet and loud tracks play at a similar level.")
-                    .into(),
-            ),
+            "help-volume-normalization",
+            t!("Adjust per-song loudness with ReplayGain so quiet and loud tracks play at a similar level."),
             picker,
             cx,
         );

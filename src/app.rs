@@ -108,6 +108,8 @@ pub struct NavidromeApp {
     settings_scroll: ScrollHandle,
     /// 每个歌曲列表作用域的 uniform_list 滚动句柄：视口虚拟化 + 按需预取封面。
     song_list_scrolls: RefCell<HashMap<SongScope, UniformListScrollHandle>>,
+    /// 详情页顶部大封面是否因向下滚动而收起为紧凑吸顶栏（按作用域记录以带滞回防抖）。
+    detail_hero_collapsed: RefCell<HashMap<SongScope, bool>>,
     /// 待发出的 Toast 通知：错误站点大多拿不到 Window，先入队，
     /// 由 UI 循环统一用 window.push_notification 冲刷。
     pending_notifications: Vec<(NotificationType, SharedString)>,
