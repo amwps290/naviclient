@@ -82,16 +82,23 @@ impl NavidromeApp {
                         cover_shadow(hovered, cx),
                     ))
                     .when(hovered || starred, |this| {
-                        this.child(
-                            div()
-                                .absolute()
-                                .top_2()
-                                .right_2()
-                                .rounded_full()
-                                .bg(p.raised.opacity(0.84))
-                                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                                .child(self.favorite_button(FavoriteKind::Album, &album.id, cx)),
-                        )
+                        let fav_badge = div()
+                            .absolute()
+                            .top_2()
+                            .right_2()
+                            .rounded_full()
+                            .bg(p.raised.opacity(0.84))
+                            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                            .child(self.favorite_button(FavoriteKind::Album, &album.id, cx));
+                        if hovered && !starred {
+                            this.child(fav_badge.with_animation(
+                                SharedString::from(format!("album-fav-hover-{}", album.id)),
+                                Animation::new(motion::FAST).with_easing(ease_out_quint()),
+                                |el, delta| el.opacity(delta),
+                            ))
+                        } else {
+                            this.child(fav_badge)
+                        }
                     })
                     .when(hovered, |this| {
                         this.child(
@@ -115,6 +122,13 @@ impl NavidromeApp {
                                             cx.notify();
                                         },
                                     )),
+                                )
+                                .with_animation(
+                                    SharedString::from(format!("album-play-hover-{}", album.id)),
+                                    Animation::new(motion::FAST).with_easing(ease_out_quint()),
+                                    |el, delta| {
+                                        el.bottom(px(motion::lerp(2.0, 8.0, delta))).opacity(delta)
+                                    },
                                 ),
                         )
                     }),

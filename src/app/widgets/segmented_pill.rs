@@ -3,14 +3,11 @@
 
 use gpui_kit::{
     div, hsla, px, relative, ClickEvent, ElementId, FontWeight, Hsla, InteractiveElement,
-    IntoElement, ParentElement, SharedString, SpringAnimation, SpringConfig,
-    StatefulInteractiveElement, Styled, Window,
+    IntoElement, ParentElement, SharedString, SpringAnimation, StatefulInteractiveElement, Styled,
+    Window,
 };
 
 use crate::app::prelude::*;
-
-/// Snappy, near-critically damped spring: ~220ms settle with a whisper of feel.
-const SLIDING_PILL_SPRING: SpringConfig = SpringConfig::new(520.0, 38.0, 1.0);
 
 /// Visual sizing & surface options for a sliding segmented control.
 #[derive(Clone, Copy, Debug)]
@@ -109,7 +106,7 @@ pub(in crate::app) fn sliding_segmented_control(
         .border_color(style.indicator_border)
         .with_spring(
             spring_id.into(),
-            SpringAnimation::new(SLIDING_PILL_SPRING)
+            SpringAnimation::new(motion::SNAPPY_SPRING)
                 .to(clamped_index as f32)
                 .from(clamped_index as f32),
             move |this, pos| {

@@ -137,7 +137,7 @@ fn background_completion_reuses_textures_and_updates_for_display_scale(cx: &mut 
     let first = cache.borrow().entries[&key].image.clone().unwrap();
     assert_eq!(first.size(0).width.0, 16);
     visual.update(|window, cx| {
-        let again = CoverThumbnails::image(&cache, &source, 16, window, cx).unwrap();
+        let (again, _) = CoverThumbnails::image(&cache, &source, 16, window, cx).unwrap();
         assert!(Arc::ptr_eq(&first, &again));
     });
     visual.simulate_scale_factor_change(2.0);
@@ -184,6 +184,7 @@ fn insert(cache: &mut CoverThumbnails, source: u64, side: u32) -> Key {
         key,
         Entry {
             image: Some(image),
+            ready_at: None,
             _task: Task::ready(()),
         },
     );

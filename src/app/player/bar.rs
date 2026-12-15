@@ -100,6 +100,7 @@ impl NavidromeApp {
                 ))
                 .child(
                     v_flex()
+                        .relative()
                         .flex_1()
                         .min_w_0()
                         .gap_1()
@@ -129,6 +130,14 @@ impl NavidromeApp {
                                         cx,
                                     ),
                                 }),
+                        )
+                        .with_animation(
+                            SharedString::from(format!("player-bar-track-{}", song.id)),
+                            Animation::new(motion::FAST).with_easing(ease_out_quint()),
+                            |this, delta| {
+                                this.top(px(motion::lerp(4.0, 0.0, delta)))
+                                    .opacity(motion::lerp(0.45, 1.0, delta))
+                            },
                         ),
                 )
                 .on_click(cx.listener(|this, _, _, cx| {

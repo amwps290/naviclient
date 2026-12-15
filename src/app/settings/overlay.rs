@@ -24,6 +24,7 @@ impl NavidromeApp {
             p.page.opacity(0.75)
         };
 
+        let section = self.state.settings.section;
         let settings_content = div()
             .id("settings-content")
             .flex_1()
@@ -34,7 +35,16 @@ impl NavidromeApp {
             .vertical_scrollbar(&self.settings_scroll)
             .when(compact, |this| this.px_4().py_4())
             .when(!compact, |this| this.px_7().py_6())
-            .child(self.render_settings(cx));
+            .child(
+                div()
+                    .w_full()
+                    .child(self.render_settings(cx))
+                    .with_animation(
+                        SharedString::from(format!("settings-section-{section:?}")),
+                        Animation::new(motion::FAST).with_easing(motion::ease_out_cubic),
+                        |this, delta| this.opacity(motion::lerp(0.65, 1.0, delta)),
+                    ),
+            );
 
         let card_body = if compact {
             v_flex()
@@ -121,6 +131,7 @@ impl NavidromeApp {
                 .into_any_element()
         };
 
+        let scrim = tokens::scrim(cx);
         div()
             .id("settings-backdrop")
             .absolute()
@@ -132,7 +143,6 @@ impl NavidromeApp {
             .flex()
             .justify_center()
             .items_center()
-            .bg(tokens::scrim(cx))
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, _, _, cx| {
@@ -145,6 +155,7 @@ impl NavidromeApp {
                 translucent_surface(
                     v_flex()
                         .id("settings-card")
+                        .relative()
                         .w(px(960.0))
                         .h(px(660.0))
                         .max_w(relative(if compact { 0.98 } else { 0.94 }))
@@ -158,7 +169,20 @@ impl NavidromeApp {
                     // 点击卡片内部不触发背景关闭。
                     cx.stop_propagation()
                 })
-                .child(card_body),
+                .child(card_body)
+                .with_animation(
+                    "settings-card-enter",
+                    Animation::new(motion::STANDARD).with_easing(ease_out_quint()),
+                    |this, delta| {
+                        this.top(px(motion::lerp(14.0, 0.0, delta)))
+                            .opacity(motion::lerp(0.84, 1.0, delta))
+                    },
+                ),
+            )
+            .with_animation(
+                "settings-backdrop-enter",
+                Animation::new(motion::FAST).with_easing(motion::ease_out_cubic),
+                move |this, delta| this.bg(hsla(scrim.h, scrim.s, scrim.l, scrim.a * delta)),
             )
             .into_any_element()
     }

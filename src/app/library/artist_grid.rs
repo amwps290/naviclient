@@ -58,22 +58,33 @@ impl NavidromeApp {
                                     cover_shadow(hovered, cx),
                                 ))
                                 .when(hovered || starred, |this| {
-                                    this.child(
-                                        div()
-                                            .absolute()
-                                            .top_2()
-                                            .right_2()
-                                            .rounded_full()
-                                            .bg(p.raised.opacity(0.84))
-                                            .on_mouse_down(MouseButton::Left, |_, _, cx| {
-                                                cx.stop_propagation()
-                                            })
-                                            .child(self.favorite_button(
-                                                FavoriteKind::Artist,
-                                                &artist.id,
-                                                cx,
+                                    let fav_badge = div()
+                                        .absolute()
+                                        .top_2()
+                                        .right_2()
+                                        .rounded_full()
+                                        .bg(p.raised.opacity(0.84))
+                                        .on_mouse_down(MouseButton::Left, |_, _, cx| {
+                                            cx.stop_propagation()
+                                        })
+                                        .child(self.favorite_button(
+                                            FavoriteKind::Artist,
+                                            &artist.id,
+                                            cx,
+                                        ));
+                                    if hovered && !starred {
+                                        this.child(fav_badge.with_animation(
+                                            SharedString::from(format!(
+                                                "artist-fav-hover-{}",
+                                                artist.id
                                             )),
-                                    )
+                                            Animation::new(motion::FAST)
+                                                .with_easing(ease_out_quint()),
+                                            |el, delta| el.opacity(delta),
+                                        ))
+                                    } else {
+                                        this.child(fav_badge)
+                                    }
                                 })
                                 .when(hovered, |this| {
                                     this.child(
@@ -100,6 +111,18 @@ impl NavidromeApp {
                                                     this.play_artist(artist_for_play.clone());
                                                     cx.notify();
                                                 })),
+                                            )
+                                            .with_animation(
+                                                SharedString::from(format!(
+                                                    "artist-play-hover-{}",
+                                                    artist.id
+                                                )),
+                                                Animation::new(motion::FAST)
+                                                    .with_easing(ease_out_quint()),
+                                                |el, delta| {
+                                                    el.bottom(px(motion::lerp(2.0, 8.0, delta)))
+                                                        .opacity(delta)
+                                                },
                                             ),
                                     )
                                 }),

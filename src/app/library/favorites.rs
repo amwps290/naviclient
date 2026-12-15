@@ -153,6 +153,14 @@ impl NavidromeApp {
         else {
             return;
         };
+        if change.starred {
+            self.favorite_pop_revision = self.favorite_pop_revision.wrapping_add(1);
+            self.recent_favorite_pop = Some((
+                change.key.clone(),
+                std::time::Instant::now(),
+                self.favorite_pop_revision,
+            ));
+        }
         if self.offline_mode_for_source(api.id()) {
             self.queue_offline_favorite(api.id().clone(), &change.key, change.starred);
             self.finish_favorite_change(change, Ok(()));

@@ -81,6 +81,9 @@ impl NavidromeApp {
         let presentation = self.playback_presentation();
         let display_playback = self.playback_for_display();
         let now = std::time::Instant::now();
+        self.ambient_palette
+            .set_target(self.raw_now_playing_cover_palette(), now);
+        changed |= self.ambient_palette.tick(now, visible);
         changed |= self.tick_turntable(
             now,
             &display_playback,

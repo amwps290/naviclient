@@ -101,11 +101,20 @@ impl NavidromeApp {
                         div()
                             .absolute()
                             .left(px(3.0))
-                            .top(px(9.0))
-                            .bottom(px(9.0))
                             .w(px(3.0))
                             .rounded_full()
-                            .bg(p.brand),
+                            .bg(p.brand)
+                            .with_animation(
+                                SharedString::from(format!(
+                                    "settings-indicator-{}",
+                                    presentation.navigation_id
+                                )),
+                                Animation::new(motion::FAST).with_easing(ease_out_quint()),
+                                |bar, delta| {
+                                    let inset = motion::lerp(18.0, 9.0, delta);
+                                    bar.top(px(inset)).bottom(px(inset)).opacity(delta)
+                                },
+                            ),
                     )
                 })
                 .into_any_element()

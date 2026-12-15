@@ -96,6 +96,7 @@ pub(in crate::app) use crate::app::style::buttons::{
     ghost_button, icon_button, pill_filter_button, primary_button, round_play_button,
     soft_toggle_style, surface_button, toggle_icon_button, ButtonExt,
 };
+pub(in crate::app) use crate::app::style::motion;
 pub(in crate::app) use crate::app::style::surface::{
     cover_shadow, raised_surface, translucent_surface,
 };

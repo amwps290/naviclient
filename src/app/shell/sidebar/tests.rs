@@ -60,7 +60,10 @@ fn harness(
     cx: &mut TestAppContext,
     initial: ShellLayout,
 ) -> (Entity<SidebarProbe>, VisualTestContext) {
-    cx.update(gpui_kit::init);
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        cx.set_reduce_motion(true);
+    });
     let mut probe = None;
     let window = cx.update(|cx| {
         cx.open_window(Default::default(), |window, cx| {
@@ -139,4 +142,25 @@ fn manual_and_automatic_collapse_share_layout_and_restore_the_header(cx: &mut Te
         visual.debug_bounds("bilibili-sidebar").unwrap().size.width,
         px(tokens::SIDEBAR_WIDTH)
     );
+}
+
+#[test]
+fn sidebar_width_spring_settles_smoothly_between_expanded_and_collapsed() {
+    use gpui_kit::SpringState;
+    let expanded = tokens::SIDEBAR_WIDTH;
+    let collapsed = tokens::SIDEBAR_COLLAPSED_WIDTH;
+
+    let start = SpringState {
+        position: expanded,
+        velocity: 0.0,
+    };
+    let mid = motion::PANEL_SPRING.step(start, collapsed, 0.06);
+    assert!(mid.position < expanded && mid.position > collapsed);
+    let settled = motion::PANEL_SPRING.step(mid, collapsed, 0.6);
+    assert!((settled.position - collapsed).abs() < 0.5);
+
+    let reopening = motion::PANEL_SPRING.step(settled, expanded, 0.06);
+    assert!(reopening.position > collapsed && reopening.position < expanded);
+    let restored = motion::PANEL_SPRING.step(reopening, expanded, 0.6);
+    assert!((restored.position - expanded).abs() < 0.5);
 }

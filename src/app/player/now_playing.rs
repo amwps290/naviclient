@@ -282,29 +282,34 @@ impl NavidromeApp {
                                     )
                                 });
 
-                            let anchor = div()
-                                .w(px(3.0))
-                                .h(px(if current {
-                                    stage.active_lyric_size * 0.92
-                                } else {
-                                    0.0
-                                }))
-                                .mt(px(if current {
-                                    stage.active_lyric_size * 0.22
-                                } else {
-                                    0.0
-                                }))
-                                .flex_none()
-                                .rounded_full()
-                                .when(current, |this| {
-                                    this.bg(accent_color).shadow(vec![box_shadow(
+                            let anchor_height = stage.active_lyric_size * 0.92;
+                            let anchor = if current {
+                                div()
+                                    .w(px(3.0))
+                                    .mt(px(stage.active_lyric_size * 0.22))
+                                    .flex_none()
+                                    .rounded_full()
+                                    .bg(accent_color)
+                                    .shadow(vec![box_shadow(
                                         px(0.0),
                                         px(0.0),
                                         px(12.0),
                                         px(0.0),
                                         accent_color.opacity(if dark { 0.55 } else { 0.35 }),
                                     )])
-                                });
+                                    .with_animation(
+                                        SharedString::from(format!(
+                                            "active-lyric-anchor-{}-{index}",
+                                            song.id
+                                        )),
+                                        Animation::new(motion::EMPHASIZED)
+                                            .with_easing(ease_out_quint()),
+                                        move |this, delta| this.h(px(anchor_height * delta)),
+                                    )
+                                    .into_any_element()
+                            } else {
+                                div().w(px(3.0)).h(px(0.0)).flex_none().into_any_element()
+                            };
 
                             let row = h_flex()
                                 .id(SharedString::from(format!(
@@ -377,7 +382,7 @@ impl NavidromeApp {
                                         "active-lyric-{}-{index}",
                                         song.id
                                     )),
-                                    Animation::new(Duration::from_millis(260))
+                                    Animation::new(motion::EMPHASIZED)
                                         .with_easing(ease_out_quint()),
                                     |this, delta| this.opacity(0.72 + delta * 0.28),
                                 )
@@ -390,14 +395,26 @@ impl NavidromeApp {
                 )
                 .when(manual_scroll_paused, |this| {
                     this.child(
-                        div().absolute().right_4().bottom_4().child(
-                            capsule_button_sm("lyrics-return-current")
-                                .label(t!("Back to current line"))
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.state.lyrics.resume_follow_now();
-                                    cx.notify();
-                                })),
-                        ),
+                        div()
+                            .absolute()
+                            .right_4()
+                            .bottom_4()
+                            .child(
+                                capsule_button_sm("lyrics-return-current")
+                                    .label(t!("Back to current line"))
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.state.lyrics.resume_follow_now();
+                                        cx.notify();
+                                    })),
+                            )
+                            .with_animation(
+                                "lyrics-return-current-enter",
+                                Animation::new(motion::FAST).with_easing(ease_out_quint()),
+                                |this, delta| {
+                                    this.bottom(px(motion::lerp(8.0, 16.0, delta)))
+                                        .opacity(delta)
+                                },
+                            ),
                     )
                 })
                 .into_any_element()

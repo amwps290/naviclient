@@ -26,6 +26,10 @@ impl Render for NavidromeApp {
             .cloned()
             .unwrap_or_else(|| self.default_cover.clone());
         self.mark_cover_image_used(&cover);
+        self.ambient_palette.set_target(
+            self.raw_now_playing_cover_palette(),
+            std::time::Instant::now(),
+        );
         self.sync_turntable(cover.clone(), &playback, window);
         let animate_cover = self
             .playback_presentation()
@@ -85,7 +89,20 @@ impl Render for NavidromeApp {
                         .flex_1()
                         .min_h_0()
                         .overflow_hidden()
-                        .child(self.render_now_playing(window, cx))
+                        .child(
+                            div()
+                                .relative()
+                                .size_full()
+                                .child(self.render_now_playing(window, cx))
+                                .with_animation(
+                                    "view-enter-now-playing",
+                                    Animation::new(motion::STANDARD).with_easing(ease_out_quint()),
+                                    |this, delta| {
+                                        this.top(px(motion::lerp(10.0, 0.0, delta)))
+                                            .opacity(motion::lerp(0.76, 1.0, delta))
+                                    },
+                                ),
+                        )
                         .when(self.state.queue_drawer_open, |this| {
                             this.child(self.render_queue_drawer(
                                 layout.queue_drawer_width,
@@ -148,7 +165,25 @@ impl Render for NavidromeApp {
                                             .pt(px(layout.page_padding))
                                             .pb(px(layout.page_padding + player_clearance))
                                     })
-                                    .child(self.render_content(window, cx)),
+                                    .child(
+                                        div()
+                                            .w_full()
+                                            .when(self.state.view.has_detail_hero(), |this| {
+                                                this.h_full()
+                                            })
+                                            .child(self.render_content(window, cx))
+                                            .with_animation(
+                                                SharedString::from(format!(
+                                                    "view-enter-{:?}",
+                                                    self.state.view
+                                                )),
+                                                Animation::new(motion::FAST)
+                                                    .with_easing(motion::ease_out_cubic),
+                                                |this, delta| {
+                                                    this.opacity(motion::lerp(0.72, 1.0, delta))
+                                                },
+                                            ),
+                                    ),
                             )
                             .child(
                                 div()

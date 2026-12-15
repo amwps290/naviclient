@@ -71,7 +71,35 @@ impl NavidromeApp {
                         .clone()
                         .filter(|text| translated && !text.is_empty() && (current || !synced));
 
-                    h_flex()
+                    let anchor_height = layout.active_lyric_size * 0.85;
+                    let anchor_top = layout.active_lyric_size * 0.24;
+                    let anchor = if current {
+                        div()
+                            .w(px(3.0))
+                            .mt(px(anchor_top))
+                            .flex_none()
+                            .rounded_full()
+                            .bg(p.accent)
+                            .shadow(vec![box_shadow(
+                                px(0.0),
+                                px(0.0),
+                                px(10.0),
+                                px(0.0),
+                                p.accent.opacity(0.45),
+                            )])
+                            .with_animation(
+                                SharedString::from(format!(
+                                    "fullscreen-lyric-anchor-{song_id}-{index}"
+                                )),
+                                Animation::new(motion::EMPHASIZED).with_easing(ease_out_quint()),
+                                move |this, delta| this.h(px(anchor_height * delta)),
+                            )
+                            .into_any_element()
+                    } else {
+                        div().w(px(3.0)).h(px(0.0)).flex_none().into_any_element()
+                    };
+
+                    let row = h_flex()
                         .id(SharedString::from(format!(
                             "fullscreen-lyric-{song_id}-{index}"
                         )))
@@ -87,31 +115,7 @@ impl NavidromeApp {
                                     this.click_lyric_line(index, start, cx)
                                 }))
                         })
-                        .child(
-                            div()
-                                .w(px(3.0))
-                                .h(px(if current {
-                                    layout.active_lyric_size * 0.85
-                                } else {
-                                    0.0
-                                }))
-                                .mt(px(if current {
-                                    layout.active_lyric_size * 0.24
-                                } else {
-                                    0.0
-                                }))
-                                .flex_none()
-                                .rounded_full()
-                                .when(current, |this| {
-                                    this.bg(p.accent).shadow(vec![box_shadow(
-                                        px(0.0),
-                                        px(0.0),
-                                        px(10.0),
-                                        px(0.0),
-                                        p.accent.opacity(0.45),
-                                    )])
-                                }),
-                        )
+                        .child(anchor)
                         .child(
                             v_flex()
                                 .flex_1()
@@ -154,8 +158,20 @@ impl NavidromeApp {
                                             .child(translation),
                                     )
                                 }),
+                        );
+
+                    if current {
+                        row.with_animation(
+                            SharedString::from(format!(
+                                "fullscreen-active-lyric-{song_id}-{index}"
+                            )),
+                            Animation::new(motion::EMPHASIZED).with_easing(ease_out_quint()),
+                            |this, delta| this.opacity(motion::lerp(0.68, 1.0, delta)),
                         )
                         .into_any_element()
+                    } else {
+                        row.into_any_element()
+                    }
                 }))
                 .child(div().h(px(layout.body_height * 0.48)).flex_none())
                 .into_any_element()

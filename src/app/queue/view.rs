@@ -25,6 +25,7 @@ impl NavidromeApp {
         let drawer = translucent_surface(
             v_flex()
                 .id("queue-drawer")
+                .relative()
                 .w(px(width))
                 .h_full()
                 .min_w_0()
@@ -71,6 +72,14 @@ impl NavidromeApp {
                         .child(self.render_song_list(SongScope::History, cx)),
                 )
             },
+        )
+        .with_animation(
+            "queue-drawer-enter",
+            Animation::new(motion::STANDARD).with_easing(ease_out_quint()),
+            |this, delta| {
+                this.left(px(motion::lerp(28.0, 0.0, delta)))
+                    .opacity(motion::lerp(0.65, 1.0, delta))
+            },
         );
 
         div()
@@ -83,7 +92,6 @@ impl NavidromeApp {
             .occlude()
             .flex()
             .justify_end()
-            .bg(hsla(0.0, 0.0, 0.0, dim))
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, _, _, cx| {
@@ -93,6 +101,11 @@ impl NavidromeApp {
                 }),
             )
             .child(drawer)
+            .with_animation(
+                "queue-backdrop-enter",
+                Animation::new(motion::FAST).with_easing(motion::ease_out_cubic),
+                move |this, delta| this.bg(hsla(0.0, 0.0, 0.0, dim * delta)),
+            )
             .into_any_element()
     }
 
@@ -408,7 +421,13 @@ impl NavidromeApp {
     }
 
     fn render_queue_undo_banner(&self, cx: &Context<Self>) -> Option<gpui_kit::AnyElement> {
-        let entry = self.state.queue_undo.active(std::time::Instant::now())?;
+        let now = std::time::Instant::now();
+        let entry = self.state.queue_undo.active(now)?;
+        let revision = self.state.queue_undo.revision();
+        let remaining = entry.expires_at.saturating_duration_since(now);
+        let initial_ratio = (remaining.as_secs_f32()
+            / super::undo::QUEUE_UNDO_TTL.as_secs_f32())
+        .clamp(0.0, 1.0);
         let p = palette(cx);
         let label = entry.kind.label();
         Some(
@@ -417,49 +436,81 @@ impl NavidromeApp {
                 .px_3()
                 .pb_2()
                 .child(
-                    h_flex()
-                        .id("queue-undo-banner")
+                    v_flex()
+                        .id(SharedString::from(format!("queue-undo-banner-{revision}")))
+                        .relative()
                         .w_full()
-                        .px_3()
-                        .py_1p5()
-                        .gap_2()
-                        .items_center()
+                        .overflow_hidden()
                         .rounded(px(tokens::radius::ROW))
                         .bg(p.brand_soft)
                         .border_1()
                         .border_color(p.brand.opacity(0.22))
                         .child(
-                            div()
-                                .flex_1()
-                                .min_w_0()
-                                .text_xs()
-                                .text_color(p.text)
-                                .truncate()
-                                .child(label),
+                            h_flex()
+                                .w_full()
+                                .px_3()
+                                .py_1p5()
+                                .gap_2()
+                                .items_center()
+                                .child(
+                                    div()
+                                        .flex_1()
+                                        .min_w_0()
+                                        .text_xs()
+                                        .text_color(p.text)
+                                        .truncate()
+                                        .child(label),
+                                )
+                                .child(
+                                    ghost_button("queue-undo-action")
+                                        .icon(KitIcon::Undo2)
+                                        .label(t!("Undo"))
+                                        .tooltip(t!("Undo (Ctrl+Z)"))
+                                        .dense_action()
+                                        .text_color(p.brand)
+                                        .on_click(cx.listener(|this, _, _, cx| {
+                                            this.undo_queue_edit();
+                                            cx.notify();
+                                        })),
+                                )
+                                .child(
+                                    icon_button(
+                                        "queue-undo-dismiss",
+                                        AppIcon::Close,
+                                        t!("Dismiss"),
+                                        tokens::ICON_BUTTON_XS,
+                                    )
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.state.queue_undo.clear();
+                                        cx.notify();
+                                    })),
+                                ),
                         )
                         .child(
-                            ghost_button("queue-undo-action")
-                                .icon(KitIcon::Undo2)
-                                .label(t!("Undo"))
-                                .tooltip(t!("Undo (Ctrl+Z)"))
-                                .dense_action()
-                                .text_color(p.brand)
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.undo_queue_edit();
-                                    cx.notify();
-                                })),
+                            div().w_full().h(px(2.0)).bg(p.brand.opacity(0.10)).child(
+                                div()
+                                    .h_full()
+                                    .bg(p.brand.opacity(0.65))
+                                    .with_animation(
+                                        SharedString::from(format!(
+                                            "queue-undo-progress-{revision}"
+                                        )),
+                                        Animation::new(remaining.max(Duration::from_millis(1))),
+                                        move |this, delta| {
+                                            this.w(relative(
+                                                (initial_ratio * (1.0 - delta)).clamp(0.0, 1.0),
+                                            ))
+                                        },
+                                    ),
+                            ),
                         )
-                        .child(
-                            icon_button(
-                                "queue-undo-dismiss",
-                                AppIcon::Close,
-                                t!("Dismiss"),
-                                tokens::ICON_BUTTON_XS,
-                            )
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.state.queue_undo.clear();
-                                cx.notify();
-                            })),
+                        .with_animation(
+                            SharedString::from(format!("queue-undo-enter-{revision}")),
+                            Animation::new(motion::FAST).with_easing(ease_out_quint()),
+                            |this, delta| {
+                                this.top(px(motion::lerp(-6.0, 0.0, delta)))
+                                    .opacity(delta)
+                            },
                         ),
                 )
                 .into_any_element(),

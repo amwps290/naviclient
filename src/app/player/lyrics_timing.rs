@@ -469,12 +469,24 @@ impl NavidromeApp {
         let timing = &self.lyrics_ui.timing;
         let document = self.state.lyrics.document.as_ref()?;
         timing.is_open().then(|| {
-            timing_bar(
-                document,
-                timing.is_aligning(),
-                cx,
-                Self::lyrics_timing_action,
-            )
+            div()
+                .relative()
+                .w_full()
+                .child(timing_bar(
+                    document,
+                    timing.is_aligning(),
+                    cx,
+                    Self::lyrics_timing_action,
+                ))
+                .with_animation(
+                    "lyrics-timing-bar-enter",
+                    Animation::new(motion::FAST).with_easing(ease_out_quint()),
+                    |this, delta| {
+                        this.top(px(motion::lerp(-6.0, 0.0, delta)))
+                            .opacity(delta)
+                    },
+                )
+                .into_any_element()
         })
     }
 }

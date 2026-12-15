@@ -1,5 +1,7 @@
 //! Sidebar navigation, collapse control and active-server status.
 
+use gpui_kit::SpringAnimation;
+
 use super::layout::ShellLayout;
 use crate::app::prelude::*;
 
@@ -64,10 +66,12 @@ impl NavidromeApp {
         }
         let is_local = self.browsing_local_folder();
         let is_webdav = self.browsing_webdav();
+        let sidebar_width = layout.sidebar_width;
         v_flex()
-            .w(px(layout.sidebar_width))
+            .w(px(sidebar_width))
             .h_full()
             .flex_none()
+            .overflow_hidden()
             .gap_1()
             .when(collapsed, |this| this.p_2())
             .when(!collapsed, |this| this.p_3())
@@ -154,6 +158,13 @@ impl NavidromeApp {
             .child(self.nav_button(View::Insights, None, collapsed, cx))
             .child(self.nav_button(View::Search, None, collapsed, cx))
             .child(footer)
+            .with_spring(
+                "sidebar-width-spring",
+                SpringAnimation::new(motion::PANEL_SPRING)
+                    .to(sidebar_width)
+                    .from(sidebar_width),
+                |this, w| this.w(px(w.max(tokens::SIDEBAR_COLLAPSED_WIDTH))),
+            )
             .into_any_element()
     }
 
@@ -233,11 +244,17 @@ impl NavidromeApp {
                         div()
                             .absolute()
                             .left_0()
-                            .top(px(6.0))
-                            .bottom(px(6.0))
                             .w(px(3.0))
                             .bg(p.brand)
-                            .rounded_r(px(2.0)),
+                            .rounded_r(px(2.0))
+                            .with_animation(
+                                SharedString::from(format!("sidebar-indicator-{nav_id}")),
+                                Animation::new(motion::FAST).with_easing(ease_out_quint()),
+                                |bar, delta| {
+                                    let inset = motion::lerp(17.0, 6.0, delta);
+                                    bar.top(px(inset)).bottom(px(inset)).opacity(delta)
+                                },
+                            ),
                     )
                 })
                 .child(
@@ -498,12 +515,14 @@ fn bilibili_sidebar_content(
     cx: &App,
 ) -> gpui_kit::AnyElement {
     let p = palette(cx);
+    let sidebar_width = layout.sidebar_width;
     v_flex()
         .id("bilibili-sidebar")
         .debug_selector(|| "bilibili-sidebar".into())
-        .w(px(layout.sidebar_width))
+        .w(px(sidebar_width))
         .h_full()
         .flex_none()
+        .overflow_hidden()
         .when(layout.sidebar_collapsed, |this| this.p_2())
         .when(!layout.sidebar_collapsed, |this| this.p_3())
         .gap_1()
@@ -526,6 +545,13 @@ fn bilibili_sidebar_content(
         })
         .child(navigation)
         .child(footer)
+        .with_spring(
+            "sidebar-width-spring",
+            SpringAnimation::new(motion::PANEL_SPRING)
+                .to(sidebar_width)
+                .from(sidebar_width),
+            |this, w| this.w(px(w.max(tokens::SIDEBAR_COLLAPSED_WIDTH))),
+        )
         .into_any_element()
 }
 

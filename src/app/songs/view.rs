@@ -268,6 +268,7 @@ impl NavidromeApp {
             self.state.playlists.editing() || !selected_owner || !capabilities.playlist_write;
         raised_surface(
             h_flex()
+                .relative()
                 .h(px(44.0))
                 .flex_none()
                 .m_2()
@@ -391,6 +392,14 @@ impl NavidromeApp {
                 this.clear_song_multi();
                 cx.notify();
             })),
+        )
+        .with_animation(
+            SharedString::from(format!("multi-action-bar-{scope}")),
+            Animation::new(motion::FAST).with_easing(ease_out_quint()),
+            |this, delta| {
+                this.top(px(motion::lerp(-8.0, 0.0, delta)))
+                    .opacity(delta)
+            },
         )
         .into_any_element()
     }

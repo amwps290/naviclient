@@ -97,6 +97,14 @@ impl NavidromeApp {
                                     .text_color(accent)
                                     .rounded_full(),
                             ),
+                    )
+                    .with_animation(
+                        "player-volume-panel-enter",
+                        Animation::new(motion::FAST).with_easing(ease_out_quint()),
+                        |this, delta| {
+                            this.bottom(px(motion::lerp(48.0, 56.0, delta)))
+                                .opacity(delta)
+                        },
                     ),
                 )
             })

@@ -61,3 +61,44 @@ fn grey_covers_stay_neutral() {
     let (tinted, base) = (start.to_rgb(), page.to_rgb());
     assert!(tinted.r < base.r);
 }
+
+#[test]
+fn ambient_palette_crossfades_across_tracks_and_stops_when_settled() {
+    let start = Instant::now();
+    let warm = (hsla(0.95, 0.5, 0.5, 1.0), hsla(0.98, 0.6, 0.5, 1.0));
+    let cool = (hsla(0.05, 0.4, 0.4, 1.0), hsla(0.02, 0.5, 0.4, 1.0));
+    let mut transition = AmbientPaletteTransition::new(Duration::from_millis(400));
+
+    // Initial palette applies immediately without redraw churn.
+    transition.set_target(Some(warm), start);
+    assert_eq!(transition.current(), Some(warm));
+    assert!(!transition.tick(start + Duration::from_millis(50), true));
+
+    // Switching to another track interpolates along the shortest hue arc (0.95 -> 0.05 via 0.0).
+    transition.set_target(Some(cool), start);
+    assert!(transition.tick(start + Duration::from_millis(120), true));
+    let mid = transition.current().unwrap();
+    assert!(
+        mid.0.h >= 0.95 || mid.0.h <= 0.05,
+        "expected shortest-arc hue wrap, got {}",
+        mid.0.h
+    );
+
+    // Reaching the duration settles exactly on the target and stops redrawing.
+    assert!(transition.tick(start + Duration::from_millis(400), true));
+    assert_eq!(transition.current(), Some(cool));
+    assert!(!transition.tick(start + Duration::from_millis(450), true));
+}
+
+#[test]
+fn ambient_palette_snaps_when_window_is_hidden() {
+    let start = Instant::now();
+    let a = (hsla(0.1, 0.5, 0.5, 1.0), hsla(0.2, 0.5, 0.5, 1.0));
+    let b = (hsla(0.6, 0.5, 0.5, 1.0), hsla(0.7, 0.5, 0.5, 1.0));
+    let mut transition = AmbientPaletteTransition::new(Duration::from_millis(400));
+    transition.set_target(Some(a), start);
+    transition.set_target(Some(b), start);
+
+    assert!(!transition.tick(start + Duration::from_millis(50), false));
+    assert_eq!(transition.current(), Some(b));
+}

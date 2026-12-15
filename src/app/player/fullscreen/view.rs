@@ -77,7 +77,9 @@ impl NavidromeApp {
         let height = f32::from(window.viewport_size().height);
         let layout = FullscreenLayout::new(width, height);
         let p = salon_palette();
-        let opacity = self.fullscreen.state.opacity();
+        let opacity = motion::ease_out_cubic(self.fullscreen.state.opacity());
+        let header_offset = motion::lerp(-8.0, 0.0, opacity);
+        let footer_offset = motion::lerp(12.0, 0.0, opacity);
         let cover_colors = self.now_playing_cover_palette();
         let (left_glow, right_glow) = match cover_colors {
             Some((base, accent)) => (ambient_glow(base, 0.34), ambient_glow(accent, 0.18)),
@@ -137,7 +139,9 @@ impl NavidromeApp {
             .child(div().h(px(layout.header_height)).w_full().flex_none().when(
                 opacity > 0.0,
                 |this| {
-                    this.child(self.render_fullscreen_header(cx))
+                    this.relative()
+                        .top(px(header_offset))
+                        .child(self.render_fullscreen_header(cx))
                         .opacity(opacity)
                 },
             ))
@@ -157,7 +161,9 @@ impl NavidromeApp {
             .child(div().h(px(layout.footer_height)).w_full().flex_none().when(
                 opacity > 0.0,
                 |this| {
-                    this.child(self.render_fullscreen_footer(&layout, cx))
+                    this.relative()
+                        .top(px(footer_offset))
+                        .child(self.render_fullscreen_footer(&layout, cx))
                         .opacity(opacity)
                 },
             ))

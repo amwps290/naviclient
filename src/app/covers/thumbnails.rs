@@ -5,6 +5,7 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::io::Cursor;
 use std::rc::Rc;
 use std::sync::Arc;
+use std::time::Instant;
 
 use anyhow::Context as _;
 use gpui_kit::{
@@ -27,6 +28,7 @@ struct Key {
 
 struct Entry {
     image: Option<Arc<RenderImage>>,
+    ready_at: Option<Instant>,
     // Dropping an evicted entry cancels publication of its pending result.
     _task: Task<()>,
 }
@@ -63,7 +65,7 @@ impl CoverThumbnails {
         side: u32,
         window: &mut Window,
         cx: &mut App,
-    ) -> Option<Arc<RenderImage>> {
+    ) -> Option<(Arc<RenderImage>, bool)> {
         Self::image_shape(cache, source, side, false, window, cx)
     }
 
@@ -74,7 +76,7 @@ impl CoverThumbnails {
         wide: bool,
         window: &mut Window,
         cx: &mut App,
-    ) -> Option<Arc<RenderImage>> {
+    ) -> Option<(Arc<RenderImage>, bool)> {
         let key = Key {
             source: source.id(),
             side: side.max(1),
@@ -86,8 +88,11 @@ impl CoverThumbnails {
             cache.recent.retain(|previous| *previous != key);
             if let Some(entry) = cache.entries.get(&key) {
                 let image = entry.image.clone();
+                let fresh = entry
+                    .ready_at
+                    .is_some_and(|at| at.elapsed() < motion::FAST);
                 cache.recent.push_front(key);
-                return image;
+                return image.map(|img| (img, fresh));
             }
         }
         // Retain GPUI's native animated-image path for GIF artwork.
@@ -117,6 +122,7 @@ impl CoverThumbnails {
                             Ok(image) => {
                                 let bytes = image.as_bytes(0).map_or(0, <[u8]>::len);
                                 entry.image = Some(image);
+                                entry.ready_at = Some(Instant::now());
                                 cache.bytes += bytes;
                             }
                             Err(error) => log::warn!("failed to filter cover thumbnail: {error:#}"),
@@ -132,6 +138,7 @@ impl CoverThumbnails {
             key,
             Entry {
                 image: None,
+                ready_at: None,
                 _task: task,
             },
         );
@@ -262,15 +269,26 @@ fn placeholder_bg(cx: &App) -> Hsla {
 impl RenderOnce for FilteredCover {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let side = (self.size * window.scale_factor()).round().max(1.0) as u32;
-        if let Some(image) = CoverThumbnails::image(&self.cache, &self.source, side, window, cx) {
-            return img(ImageSource::Render(image))
+        if let Some((image, fresh)) =
+            CoverThumbnails::image(&self.cache, &self.source, side, window, cx)
+        {
+            let cover = img(ImageSource::Render(image))
                 .size(px(self.size))
                 .aspect_square()
                 .object_fit(ObjectFit::Cover)
                 .flex_none()
                 .rounded(px(self.radius))
-                .shadow(self.shadows)
-                .into_any_element();
+                .shadow(self.shadows);
+            if fresh {
+                return cover
+                    .with_animation(
+                        SharedString::from(format!("cover-fade-{}-{side}", self.source.id())),
+                        Animation::new(motion::FAST).with_easing(motion::ease_out_cubic),
+                        |el, delta| el.opacity(delta),
+                    )
+                    .into_any_element();
+            }
+            return cover.into_any_element();
         }
         if self.source.format == ImageFormat::Gif {
             return img(self.source)
@@ -352,17 +370,26 @@ pub(in crate::app) struct FilteredVideoCover {
 impl RenderOnce for FilteredVideoCover {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let side = (self.width * window.scale_factor()).round().max(1.0) as u32;
-        if let Some(image) =
+        if let Some((image, fresh)) =
             CoverThumbnails::image_shape(&self.cache, &self.source, side, true, window, cx)
         {
-            return img(ImageSource::Render(image))
+            let cover = img(ImageSource::Render(image))
                 .w(px(self.width))
                 .h(px(self.width * 9.0 / 16.0))
                 .object_fit(ObjectFit::Cover)
                 .flex_none()
                 .rounded(px(self.radius))
-                .shadow(self.shadows)
-                .into_any_element();
+                .shadow(self.shadows);
+            if fresh {
+                return cover
+                    .with_animation(
+                        SharedString::from(format!("video-cover-fade-{}-{side}", self.source.id())),
+                        Animation::new(motion::FAST).with_easing(motion::ease_out_cubic),
+                        |el, delta| el.opacity(delta),
+                    )
+                    .into_any_element();
+            }
+            return cover.into_any_element();
         }
         if self.source.format == ImageFormat::Gif {
             return img(self.source)

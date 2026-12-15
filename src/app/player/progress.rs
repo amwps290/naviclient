@@ -143,7 +143,15 @@ fn render_stall_chip(stall: Duration, accent: Hsla) -> gpui_kit::AnyElement {
         .bg(accent.opacity(0.10))
         .text_size(px(12.0))
         .text_color(accent)
-        .child(Icon::new(KitIcon::LoaderCircle).with_size(px(11.0)))
+        .child(
+            Icon::new(KitIcon::LoaderCircle)
+                .with_size(px(11.0))
+                .with_animation(
+                    "player-stall-spinner",
+                    Animation::new(motion::SPINNER).repeat(),
+                    |icon, delta| icon.transform(Transformation::rotate(percentage(delta))),
+                ),
+        )
         .child(label)
         .into_any_element()
 }

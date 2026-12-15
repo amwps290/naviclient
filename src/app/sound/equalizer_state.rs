@@ -14,9 +14,59 @@ pub(in crate::app) struct EqualizerSaveRequest(u64);
 pub(in crate::app) struct EqualizerState {
     save_generation: u64,
     pending_save: Option<EqualizerSaveRequest>,
+    slider_anim_generation: u64,
+    animated_slider_frame: Option<(f32, [f32; 10])>,
 }
 
 impl EqualizerState {
+    pub(in crate::app) fn begin_slider_animation(
+        &mut self,
+        initial_preamp: f32,
+        initial_gains: [f32; 10],
+    ) -> u64 {
+        self.slider_anim_generation = self.slider_anim_generation.wrapping_add(1);
+        self.animated_slider_frame = Some((initial_preamp, initial_gains));
+        self.slider_anim_generation
+    }
+
+    pub(in crate::app) fn is_slider_animation_active(&self, generation: u64) -> bool {
+        self.slider_anim_generation == generation && self.animated_slider_frame.is_some()
+    }
+
+    pub(in crate::app) fn set_animated_slider_frame(
+        &mut self,
+        generation: u64,
+        preamp: f32,
+        gains: [f32; 10],
+    ) -> bool {
+        if self.slider_anim_generation != generation {
+            return false;
+        }
+        self.animated_slider_frame = Some((preamp, gains));
+        true
+    }
+
+    pub(in crate::app) fn finish_slider_animation(&mut self, generation: u64) {
+        if self.slider_anim_generation == generation {
+            self.animated_slider_frame = None;
+        }
+    }
+
+    pub(in crate::app) fn cancel_slider_animation(&mut self) {
+        self.slider_anim_generation = self.slider_anim_generation.wrapping_add(1);
+        self.animated_slider_frame = None;
+    }
+
+    pub(in crate::app) fn matches_animated_preamp(&self, value: f32) -> bool {
+        self.animated_slider_frame
+            .is_some_and(|(preamp, _)| (preamp - value).abs() < 0.005)
+    }
+
+    pub(in crate::app) fn matches_animated_band(&self, band: usize, value: f32) -> bool {
+        self.animated_slider_frame
+            .and_then(|(_, gains)| gains.get(band).copied())
+            .is_some_and(|gain| (gain - value).abs() < 0.005)
+    }
     pub(in crate::app) fn set_band(
         &mut self,
         settings: &mut EqSettings,

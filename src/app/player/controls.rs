@@ -149,12 +149,18 @@ impl NavidromeApp {
         )
     }
 
-    pub(in crate::app) fn now_playing_cover_palette(&self) -> Option<(Hsla, Hsla)> {
+    pub(in crate::app) fn raw_now_playing_cover_palette(&self) -> Option<(Hsla, Hsla)> {
         self.state.now_playing.as_ref().and_then(|song| {
             let source = song.source.as_ref().or_else(|| self.session.source())?;
             self.state
                 .covers
                 .palette(source, song.cover_art.as_deref()?)
         })
+    }
+
+    pub(in crate::app) fn now_playing_cover_palette(&self) -> Option<(Hsla, Hsla)> {
+        self.ambient_palette
+            .current()
+            .or_else(|| self.raw_now_playing_cover_palette())
     }
 }

@@ -58,10 +58,12 @@ pub(in crate::app) struct QueueUndoRecord<'a> {
 #[derive(Default)]
 pub(in crate::app) struct QueueUndoState {
     entry: Option<QueueUndoEntry>,
+    revision: u64,
 }
 
 impl QueueUndoState {
     pub(in crate::app) fn record(&mut self, record: QueueUndoRecord<'_>) {
+        self.revision = self.revision.wrapping_add(1);
         self.entry = Some(QueueUndoEntry {
             source: record.source,
             queue: record.queue.clone_with_identities(),
@@ -72,6 +74,10 @@ impl QueueUndoState {
             displaced_current: record.displaced_current,
             resume_position: record.resume_position,
         });
+    }
+
+    pub(in crate::app) fn revision(&self) -> u64 {
+        self.revision
     }
 
     pub(in crate::app) fn active(&self, now: Instant) -> Option<&QueueUndoEntry> {

@@ -233,10 +233,13 @@ impl NavidromeApp {
             cover_thumbnails: Default::default(),
             vinyl_cover: VinylCover::default(),
             turntable: Default::default(),
+            ambient_palette: Default::default(),
             state: AppState::default(),
             playlist_ui: PlaylistUi::default(),
             favorite_ui: Default::default(),
             favorite_writes: Arc::new(std::sync::atomic::AtomicUsize::new(0)),
+            recent_favorite_pop: None,
+            favorite_pop_revision: 0,
             import_ui: ImportUi::default(),
             search_input: search_input.clone(),
             bilibili_folder_search: cx.new(|cx| {

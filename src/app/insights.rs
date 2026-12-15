@@ -2,6 +2,8 @@
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use gpui_kit::SpringAnimation;
+
 use crate::app::prelude::*;
 use crate::app::widgets::segmented_pill::{
     sliding_segmented_control, SegmentedItem, SegmentedStyle,
@@ -391,7 +393,16 @@ impl NavidromeApp {
                                             .max_w(px(28.0))
                                             .h(px(height))
                                             .rounded_t(px(5.0))
-                                            .bg(bar_color),
+                                            .bg(bar_color)
+                                            .with_spring(
+                                                SharedString::from(format!(
+                                                    "insights-hour-bar-{hour}"
+                                                )),
+                                                SpringAnimation::new(motion::CHART_SPRING)
+                                                    .to(height)
+                                                    .from(3.0),
+                                                |bar, h| bar.h(px(h.clamp(3.0, 90.0))),
+                                            ),
                                     ),
                             )
                             .child(
@@ -770,7 +781,19 @@ impl NavidromeApp {
                                             p.brand.opacity(0.88)
                                         } else {
                                             p.brand.opacity(0.48)
-                                        }),
+                                        })
+                                        .with_spring(
+                                            SharedString::from(format!(
+                                                "insights-rank-bar-{}-{idx}",
+                                                kind.id()
+                                            )),
+                                            SpringAnimation::new(motion::CHART_SPRING)
+                                                .to(pct / 100.0)
+                                                .from(0.0),
+                                            |bar, frac| {
+                                                bar.w(gpui_kit::relative(frac.clamp(0.0, 1.0)))
+                                            },
+                                        ),
                                 ),
                         )
                 },

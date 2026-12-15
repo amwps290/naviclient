@@ -376,6 +376,7 @@ impl Render for DesktopLyricsView {
                 this.child(
                     h_flex()
                         .id("overlay-lyrics-toolbar")
+                        .relative()
                         .h(px(32.0))
                         .px_2p5()
                         .gap_1()
@@ -515,6 +516,14 @@ impl Render for DesktopLyricsView {
                                     app.clear_overlay_lyrics_handle(cx);
                                 });
                             })),
+                        )
+                        .with_animation(
+                            "overlay-lyrics-toolbar-enter",
+                            Animation::new(motion::FAST).with_easing(ease_out_quint()),
+                            |this, delta| {
+                                this.top(px(motion::lerp(-4.0, 0.0, delta)))
+                                    .opacity(delta)
+                            },
                         ),
                 )
             });
@@ -573,7 +582,22 @@ impl Render for DesktopLyricsView {
                                     }
                                 })
                             })
-                            .child(primary_el)
+                            .child(
+                                div()
+                                    .w_full()
+                                    .child(primary_el)
+                                    .with_animation(
+                                        SharedString::from(format!(
+                                            "overlay-primary-line-{}",
+                                            snap.primary_text
+                                        )),
+                                        Animation::new(motion::FAST)
+                                            .with_easing(motion::ease_out_cubic),
+                                        |this, delta| {
+                                            this.opacity(motion::lerp(0.55, 1.0, delta))
+                                        },
+                                    ),
+                            )
                             .when_some(
                                 snap.two_line
                                     .then_some(snap.secondary_text.as_ref())

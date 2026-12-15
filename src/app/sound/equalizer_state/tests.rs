@@ -179,3 +179,25 @@ fn preamp_and_custom_presets_save_overwrite_and_delete() {
     assert!(settings.custom_presets.is_empty());
     assert!(state.complete_save(del_req));
 }
+
+#[test]
+fn slider_animation_tracks_generations_and_cancels_on_manual_override() {
+    let mut state = EqualizerState::default();
+    let first = state.begin_slider_animation(0.0, [0.0; 10]);
+    assert!(state.is_slider_animation_active(first));
+    assert!(state.set_animated_slider_frame(first, -1.5, [2.0; 10]));
+    assert!(state.matches_animated_preamp(-1.5));
+    assert!(state.matches_animated_band(3, 2.0));
+    assert!(!state.matches_animated_band(3, 4.5));
+
+    // A newer animation supersedes the earlier generation.
+    let second = state.begin_slider_animation(-1.5, [2.0; 10]);
+    assert!(!state.is_slider_animation_active(first));
+    assert!(state.is_slider_animation_active(second));
+    assert!(!state.set_animated_slider_frame(first, 0.0, [0.0; 10]));
+
+    // Manual drag cancels the active animation cleanly.
+    state.cancel_slider_animation();
+    assert!(!state.is_slider_animation_active(second));
+    assert!(!state.matches_animated_preamp(-1.5));
+}

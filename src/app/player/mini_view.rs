@@ -285,7 +285,17 @@ impl NavidromeApp {
                             .text_size(px(9.0))
                             .line_height(px(14.0))
                             .text_right()
-                            .child(time),
+                            .when(volume_flash, |this| this.text_color(colors.brand))
+                            .child(time)
+                            .with_animation(
+                                SharedString::from(if volume_flash {
+                                    "mini-time-volume-flash"
+                                } else {
+                                    "mini-time-clock"
+                                }),
+                                Animation::new(motion::FAST).with_easing(motion::ease_out_cubic),
+                                |this, delta| this.opacity(motion::lerp(0.55, 1.0, delta)),
+                            ),
                     ),
             );
 
