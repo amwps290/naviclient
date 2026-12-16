@@ -216,6 +216,31 @@ pub(in crate::app) fn capsule_button_sm(id: impl Into<ElementId>) -> Button {
         .cursor_pointer()
 }
 
+/// Soft brand-tinted compact pill button (32px) for primary creation actions
+/// in collection headers (e.g. New playlist) without competing with solid
+/// circular play buttons. Uses `Custom` without `selected` so hover, active
+/// and disabled states remain interactive.
+pub(in crate::app) fn accent_capsule_button_sm(id: impl Into<ElementId>, cx: &App) -> Button {
+    let p = palette(cx);
+    let dark = cx.theme().is_dark();
+    // `ButtonVariant::Custom` paints its normal background as a 20% Oklab mix
+    // toward transparent, so scale the base brand alpha to land on `brand_soft`.
+    let variant = ButtonCustomVariant::new(cx)
+        .color(p.brand.opacity(if dark { 0.75 } else { 0.60 }))
+        .foreground(p.brand)
+        .hover(p.brand.opacity(if dark { 0.22 } else { 0.18 }))
+        .active(p.brand.opacity(if dark { 0.28 } else { 0.24 }));
+    Button::new(id)
+        .custom(variant)
+        .small()
+        .rounded(px(radius::FULL))
+        .h(px(32.0))
+        .px_3p5()
+        .text_size(px(13.0))
+        .font_weight(FontWeight::MEDIUM)
+        .cursor_pointer()
+}
+
 /// Circular secondary tonal icon button (e.g. Daily Mix queue append).
 pub(in crate::app) fn capsule_icon_button(
     id: impl Into<ElementId>,

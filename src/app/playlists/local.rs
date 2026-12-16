@@ -884,29 +884,19 @@ impl NavidromeApp {
                         h_flex()
                             .items_center()
                             .gap_2()
-                            .child({
-                                let dark = cx.theme().is_dark();
-                                Button::new("new-local-playlist")
+                            .child(
+                                accent_capsule_button_sm("new-local-playlist", cx)
                                     .icon(KitIcon::Plus)
-                                    .accessibility_label(t!("New local playlist"))
-                                    .tooltip(t!("New local playlist"))
-                                    .custom(soft_toggle_style(true, cx))
-                                    .selected(true)
-                                    .small()
-                                    .w(px(tokens::ICON_BUTTON_SM))
-                                    .h(px(tokens::ICON_BUTTON_SM))
-                                    .rounded_full()
-                                    .border_1()
-                                    .border_color(p.brand.opacity(if dark { 0.30 } else { 0.20 }))
-                                    .cursor_pointer()
+                                    .label(t!("New local playlist"))
                                     .on_click(cx.listener(|this, _, window, cx| {
                                         this.name_local_playlist(None, vec![], window, cx);
-                                    }))
-                            })
+                                    })),
+                            )
                             .child(
-                                surface_button("import-m3u8-playlist")
+                                capsule_button_sm("import-m3u8-playlist")
+                                    .small()
+                                    .icon(AppIcon::Download)
                                     .label(t!("Import .m3u8"))
-                                    .compact_action()
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         this.prompt_import_m3u8(cx);
                                     })),

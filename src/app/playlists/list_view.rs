@@ -228,37 +228,27 @@ impl NavidromeApp {
                             .items_center()
                             .gap_2()
                             .when(!bilibili, |this| {
-                                let p = palette(cx);
-                                let dark = cx.theme().is_dark();
+                                let disabled = self.state.playlists.editing() || self.api.is_none();
                                 this.child(
-                                    Button::new("new-playlist")
+                                    accent_capsule_button_sm("new-playlist", cx)
                                         .icon(KitIcon::Plus)
-                                        .accessibility_label(t!("New playlist"))
-                                        .tooltip(t!("New playlist"))
-                                        .custom(soft_toggle_style(true, cx))
-                                        .selected(true)
-                                        .small()
-                                        .w(px(tokens::ICON_BUTTON_SM))
-                                        .h(px(tokens::ICON_BUTTON_SM))
-                                        .rounded_full()
-                                        .border_1()
-                                        .border_color(p.brand.opacity(if dark { 0.30 } else { 0.20 }))
-                                        .cursor_pointer()
-                                        .disabled(self.state.playlists.editing() || self.api.is_none())
+                                        .label(t!("New playlist"))
+                                        .disabled(disabled)
                                         .on_click(cx.listener(|this, _, window, cx| {
                                             this.name_playlist(None, vec![], window, cx)
                                         })),
                                 )
+                                .child(
+                                    capsule_button_sm("import-playlist")
+                                        .small()
+                                        .icon(AppIcon::Download)
+                                        .label(t!("Import playlist"))
+                                        .disabled_tonal(disabled)
+                                        .on_click(cx.listener(|this, _, window, cx| {
+                                            this.open_import_dialog(window, cx);
+                                        })),
+                                )
                             })
-                            .when(!bilibili, |this| this.child(
-                                surface_button("import-playlist")
-                                    .label(t!("Import playlist"))
-                                    .compact_action()
-                                    .disabled(self.api.is_none() || self.state.playlists.editing())
-                                    .on_click(cx.listener(|this, _, window, cx| {
-                                        this.open_import_dialog(window, cx);
-                                    })),
-                            ))
                             .child(self.header_refresh_button(
                                 "refresh-playlists",
                                 if bilibili { t!("Refresh favorites") } else { t!("Refresh playlists") },
