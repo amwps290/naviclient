@@ -133,6 +133,7 @@ pub struct NavidromeApp {
     track_notifier: notify::TrackNotifier,
     /// Track notification and tray deduplication survive library state resets.
     desktop: DesktopState,
+    session_shutdown: desktop::session_shutdown::SessionShutdownMonitor,
     main_hwnd: Option<isize>,
     /// Repeated-key suppression survives library/server state resets.
     shortcut_repeat: ShortcutRepeatGuard,

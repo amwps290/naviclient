@@ -14,17 +14,29 @@ impl Drop for NavidromeApp {
         // blocking worker; otherwise a producer could wait on a full queue.
         self.vinyl_cover.cancel_pending();
         let pending_favorites = self.favorite_writes.clone();
+        let session_ending = self.session_shutdown.is_ending();
+        let favorites_timeout = if session_ending {
+            Duration::from_secs(2)
+        } else {
+            Duration::from_secs(90)
+        };
+        let staging_timeout = if session_ending {
+            Duration::from_secs(2)
+        } else {
+            Duration::from_secs(30)
+        };
         let _ = self.runtime.block_on(async {
             // Source methods bound preflight, POST and verification to <=70s.
-            // Keep the runtime alive for accepted writes during graceful exit.
-            let _ = tokio::time::timeout(Duration::from_secs(90), async {
+            // Keep the runtime alive for accepted writes during graceful exit,
+            // but keep shutdown bounded when the OS session is terminating.
+            let _ = tokio::time::timeout(favorites_timeout, async {
                 while pending_favorites.load(Ordering::SeqCst) > 0 {
                     tokio::time::sleep(Duration::from_millis(100)).await;
                 }
             })
             .await;
             tokio::time::timeout(
-                Duration::from_secs(30),
+                staging_timeout,
                 secrets::source_credentials::settle_staging(),
             )
             .await
@@ -88,6 +100,8 @@ impl NavidromeApp {
             .build()
             .expect("failed to create Tokio runtime");
         let media_session = MediaSession::new(runtime.handle(), main_window_hwnd(window));
+        let session_shutdown =
+            crate::app::desktop::session_shutdown::SessionShutdownMonitor::start(runtime.handle());
         let global_shortcuts = GlobalShortcutManager::new(&config.global_shortcuts);
         let requested_cache_dir = config::audio_cache_dir(&config);
         let cache_directory_error = if config.cache_dir.is_some() {
@@ -283,6 +297,7 @@ impl NavidromeApp {
             tray_rx: mpsc::channel().1,
             track_notifier: notify::TrackNotifier::new(),
             desktop: DesktopState::default(),
+            session_shutdown,
             main_hwnd: None,
             shortcut_repeat: ShortcutRepeatGuard::default(),
             session: SessionState::new(std::time::Instant::now()),
