@@ -880,28 +880,34 @@ impl NavidromeApp {
                                     .child(t!("Local playlists")),
                             ),
                     )
-                    .child(
-                        h_flex()
-                            .items_center()
-                            .gap_2()
-                            .child(
-                                accent_capsule_button_sm("new-local-playlist", cx)
-                                    .icon(KitIcon::Plus)
-                                    .label(t!("New local playlist"))
-                                    .on_click(cx.listener(|this, _, window, cx| {
-                                        this.name_local_playlist(None, vec![], window, cx);
-                                    })),
-                            )
-                            .child(
-                                capsule_button_sm("import-m3u8-playlist")
-                                    .small()
-                                    .icon(AppIcon::Download)
-                                    .label(t!("Import .m3u8"))
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.prompt_import_m3u8(cx);
-                                    })),
-                            ),
-                    ),
+                    .child({
+                        let app = cx.entity().downgrade();
+                        icon_button(
+                            "add-local-playlist",
+                            KitIcon::Plus,
+                            t!("New local playlist"),
+                            tokens::ICON_BUTTON_SM,
+                        )
+                        .dropdown_menu(move |menu, _, cx| {
+                            app.update(cx, |_, cx| {
+                                menu.item(
+                                    PopupMenuItem::new(t!("New local playlist"))
+                                        .icon(KitIcon::Plus)
+                                        .on_click(cx.listener(|this, _, window, cx| {
+                                            this.name_local_playlist(None, vec![], window, cx);
+                                        })),
+                                )
+                                .item(
+                                    PopupMenuItem::new(t!("Import .m3u8"))
+                                        .icon(AppIcon::Download)
+                                        .on_click(cx.listener(|this, _, _, cx| {
+                                            this.prompt_import_m3u8(cx);
+                                        })),
+                                )
+                            })
+                            .expect("app owns local playlist header menu")
+                        })
+                    }),
             )
             .when(playlists.is_empty(), |this| {
                 this.child(

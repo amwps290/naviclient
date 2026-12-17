@@ -17,22 +17,13 @@ impl NavidromeApp {
         cx: &Context<Self>,
     ) -> gpui_kit::AnyElement {
         let app = cx.entity().downgrade();
-        let p = palette(cx);
-        let dark = cx.theme().is_dark();
-        Button::new("add-music-source")
-            .icon(KitIcon::Plus)
-            .accessibility_label(t!("Add music source"))
-            .tooltip(t!("Add music source"))
-            .custom(soft_toggle_style(true, cx))
-            .selected(true)
-            .small()
-            .w(px(tokens::ICON_BUTTON_XS))
-            .h(px(tokens::ICON_BUTTON_XS))
-            .rounded_full()
-            .border_1()
-            .border_color(p.brand.opacity(if dark { 0.30 } else { 0.20 }))
-            .cursor_pointer()
-            .dropdown_menu(move |menu, _, cx| {
+        icon_button(
+            "add-music-source",
+            KitIcon::Plus,
+            t!("Add music source"),
+            tokens::ICON_BUTTON_SM,
+        )
+        .dropdown_menu(move |menu, _, cx| {
                 app.update(cx, |_, cx| {
                     menu.item(
                         PopupMenuItem::new("Navidrome / OpenSubsonic")

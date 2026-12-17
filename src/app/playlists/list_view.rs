@@ -226,27 +226,42 @@ impl NavidromeApp {
                     .child(
                         h_flex()
                             .items_center()
-                            .gap_2()
+                            .gap_1()
                             .when(!bilibili, |this| {
+                                let app = cx.entity().downgrade();
                                 let disabled = self.state.playlists.editing() || self.api.is_none();
                                 this.child(
-                                    accent_capsule_button_sm("new-playlist", cx)
-                                        .icon(KitIcon::Plus)
-                                        .label(t!("New playlist"))
-                                        .disabled(disabled)
-                                        .on_click(cx.listener(|this, _, window, cx| {
-                                            this.name_playlist(None, vec![], window, cx)
-                                        })),
-                                )
-                                .child(
-                                    capsule_button_sm("import-playlist")
-                                        .small()
-                                        .icon(AppIcon::Download)
-                                        .label(t!("Import playlist"))
-                                        .disabled_tonal(disabled)
-                                        .on_click(cx.listener(|this, _, window, cx| {
-                                            this.open_import_dialog(window, cx);
-                                        })),
+                                    icon_button(
+                                        "add-playlist",
+                                        KitIcon::Plus,
+                                        t!("New playlist"),
+                                        tokens::ICON_BUTTON_SM,
+                                    )
+                                    .disabled(disabled)
+                                    .dropdown_menu(move |menu, _, cx| {
+                                        app.update(cx, |_, cx| {
+                                            menu.item(
+                                                PopupMenuItem::new(t!("New playlist"))
+                                                    .icon(KitIcon::Plus)
+                                                    .on_click(cx.listener(|this, _, window, cx| {
+                                                        this.name_playlist(
+                                                            None,
+                                                            vec![],
+                                                            window,
+                                                            cx,
+                                                        );
+                                                    })),
+                                            )
+                                            .item(
+                                                PopupMenuItem::new(t!("Import playlist"))
+                                                    .icon(AppIcon::Download)
+                                                    .on_click(cx.listener(|this, _, window, cx| {
+                                                        this.open_import_dialog(window, cx);
+                                                    })),
+                                            )
+                                        })
+                                        .expect("app owns playlist header menu")
+                                    }),
                                 )
                             })
                             .child(self.header_refresh_button(

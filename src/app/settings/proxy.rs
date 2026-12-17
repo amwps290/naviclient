@@ -212,25 +212,16 @@ impl NavidromeApp {
         &self,
         cx: &Context<Self>,
     ) -> gpui_kit::AnyElement {
-        let p = palette(cx);
-        let dark = cx.theme().is_dark();
-        Button::new("add-proxy")
-            .icon(KitIcon::Plus)
-            .accessibility_label(t!("Add proxy"))
-            .tooltip(t!("Add proxy"))
-            .custom(soft_toggle_style(true, cx))
-            .selected(true)
-            .small()
-            .w(px(tokens::ICON_BUTTON_XS))
-            .h(px(tokens::ICON_BUTTON_XS))
-            .rounded_full()
-            .border_1()
-            .border_color(p.brand.opacity(if dark { 0.30 } else { 0.20 }))
-            .cursor_pointer()
-            .on_click(cx.listener(|this, _, window, cx| {
-                this.open_proxy_dialog(None, window, cx);
-            }))
-            .into_any_element()
+        icon_button(
+            "add-proxy",
+            KitIcon::Plus,
+            t!("Add proxy"),
+            tokens::ICON_BUTTON_SM,
+        )
+        .on_click(cx.listener(|this, _, window, cx| {
+            this.open_proxy_dialog(None, window, cx);
+        }))
+        .into_any_element()
     }
 
     pub(in crate::app) fn render_proxy_settings(&self, cx: &Context<Self>) -> gpui_kit::AnyElement {

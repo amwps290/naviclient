@@ -65,9 +65,9 @@ fn applying_theme_twice_changes_nothing(cx: &mut gpui_kit::TestAppContext) {
 #[gpui_pre::test]
 fn button_recipes_render_without_duplicate_hover_styles(cx: &mut gpui_kit::TestAppContext) {
     use crate::app::style::buttons::{
-        accent_capsule_button_sm, capsule_button, capsule_button_sm, capsule_icon_button,
-        danger_button, danger_surface_button, ghost_button, icon_button, pill_filter_button,
-        primary_button, round_play_button, surface_button, toggle_icon_button, ButtonExt,
+        capsule_button, capsule_button_sm, capsule_icon_button, danger_button,
+        danger_surface_button, ghost_button, icon_button, pill_filter_button, primary_button,
+        round_play_button, surface_button, toggle_icon_button, ButtonExt,
     };
     use crate::assets::{AppIcon, PlayerIcon};
     use gpui_kit::component::Disableable;
@@ -99,12 +99,6 @@ fn button_recipes_render_without_duplicate_hover_styles(cx: &mut gpui_kit::TestA
                 ))
                 .child(capsule_button("cap").label("Append"))
                 .child(capsule_button_sm("cap-sm").label("Append"))
-                .child(accent_capsule_button_sm("acc-sm", cx).label("New"))
-                .child(
-                    accent_capsule_button_sm("acc-sm-dis", cx)
-                        .label("New")
-                        .disabled(true),
-                )
                 .child(capsule_icon_button("cap-ic", AppIcon::Queue, "Queue", 32.0))
                 .child(pill_filter_button("pill-off", "All", false, cx))
                 .child(pill_filter_button("pill-on", "All", true, cx))
