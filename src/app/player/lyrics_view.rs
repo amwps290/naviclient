@@ -110,9 +110,9 @@ impl NavidromeApp {
                                 .font_weight(FontWeight::MEDIUM)
                                 .text_color(p.brand)
                                 .child(shift)
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.toggle_lyrics_timing(cx)
-                                })),
+                                .on_click(
+                                    cx.listener(|this, _, _, cx| this.toggle_lyrics_timing(cx)),
+                                ),
                         )
                     })
                     .child(
@@ -136,9 +136,11 @@ impl NavidromeApp {
                                     .custom(soft_toggle_style(show_translation, cx))
                                     .selected(show_translation)
                                     .toggled(show_translation)
-                                    .on_click(cx.listener(move |this, _, _, cx| {
-                                        this.set_show_lyrics_translation(!show_translation, cx)
-                                    })),
+                                    .on_click(cx.listener(
+                                        move |this, _, _, cx| {
+                                            this.set_show_lyrics_translation(!show_translation, cx)
+                                        },
+                                    )),
                                 )
                             })
                             .child(
@@ -147,16 +149,13 @@ impl NavidromeApp {
                                     .dropdown_caret(true)
                                     .compact_action()
                                     .tooltip(t!("Lyrics actions"))
-                                    .dropdown_menu(
-                                    move |menu, _, cx| {
+                                    .dropdown_menu(move |menu, _, cx| {
                                         let source = source.clone();
                                         app.update(cx, |_, cx| {
                                             let mut menu = menu;
                                             if let Some(source) = source {
                                                 menu = menu
-                                                    .item(
-                                                        PopupMenuItem::new(source).disabled(true),
-                                                    )
+                                                    .item(PopupMenuItem::new(source).disabled(true))
                                                     .separator();
                                             }
                                             menu = menu
@@ -200,13 +199,15 @@ impl NavidromeApp {
                                             }
                                             menu = menu.separator().item(
                                                 PopupMenuItem::new(t!("Search / change lyrics"))
-                                                    .on_click(cx.listener(|this, _, window, cx| {
-                                                        this.open_lyrics_dialog(
-                                                            LyricsDialog::Search,
-                                                            window,
-                                                            cx,
-                                                        )
-                                                    })),
+                                                    .on_click(cx.listener(
+                                                        |this, _, window, cx| {
+                                                            this.open_lyrics_dialog(
+                                                                LyricsDialog::Search,
+                                                                window,
+                                                                cx,
+                                                            )
+                                                        },
+                                                    )),
                                             );
                                             if synced {
                                                 menu = menu.item(
@@ -246,8 +247,7 @@ impl NavidromeApp {
                                             menu
                                         })
                                         .expect("app owns lyrics menu")
-                                    },
-                                ),
+                                    }),
                             ),
                     ),
             )
@@ -546,7 +546,8 @@ impl NavidromeApp {
                         } else {
                             t!("Plain text lyrics")
                         };
-                        let is_word_timed = !record.instrumental && record.lyrics().has_word_timing();
+                        let is_word_timed =
+                            !record.instrumental && record.lyrics().has_word_timing();
                         let tag = |text: SharedString, accent: bool| {
                             div()
                                 .flex_none()
@@ -646,7 +647,10 @@ impl NavidromeApp {
                                         .child(if record.album_name.trim().is_empty() {
                                             record.artist_name.clone()
                                         } else {
-                                            format!("{} · {}", record.artist_name, record.album_name)
+                                            format!(
+                                                "{} · {}",
+                                                record.artist_name, record.album_name
+                                            )
                                         }),
                                 )
                                 .child(

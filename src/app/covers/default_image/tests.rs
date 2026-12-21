@@ -20,7 +20,7 @@ fn strong_reduction_averages_detail_instead_of_sampling_one_texel() {
     cache.levels.insert(64, checkerboard);
     let image = cache.image(8).unwrap();
     assert_eq!(image.size(0).width.0, 8);
-    for pixel in image.as_bytes(0).unwrap().chunks_exact(4) {
+    for pixel in image.as_bytes(0).unwrap().as_chunks::<4>().0 {
         assert!((125..=130).contains(&pixel[0]), "{pixel:?}");
         assert_eq!(pixel[3], 255);
     }
@@ -37,10 +37,12 @@ fn baked_levels_preserve_opaque_artwork_and_render_bgra_colors() {
         for (actual, expected) in rendered
             .as_bytes(0)
             .unwrap()
-            .chunks_exact(4)
+            .as_chunks::<4>()
+            .0
+            .iter()
             .zip(original.pixels())
         {
-            assert_eq!(actual, [expected[2], expected[1], expected[0], 255]);
+            assert_eq!(actual, &[expected[2], expected[1], expected[0], 255]);
         }
     }
 }

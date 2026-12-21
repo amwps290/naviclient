@@ -18,24 +18,27 @@ impl NavidromeApp {
         cx: &mut Context<Self>,
     ) {
         let existing = target_id.and_then(|id| {
-            self.config.sources.iter().find_map(|profile| match profile {
-                SourceProfile::WebDav {
-                    id: profile_id,
-                    name,
-                    base_url,
-                    root_path,
-                    username,
-                    password,
-                    password_in_keyring,
-                } if profile_id == id => Some((
-                    name.clone(),
-                    base_url.clone(),
-                    root_path.clone(),
-                    username.clone(),
-                    resolve_webdav_password(profile_id, password, *password_in_keyring),
-                )),
-                _ => None,
-            })
+            self.config
+                .sources
+                .iter()
+                .find_map(|profile| match profile {
+                    SourceProfile::WebDav {
+                        id: profile_id,
+                        name,
+                        base_url,
+                        root_path,
+                        username,
+                        password,
+                        password_in_keyring,
+                    } if profile_id == id => Some((
+                        name.clone(),
+                        base_url.clone(),
+                        root_path.clone(),
+                        username.clone(),
+                        resolve_webdav_password(profile_id, password, *password_in_keyring),
+                    )),
+                    _ => None,
+                })
         });
         if target_id.is_some() && existing.is_none() {
             return;
@@ -46,8 +49,15 @@ impl NavidromeApp {
                     .source_connection(&SourceId::new(ProviderKind::WebDav, id))
             })
             .unwrap_or(SourceConnection::System);
-        let (name, base_url, root_path, username, password) =
-            existing.unwrap_or_else(|| (String::new(), String::new(), "/".into(), String::new(), String::new()));
+        let (name, base_url, root_path, username, password) = existing.unwrap_or_else(|| {
+            (
+                String::new(),
+                String::new(),
+                "/".into(),
+                String::new(),
+                String::new(),
+            )
+        });
 
         self.webdav_name_input
             .update(cx, |input, cx| input.set_value(name, window, cx));
@@ -60,11 +70,13 @@ impl NavidromeApp {
         self.webdav_password_input
             .update(cx, |input, cx| input.set_value(password, window, cx));
 
-        self.state.settings.open_dialog(SettingsDialog::WebDav(WebDavDialog {
-            target: target_id.map(str::to_string),
-            connection,
-            error: None,
-        }));
+        self.state
+            .settings
+            .open_dialog(SettingsDialog::WebDav(WebDavDialog {
+                target: target_id.map(str::to_string),
+                connection,
+                error: None,
+            }));
         self.show_settings_dialog(window, cx);
     }
 
@@ -144,7 +156,12 @@ impl NavidromeApp {
         };
         let entered_name = self.webdav_name_input.read(cx).value().trim().to_string();
         let root_path = normalize_root_path(self.webdav_root_input.read(cx).value().as_ref());
-        let username = self.webdav_username_input.read(cx).value().trim().to_string();
+        let username = self
+            .webdav_username_input
+            .read(cx)
+            .value()
+            .trim()
+            .to_string();
         let password = self.webdav_password_input.read(cx).value().to_string();
 
         let name = if entered_name.is_empty() {
@@ -185,9 +202,11 @@ impl NavidromeApp {
             password_in_keyring,
         };
 
-        if let Some(existing) = next.sources.iter_mut().find(|item| {
-            matches!(item, SourceProfile::WebDav { id, .. } if id == &target_id)
-        }) {
+        if let Some(existing) = next
+            .sources
+            .iter_mut()
+            .find(|item| matches!(item, SourceProfile::WebDav { id, .. } if id == &target_id))
+        {
             *existing = profile;
         } else {
             next.sources.push(profile);
@@ -265,46 +284,56 @@ impl NavidromeApp {
         let form = v_flex()
             .w_full()
             .gap_3()
-            .child(self.render_form_row(
-                t!("Display name"),
-                Input::new(&self.webdav_name_input)
-                    .w_full()
-                    .bg(p.sunken)
-                    .into_any_element(),
-                cx,
-            ))
-            .child(self.render_form_row(
-                t!("WebDAV URL"),
-                Input::new(&self.webdav_url_input)
-                    .w_full()
-                    .bg(p.sunken)
-                    .into_any_element(),
-                cx,
-            ))
-            .child(self.render_form_row(
-                t!("Root path"),
-                Input::new(&self.webdav_root_input)
-                    .w_full()
-                    .bg(p.sunken)
-                    .into_any_element(),
-                cx,
-            ))
-            .child(self.render_form_row(
-                t!("Username"),
-                Input::new(&self.webdav_username_input)
-                    .w_full()
-                    .bg(p.sunken)
-                    .into_any_element(),
-                cx,
-            ))
-            .child(self.render_form_row(
-                t!("Password"),
-                Input::new(&self.webdav_password_input)
-                    .w_full()
-                    .bg(p.sunken)
-                    .into_any_element(),
-                cx,
-            ))
+            .child(
+                self.render_form_row(
+                    t!("Display name"),
+                    Input::new(&self.webdav_name_input)
+                        .w_full()
+                        .bg(p.sunken)
+                        .into_any_element(),
+                    cx,
+                ),
+            )
+            .child(
+                self.render_form_row(
+                    t!("WebDAV URL"),
+                    Input::new(&self.webdav_url_input)
+                        .w_full()
+                        .bg(p.sunken)
+                        .into_any_element(),
+                    cx,
+                ),
+            )
+            .child(
+                self.render_form_row(
+                    t!("Root path"),
+                    Input::new(&self.webdav_root_input)
+                        .w_full()
+                        .bg(p.sunken)
+                        .into_any_element(),
+                    cx,
+                ),
+            )
+            .child(
+                self.render_form_row(
+                    t!("Username"),
+                    Input::new(&self.webdav_username_input)
+                        .w_full()
+                        .bg(p.sunken)
+                        .into_any_element(),
+                    cx,
+                ),
+            )
+            .child(
+                self.render_form_row(
+                    t!("Password"),
+                    Input::new(&self.webdav_password_input)
+                        .w_full()
+                        .bg(p.sunken)
+                        .into_any_element(),
+                    cx,
+                ),
+            )
             .child(self.render_form_row(
                 t!("Connection"),
                 self.connection_picker(
@@ -322,14 +351,9 @@ impl NavidromeApp {
                 ),
                 cx,
             ))
-            .child(
-                div()
-                    .text_xs()
-                    .text_color(p.text_secondary)
-                    .child(t!(
-                        "Works with Synology/fnOS/TrueNAS WebDAV, Nextcloud, and Alist / OpenList."
-                    )),
-            )
+            .child(div().text_xs().text_color(p.text_secondary).child(t!(
+                "Works with Synology/fnOS/TrueNAS WebDAV, Nextcloud, and Alist / OpenList."
+            )))
             .when_some(state.error.clone(), |this, error| {
                 this.child(div().text_xs().text_color(cx.theme().danger).child(error))
             });

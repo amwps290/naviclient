@@ -262,7 +262,7 @@ impl Engine {
         let cache = TestCache::new();
         fs::write(cache_paths(&cache.0, "a").0, wav()).unwrap();
         let mut negative = wav();
-        for sample in negative[44..].chunks_exact_mut(2) {
+        for sample in negative[44..].as_chunks_mut::<2>().0 {
             sample.copy_from_slice(&(-8192_i16).to_le_bytes());
         }
         fs::write(cache_paths(&cache.0, "b").0, negative).unwrap();

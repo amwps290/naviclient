@@ -21,142 +21,142 @@ impl NavidromeApp {
             .read(cx)
             .focus_handle(cx)
             .is_focused(window);
-        let has_query = !self.bilibili_search_input.read(cx).value().trim().is_empty();
+        let has_query = !self
+            .bilibili_search_input
+            .read(cx)
+            .value()
+            .trim()
+            .is_empty();
         let border_idle = if dark {
             hsla(0.0, 0.0, 1.0, 0.08)
         } else {
             p.border.opacity(0.80)
         };
-        let mut content =
-            v_flex().w_full().gap(px(tokens::SECTION_GAP)).child(
-                v_flex()
-                    .w_full()
-                    .gap_5()
-                    .child(self.page_header(
-                        t!("Search"),
-                        t!("Search Bilibili videos, or open a BV/AV ID or official link."),
-                        cx,
-                    ))
-                    .child(
-                        h_flex()
-                            .w_full()
-                            .max_w(px(860.0))
-                            .items_center()
-                            .gap_2()
-                            .child(
-                                h_flex()
-                                    .flex_1()
-                                    .min_w_0()
-                                    .h(px(tokens::SEARCH_CONTROL_HEIGHT))
-                                    .pl_4()
-                                    .pr_1p5()
-                                    .gap_2()
-                                    .items_center()
-                                    .rounded(px(tokens::radius::FULL))
-                                    .bg(p.sunken)
-                                    .border_1()
-                                    .border_color(if focused {
-                                        cx.theme().ring
-                                    } else {
-                                        border_idle
-                                    })
-                                    .child(
-                                        Input::new(&self.bilibili_search_input)
-                                            .appearance(false)
-                                            .w_full()
-                                            .min_w_0()
-                                            .px_0()
-                                            .gap_3()
-                                            .text_size(px(tokens::BODY))
-                                            .aria_label(t!(
+        let mut content = v_flex().w_full().gap(px(tokens::SECTION_GAP)).child(
+            v_flex()
+                .w_full()
+                .gap_5()
+                .child(self.page_header(
+                    t!("Search"),
+                    t!("Search Bilibili videos, or open a BV/AV ID or official link."),
+                    cx,
+                ))
+                .child(
+                    h_flex()
+                        .w_full()
+                        .max_w(px(860.0))
+                        .items_center()
+                        .gap_2()
+                        .child(
+                            h_flex()
+                                .flex_1()
+                                .min_w_0()
+                                .h(px(tokens::SEARCH_CONTROL_HEIGHT))
+                                .pl_4()
+                                .pr_1p5()
+                                .gap_2()
+                                .items_center()
+                                .rounded(px(tokens::radius::FULL))
+                                .bg(p.sunken)
+                                .border_1()
+                                .border_color(if focused {
+                                    cx.theme().ring
+                                } else {
+                                    border_idle
+                                })
+                                .child(
+                                    Input::new(&self.bilibili_search_input)
+                                        .appearance(false)
+                                        .w_full()
+                                        .min_w_0()
+                                        .px_0()
+                                        .gap_3()
+                                        .text_size(px(tokens::BODY))
+                                        .aria_label(t!(
                                             "Search Bilibili videos or paste a BV/AV ID or link…"
                                         ))
-                                            .prefix(
-                                                Icon::new(KitIcon::Search)
-                                                    .small()
-                                                    .text_color(if focused {
-                                                        p.brand
-                                                    } else {
-                                                        p.text_muted
-                                                    }),
-                                            ),
-                                    )
-                                    .when(has_query, |this| {
-                                        this.child(
-                                            icon_button(
-                                                "clear-bilibili-search-input",
-                                                AppIcon::Close,
-                                                t!("Clear"),
-                                                tokens::ICON_BUTTON_XS,
-                                            )
-                                            .on_click(cx.listener(|this, _, window, cx| {
-                                                this.bilibili_search_input.update(
-                                                    cx,
-                                                    |input, cx| input.set_value("", window, cx),
-                                                );
+                                        .prefix(Icon::new(KitIcon::Search).small().text_color(
+                                            if focused { p.brand } else { p.text_muted },
+                                        )),
+                                )
+                                .when(has_query, |this| {
+                                    this.child(
+                                        icon_button(
+                                            "clear-bilibili-search-input",
+                                            AppIcon::Close,
+                                            t!("Clear"),
+                                            tokens::ICON_BUTTON_XS,
+                                        )
+                                        .on_click(
+                                            cx.listener(|this, _, window, cx| {
+                                                this.bilibili_search_input
+                                                    .update(cx, |input, cx| {
+                                                        input.set_value("", window, cx)
+                                                    });
                                                 this.state.bilibili_discovery.input_error = None;
                                                 cx.notify();
-                                            })),
-                                        )
-                                    })
-                                    .child(
-                                        primary_button("bilibili-submit-search")
-                                            .label(t!("Search"))
-                                            .px_5()
-                                            .rounded(px(tokens::radius::FULL))
-                                            .h(px(tokens::SEARCH_CONTROL_HEIGHT - 8.0))
-                                            .loading(state.search_loading())
-                                            .disabled(self.api.is_none())
-                                            .on_click(cx.listener(|this, _, _, cx| {
-                                                this.submit_bilibili_discovery(cx)
-                                            })),
-                                    ),
-                            ),
-                    )
-                    .when(self.api.is_none(), |this| {
-                        this.child(
-                            div()
-                                .text_sm()
-                                .text_color(p.text_secondary)
-                                .child(self.state.status.clone()),
-                        )
-                    })
-                    .when_some(state.input_error.as_deref(), |this, error| {
-                        this.child(
-                            div()
-                                .text_sm()
-                                .text_color(cx.theme().danger)
-                                .child(error.to_string()),
-                        )
-                    })
-                    .when_some(state.search_error(), |this, error| {
-                        this.child(
-                            h_flex()
-                                .items_center()
-                                .gap_3()
+                                            }),
+                                        ),
+                                    )
+                                })
                                 .child(
-                                    div()
-                                        .flex_1()
-                                        .min_w_0()
-                                        .text_sm()
-                                        .text_color(cx.theme().danger)
-                                        .child(error.to_string()),
-                                )
-                                .child(
-                                    surface_button("retry-bilibili-search")
-                                        .label(t!("Retry"))
-                                        .compact_action()
+                                    primary_button("bilibili-submit-search")
+                                        .label(t!("Search"))
+                                        .px_5()
+                                        .rounded(px(tokens::radius::FULL))
+                                        .h(px(tokens::SEARCH_CONTROL_HEIGHT - 8.0))
+                                        .loading(state.search_loading())
+                                        .disabled(self.api.is_none())
                                         .on_click(cx.listener(|this, _, _, cx| {
-                                            this.search_bilibili_page(
-                                                this.state.bilibili_discovery.keyword.clone(),
-                                                this.state.bilibili_discovery.page,
-                                                cx,
-                                            );
+                                            this.submit_bilibili_discovery(cx)
                                         })),
                                 ),
-                        )
-                    }),
-            );
+                        ),
+                )
+                .when(self.api.is_none(), |this| {
+                    this.child(
+                        div()
+                            .text_sm()
+                            .text_color(p.text_secondary)
+                            .child(self.state.status.clone()),
+                    )
+                })
+                .when_some(state.input_error.as_deref(), |this, error| {
+                    this.child(
+                        div()
+                            .text_sm()
+                            .text_color(cx.theme().danger)
+                            .child(error.to_string()),
+                    )
+                })
+                .when_some(state.search_error(), |this, error| {
+                    this.child(
+                        h_flex()
+                            .items_center()
+                            .gap_3()
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .text_sm()
+                                    .text_color(cx.theme().danger)
+                                    .child(error.to_string()),
+                            )
+                            .child(
+                                surface_button("retry-bilibili-search")
+                                    .label(t!("Retry"))
+                                    .compact_action()
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.search_bilibili_page(
+                                            this.state.bilibili_discovery.keyword.clone(),
+                                            this.state.bilibili_discovery.page,
+                                            cx,
+                                        );
+                                    })),
+                            ),
+                    )
+                }),
+        );
         if state.preview_visible() {
             content = content.child(self.render_bilibili_video_preview(cx));
         }

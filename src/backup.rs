@@ -161,22 +161,13 @@ impl BackupBundle {
                 .lyrics_preferences
                 .as_ref()
                 .is_some_and(|l| !l.bodies.is_empty()),
-            local_favorites: self
-                .local_favorites
-                .as_ref()
-                .is_some_and(|f| !f.is_empty()),
-            local_playlists: self
-                .local_playlists
-                .as_ref()
-                .is_some_and(|p| !p.is_empty()),
+            local_favorites: self.local_favorites.as_ref().is_some_and(|f| !f.is_empty()),
+            local_playlists: self.local_playlists.as_ref().is_some_and(|p| !p.is_empty()),
             playback_sessions: self
                 .playback_sessions
                 .as_ref()
                 .is_some_and(|s| !s.is_empty()),
-            listening_log: self
-                .listening_log
-                .as_ref()
-                .is_some_and(|l| !l.is_empty()),
+            listening_log: self.listening_log.as_ref().is_some_and(|l| !l.is_empty()),
         }
     }
 }
@@ -291,7 +282,10 @@ pub fn apply_sources_backup(
 
     match mode {
         RestoreMode::Overwrite => {
-            touched = sanitized_holder.sources.len().max(sanitized_holder.servers.len());
+            touched = sanitized_holder
+                .sources
+                .len()
+                .max(sanitized_holder.servers.len());
             next.servers = sanitized_holder.servers;
             next.sources = sanitized_holder.sources;
             next.network = sanitized_holder.network;
@@ -349,6 +343,7 @@ pub fn apply_sources_backup(
 
 /// Apply an imported config onto the current config (both preferences and sources) while
 /// preserving existing local credentials for matching servers/sources.
+#[cfg_attr(not(test), allow(dead_code))]
 pub fn apply_config_backup(current: &Config, incoming: &Config, mode: RestoreMode) -> Config {
     let prefs = apply_preferences_backup(current, incoming);
     let sources_backup = extract_sources_backup(incoming);
@@ -538,9 +533,7 @@ pub fn build_bundle(
             .local_playlists
             .then(|| local_playlists.list().to_vec()),
         playback_sessions,
-        listening_log: selection
-            .listening_log
-            .then(|| listening_log.export_all()),
+        listening_log: selection.listening_log.then(|| listening_log.export_all()),
     }
 }
 

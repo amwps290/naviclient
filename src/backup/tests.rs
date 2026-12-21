@@ -217,15 +217,19 @@ fn full_bundle_roundtrip_merge_overwrite_and_safety_snapshot() {
 
 #[test]
 fn restoring_sources_only_preserves_local_theme_and_reads_v1_archives() {
-    let mut backup_cfg = Config::default();
-    backup_cfg.theme = ThemePreference::Dark;
+    let mut backup_cfg = Config {
+        theme: ThemePreference::Dark,
+        ..Default::default()
+    };
     backup_cfg.store_active("https://nas.example.com", "alice", "secret");
     let sources_backup = extract_sources_backup(&backup_cfg);
     assert_eq!(sources_backup.servers.len(), 1);
     assert!(sources_backup.servers[0].password.is_empty());
 
-    let mut local_cfg = Config::default();
-    local_cfg.theme = ThemePreference::Light;
+    let local_cfg = Config {
+        theme: ThemePreference::Light,
+        ..Default::default()
+    };
     let (merged, added) = apply_sources_backup(&local_cfg, &sources_backup, RestoreMode::Merge);
     assert_eq!(added, 1);
     assert_eq!(merged.theme, ThemePreference::Light);

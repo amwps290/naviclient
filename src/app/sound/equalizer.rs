@@ -97,8 +97,8 @@ impl NavidromeApp {
                 let duration = motion::STANDARD;
                 loop {
                     Timer::after(Duration::from_millis(16)).await;
-                    let raw = (started.elapsed().as_secs_f32() / duration.as_secs_f32())
-                        .clamp(0.0, 1.0);
+                    let raw =
+                        (started.elapsed().as_secs_f32() / duration.as_secs_f32()).clamp(0.0, 1.0);
                     let eased = motion::ease_out_cubic(raw);
                     let frame_preamp = motion::lerp(start_preamp, target_preamp, eased);
                     let mut frame_gains = [0.0_f32; 10];

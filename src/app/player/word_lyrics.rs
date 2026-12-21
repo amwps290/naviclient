@@ -4,8 +4,8 @@ use std::{cell::RefCell, rc::Rc};
 
 use gpui_kit::{
     point, px, size, App, AvailableSpace, Bounds, ContentMask, Element, ElementId, GlobalElementId,
-    Hsla, InspectorElementId, LayoutId, Pixels, SharedString, TextAlign, WhiteSpace,
-    Window, WrappedLine,
+    Hsla, InspectorElementId, LayoutId, Pixels, SharedString, TextAlign, WhiteSpace, Window,
+    WrappedLine,
 };
 
 use crate::models::WordTimedLine;

@@ -40,15 +40,10 @@ impl NavidromeApp {
                     .border_1()
                     .border_color(panel_border);
                 if playlist.is_none() && !songs.is_empty() {
-                    card = card.child(
-                        div()
-                            .text_xs()
-                            .text_color(p.text_secondary)
-                            .child(t!(
-                                "Save %{count} tracks in their current order.",
-                                count = songs.len()
-                            )),
-                    );
+                    card = card.child(div().text_xs().text_color(p.text_secondary).child(t!(
+                        "Save %{count} tracks in their current order.",
+                        count = songs.len()
+                    )));
                 }
                 card = card.child(Input::new(input).disabled(busy).w_full());
                 content = content.child(card);

@@ -54,11 +54,9 @@ impl NavidromeApp {
         }
 
         if self.browsing_local_folder() {
-            self.api = self
-                .config
-                .active_source
-                .as_ref()
-                .and_then(|id| crate::app::playback::source_context::configured_source(&self.config, id));
+            self.api = self.config.active_source.as_ref().and_then(|id| {
+                crate::app::playback::source_context::configured_source(&self.config, id)
+            });
             self.prune_source_covers();
             if self.api.is_some() {
                 if self.playback_source.is_none() {
@@ -86,10 +84,8 @@ impl NavidromeApp {
                 self.state.settings.open = true;
                 return;
             }
-            self.api = crate::app::playback::source_context::configured_source(
-                &self.config,
-                &active_id,
-            );
+            self.api =
+                crate::app::playback::source_context::configured_source(&self.config, &active_id);
             self.prune_source_covers();
             if self.api.is_some() {
                 if self.playback_source.is_none() {

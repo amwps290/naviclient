@@ -102,14 +102,11 @@ impl NavidromeApp {
                         .child(value),
                 )
                 .when_some(copy_id, |this, id| {
-                    this.child(
-                        ghost_button(id)
-                            .label(t!("Copy"))
-                            .dense_action()
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.copy_text_to_clipboard(copy_value.clone(), cx);
-                            })),
-                    )
+                    this.child(ghost_button(id).label(t!("Copy")).dense_action().on_click(
+                        cx.listener(move |this, _, _, cx| {
+                            this.copy_text_to_clipboard(copy_value.clone(), cx);
+                        }),
+                    ))
                 })
                 .into_any_element()
         };
@@ -224,7 +221,12 @@ impl NavidromeApp {
         let mut rows = Vec::new();
         rows.push(info_row(&t!("Title"), song.title.clone(), false, None));
         if let Some(part) = &song.bilibili_part {
-            rows.push(info_row(&t!("Uploader"), part.uploader.clone(), false, None));
+            rows.push(info_row(
+                &t!("Uploader"),
+                part.uploader.clone(),
+                false,
+                None,
+            ));
             if !part.video_title.trim().is_empty() && part.video_title != song.title {
                 rows.push(info_row(
                     &t!("Video title"),
@@ -409,24 +411,21 @@ impl NavidromeApp {
                             .items_center()
                             .justify_between()
                             .gap_2()
-                            .child(
-                                div()
-                                    .text_xs()
-                                    .text_color(p.text_muted)
-                                    .child(if song.bilibili_part.is_some() {
-                                        t!("Metadata from Bilibili.")
-                                    } else if song.source.as_ref().is_some_and(|source| {
-                                        source.provider == crate::source::ProviderKind::LocalFolder
-                                    }) {
-                                        t!("Metadata from local file.")
-                                    } else if song.source.as_ref().is_some_and(|source| {
-                                        source.provider == crate::source::ProviderKind::WebDav
-                                    }) {
-                                        t!("Metadata from WebDAV storage.")
-                                    } else {
-                                        t!("Metadata from the Navidrome server.")
-                                    }),
-                            )
+                            .child(div().text_xs().text_color(p.text_muted).child(
+                                if song.bilibili_part.is_some() {
+                                    t!("Metadata from Bilibili.")
+                                } else if song.source.as_ref().is_some_and(|source| {
+                                    source.provider == crate::source::ProviderKind::LocalFolder
+                                }) {
+                                    t!("Metadata from local file.")
+                                } else if song.source.as_ref().is_some_and(|source| {
+                                    source.provider == crate::source::ProviderKind::WebDav
+                                }) {
+                                    t!("Metadata from WebDAV storage.")
+                                } else {
+                                    t!("Metadata from the Navidrome server.")
+                                },
+                            ))
                             .child(
                                 surface_button("song-info-copy-title-artist")
                                     .label(t!("Copy title & artist"))

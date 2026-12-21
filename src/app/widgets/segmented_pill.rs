@@ -67,11 +67,14 @@ impl SegmentedStyle {
     }
 }
 
+pub(in crate::app) type SegmentedClickHandler =
+    Box<dyn Fn(&ClickEvent, &mut Window, &mut App) + 'static>;
+
 pub(in crate::app) struct SegmentedItem {
     pub(in crate::app) id: ElementId,
     pub(in crate::app) label: SharedString,
     pub(in crate::app) tooltip: Option<SharedString>,
-    pub(in crate::app) on_click: Box<dyn Fn(&ClickEvent, &mut Window, &mut App) + 'static>,
+    pub(in crate::app) on_click: SegmentedClickHandler,
 }
 
 /// Renders an equal-width segmented control whose active pill glides smoothly

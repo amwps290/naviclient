@@ -209,10 +209,18 @@ fn parse_audio_file(
             .filter(|kbps| *kbps > 0);
 
         if let Some(tag) = tagged.primary_tag().or_else(|| tagged.first_tag()) {
-            if let Some(val) = tag.title().map(|s| s.trim().to_string()).filter(|s| !s.is_empty()) {
+            if let Some(val) = tag
+                .title()
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty())
+            {
                 title = val;
             }
-            if let Some(val) = tag.artist().map(|s| s.trim().to_string()).filter(|s| !s.is_empty()) {
+            if let Some(val) = tag
+                .artist()
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty())
+            {
                 artist = val;
             }
             if let Some(val) = tag
@@ -222,15 +230,25 @@ fn parse_audio_file(
             {
                 album_artist = val.to_string();
             }
-            if let Some(val) = tag.album().map(|s| s.trim().to_string()).filter(|s| !s.is_empty()) {
+            if let Some(val) = tag
+                .album()
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty())
+            {
                 album = val;
             }
             genre = tag
                 .genre()
                 .map(|s| s.trim().to_string())
                 .filter(|s| !s.is_empty());
-            track = tag.track().and_then(|n| i32::try_from(n).ok()).filter(|n| *n > 0);
-            disc = tag.disk().and_then(|n| i32::try_from(n).ok()).filter(|n| *n > 0);
+            track = tag
+                .track()
+                .and_then(|n| i32::try_from(n).ok())
+                .filter(|n| *n > 0);
+            disc = tag
+                .disk()
+                .and_then(|n| i32::try_from(n).ok())
+                .filter(|n| *n > 0);
             year = tag.date().map(|d| d.year as i32).filter(|y| *y > 0);
             rg_track_gain = tag
                 .get_string(ItemKey::ReplayGainTrackGain)
@@ -262,7 +280,10 @@ fn parse_audio_file(
         (Some(key), Some(CoverOrigin::ImageFile(cover_path)))
     } else if has_embedded_cover {
         let key = stable_id("cover-emb", &format!("{album_id}\0{mtime_secs}"));
-        (Some(key), Some(CoverOrigin::EmbeddedAudio(path.to_path_buf())))
+        (
+            Some(key),
+            Some(CoverOrigin::EmbeddedAudio(path.to_path_buf())),
+        )
     } else {
         (None, None)
     };
@@ -321,7 +342,10 @@ fn parse_filename_metadata(stem: &str) -> (Option<i32>, Option<String>, String) 
             .or_else(|| after_digits.strip_prefix('_'))
             .or_else(|| after_digits.strip_prefix(' '));
         if let Some(remainder) = stripped.map(str::trim).filter(|r| !r.is_empty()) {
-            (trimmed[..digits_len].parse::<i32>().ok().filter(|&n| n > 0), remainder)
+            (
+                trimmed[..digits_len].parse::<i32>().ok().filter(|&n| n > 0),
+                remainder,
+            )
         } else {
             (None, trimmed)
         }

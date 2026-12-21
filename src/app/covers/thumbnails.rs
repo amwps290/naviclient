@@ -12,7 +12,10 @@ use gpui_kit::{
     img, App, Image, ImageFormat, ImageSource, IntoElement, ObjectFit, RenderImage, RenderOnce,
     Task, Window,
 };
-use image::{imageops, imageops::FilterType, DynamicImage, Frame, ImageBuffer, ImageDecoder, ImageReader, Rgba, RgbaImage};
+use image::{
+    imageops, imageops::FilterType, DynamicImage, Frame, ImageBuffer, ImageDecoder, ImageReader,
+    Rgba, RgbaImage,
+};
 
 use crate::app::prelude::*;
 
@@ -88,9 +91,7 @@ impl CoverThumbnails {
             cache.recent.retain(|previous| *previous != key);
             if let Some(entry) = cache.entries.get(&key) {
                 let image = entry.image.clone();
-                let fresh = entry
-                    .ready_at
-                    .is_some_and(|at| at.elapsed() < motion::FAST);
+                let fresh = entry.ready_at.is_some_and(|at| at.elapsed() < motion::FAST);
                 cache.recent.push_front(key);
                 return image.map(|img| (img, fresh));
             }

@@ -70,6 +70,8 @@ fn prepares_only_one_unrotated_source() {
     assert!(frame
         .as_bytes(0)
         .unwrap()
-        .chunks_exact(4)
-        .all(|pixel| pixel == [30, 20, 10, 255]));
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .all(|pixel| pixel == &[30, 20, 10, 255]));
 }

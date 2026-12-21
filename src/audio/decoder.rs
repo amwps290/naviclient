@@ -121,7 +121,10 @@ fn play_local_file(
     let file = File::open(path).map_err(|error| {
         anyhow!(FailureError::new(
             StreamFailure::Preparation,
-            format!("failed to open local audio file {}: {error}", path.display())
+            format!(
+                "failed to open local audio file {}: {error}",
+                path.display()
+            )
         ))
     })?;
     let byte_len = file
@@ -129,7 +132,10 @@ fn play_local_file(
         .map_err(|error| {
             anyhow!(FailureError::new(
                 StreamFailure::Preparation,
-                format!("failed to stat local audio file {}: {error}", path.display())
+                format!(
+                    "failed to stat local audio file {}: {error}",
+                    path.display()
+                )
             ))
         })?
         .len();

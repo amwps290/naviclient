@@ -43,8 +43,10 @@ fn outgoing_snapshot_retains_only_visible_textures_and_releases_them_after_remov
     let mut probe = None;
     let window = cx.add_window(|window, cx| {
         let entity = cx.new(|_| {
-            let mut cover = VinylCover::default();
-            cover.source = Some(first.clone());
+            let mut cover = VinylCover {
+                source: Some(first.clone()),
+                ..Default::default()
+            };
             let now = Instant::now();
             cover.tick(now, true);
             cover.tick(now + Duration::from_millis(50), true);

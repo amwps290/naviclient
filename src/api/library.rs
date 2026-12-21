@@ -58,7 +58,8 @@ impl OpenSubsonicProvider {
             Err(primary_error) => {
                 // Only retry with `artist=<name>` when the server specifically
                 // rejected `artistId` as a missing required parameter (code 10).
-                let missing_artist_param = format!("{primary_error:#}").contains("Subsonic error 10:");
+                let missing_artist_param =
+                    format!("{primary_error:#}").contains("Subsonic error 10:");
                 if used_artist_id && missing_artist_param && !artist.name.trim().is_empty() {
                     let by_name =
                         artist_top_songs_params(artist, count, CapabilitySupport::Unsupported);
@@ -186,13 +187,11 @@ impl OpenSubsonicProvider {
                 .into_iter()
                 .flatten()
                 .filter_map(|item| {
-                    let id = item
-                        .get("id")
-                        .and_then(|v| {
-                            v.as_str()
-                                .map(str::to_string)
-                                .or_else(|| v.as_i64().map(|n| n.to_string()))
-                        })?;
+                    let id = item.get("id").and_then(|v| {
+                        v.as_str()
+                            .map(str::to_string)
+                            .or_else(|| v.as_i64().map(|n| n.to_string()))
+                    })?;
                     let name = item
                         .get("name")
                         .and_then(Value::as_str)

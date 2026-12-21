@@ -141,7 +141,11 @@ fn run_app() {
             let ui_locale = config.language.resolve();
 
             let window_options = WindowOptions {
-                window_bounds: Some(WindowBounds::centered(None, size(px(1280.0), px(820.0)), cx)),
+                window_bounds: Some(WindowBounds::centered(
+                    None,
+                    size(px(1280.0), px(820.0)),
+                    cx,
+                )),
                 window_decorations: Some(WindowDecorations::Client),
                 ..TitleBar::window_options()
             };
@@ -152,9 +156,7 @@ fn run_app() {
                 match theme_preference {
                     ThemePreference::Light => Theme::change(ThemeMode::Light, Some(window), cx),
                     ThemePreference::Dark => Theme::change(ThemeMode::Dark, Some(window), cx),
-                    ThemePreference::System => {
-                        Theme::sync_system_appearance(Some(window), cx)
-                    }
+                    ThemePreference::System => Theme::sync_system_appearance(Some(window), cx),
                 }
                 app::apply_app_theme(cx);
                 typography::configure_ui_font(cx, ui_locale);

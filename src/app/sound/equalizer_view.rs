@@ -188,17 +188,23 @@ impl NavidromeApp {
                                         .h(px(24.0))
                                         .px_2()
                                         .text_xs()
-                                        .text_color(if active { emphasis } else { p.text_secondary })
-                                        .on_click(move |_, window, cx| {
-                                            let _ = app_apply.update(cx, |this, cx| {
-                                                this.set_eq_preset_with_preamp(
-                                                    preset_preamp,
-                                                    preset_gains,
-                                                    window,
-                                                    cx,
-                                                );
-                                            });
-                                        }),
+                                        .text_color(if active {
+                                            emphasis
+                                        } else {
+                                            p.text_secondary
+                                        })
+                                        .on_click(
+                                            move |_, window, cx| {
+                                                let _ = app_apply.update(cx, |this, cx| {
+                                                    this.set_eq_preset_with_preamp(
+                                                        preset_preamp,
+                                                        preset_gains,
+                                                        window,
+                                                        cx,
+                                                    );
+                                                });
+                                            },
+                                        ),
                                     )
                                     .child(
                                         icon_button(
@@ -209,11 +215,13 @@ impl NavidromeApp {
                                             t!("Delete"),
                                             18.0,
                                         )
-                                        .on_click(move |_, _, cx| {
-                                            let _ = app_del.update(cx, |this, cx| {
-                                                this.delete_eq_custom_preset(&delete_name, cx);
-                                            });
-                                        }),
+                                        .on_click(
+                                            move |_, _, cx| {
+                                                let _ = app_del.update(cx, |this, cx| {
+                                                    this.delete_eq_custom_preset(&delete_name, cx);
+                                                });
+                                            },
+                                        ),
                                     )
                             }),
                         ))

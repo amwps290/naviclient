@@ -30,7 +30,7 @@ pub(in crate::app) use gpui_kit::{
     relative, rems, uniform_list, Animation, AnimationExt, App, AppContext, Context, Entity,
     FontWeight, Hsla, Image as GpuiImage, ImageFormat as GpuiImageFormat, InteractiveElement,
     IntoElement, Keystroke, MouseButton, ObjectFit, ParentElement, PathPromptOptions, Pixels,
-    Render, ScrollHandle, ScrollEvent, SharedString, StatefulInteractiveElement, Styled,
+    Render, ScrollEvent, ScrollHandle, SharedString, StatefulInteractiveElement, Styled,
     StyledImage, Subscription, Transformation, UniformListScrollHandle, Window, WindowControlArea,
 };
 pub(in crate::app) use rust_i18n::t;

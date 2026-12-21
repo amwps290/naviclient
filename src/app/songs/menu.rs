@@ -366,8 +366,7 @@ impl NavidromeApp {
                     .disabled(
                         offline_status == crate::offline::OfflineTrackStatus::Downloading
                             || (self.offline_mode_active()
-                                && offline_status
-                                    == crate::offline::OfflineTrackStatus::NotPinned),
+                                && offline_status == crate::offline::OfflineTrackStatus::NotPinned),
                     )
                     .on_click(cx.listener(move |this, _, _, cx| {
                         match offline_status {

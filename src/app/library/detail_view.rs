@@ -415,8 +415,8 @@ impl NavidromeApp {
         let app = cx.entity().downgrade();
         let show_offline_action = !self.browsing_local_folder();
         let songs = self.state.playlists.songs();
-        let all_pinned = !songs.is_empty()
-            && songs.iter().all(|song| self.song_is_pinned_offline(song));
+        let all_pinned =
+            !songs.is_empty() && songs.iter().all(|song| self.song_is_pinned_offline(song));
         let any_downloading = songs.iter().any(|song| {
             self.song_offline_status(song) == crate::offline::OfflineTrackStatus::Downloading
         });
@@ -505,18 +505,20 @@ impl NavidromeApp {
                                             offline_label,
                                         )
                                         .disabled(offline_disabled)
-                                        .on_click(cx.listener(move |this, _, _, cx| {
-                                            let tracks = this.state.playlists.songs().to_vec();
-                                            if all_pinned {
-                                                this.unpin_songs_offline(&tracks);
-                                            } else {
-                                                this.pin_songs_offline(
-                                                    tracks,
-                                                    Some(pl_snapshot.clone()),
-                                                );
-                                            }
-                                            cx.notify();
-                                        })),
+                                        .on_click(
+                                            cx.listener(move |this, _, _, cx| {
+                                                let tracks = this.state.playlists.songs().to_vec();
+                                                if all_pinned {
+                                                    this.unpin_songs_offline(&tracks);
+                                                } else {
+                                                    this.pin_songs_offline(
+                                                        tracks,
+                                                        Some(pl_snapshot.clone()),
+                                                    );
+                                                }
+                                                cx.notify();
+                                            }),
+                                        ),
                                     );
                                 }
                                 menu = menu.item(
@@ -524,10 +526,12 @@ impl NavidromeApp {
                                         "Refresh playlist"
                                     ))
                                     .disabled(refresh_disabled)
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.load_playlist_detail();
-                                        cx.notify();
-                                    })),
+                                    .on_click(cx.listener(
+                                        |this, _, _, cx| {
+                                            this.load_playlist_detail();
+                                            cx.notify();
+                                        },
+                                    )),
                                 );
                                 if !bilibili {
                                     menu = menu

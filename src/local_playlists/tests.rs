@@ -32,7 +32,9 @@ fn store_crud_reorder_and_persistence_across_reopen() {
     let s2 = sample_song(local.clone(), "s2", "Second", "Artist B", 180);
     let s3 = sample_song(webdav.clone(), "s3", "Third", "Artist C", 240);
 
-    let created = store.create("Road Trip", vec![s1.clone(), s2.clone()]).unwrap();
+    let created = store
+        .create("Road Trip", vec![s1.clone(), s2.clone()])
+        .unwrap();
     assert_eq!(created.name, "Road Trip");
     assert_eq!(created.song_count(), 2);
     assert!(created.is_cross_source());
@@ -83,7 +85,13 @@ fn m3u8_roundtrip_preserves_cross_source_tracks_and_resolves_local_paths() {
     let local_source = SourceId::new(ProviderKind::LocalFolder, "local-1");
     let bilibili = SourceId::new(ProviderKind::Bilibili, "bili-1");
 
-    let mut local_song = sample_song(local_source.clone(), "l1", "Local Song", "Local Artist", 150);
+    let mut local_song = sample_song(
+        local_source.clone(),
+        "l1",
+        "Local Song",
+        "Local Artist",
+        150,
+    );
     local_song.path = Some(local_file.to_string_lossy().into_owned());
     let remote_song = sample_song(subsonic.clone(), "r1", "Remote Song", "Remote Artist", 210);
     let bili_song = sample_song(bilibili.clone(), "BV1xx411c7mD:1", "Bili Track", "UP", 300);
@@ -95,7 +103,10 @@ fn m3u8_roundtrip_preserves_cross_source_tracks_and_resolves_local_paths() {
         .unwrap();
 
     let exported = export_m3u8(&playlist, |song| {
-        song.path.as_deref().map(PathBuf::from).filter(|p| p.is_file())
+        song.path
+            .as_deref()
+            .map(PathBuf::from)
+            .filter(|p| p.is_file())
     });
     assert!(exported.starts_with("#EXTM3U\n"));
     assert!(exported.contains("#PLAYLIST:Cross Source Mix\n"));
@@ -106,7 +117,11 @@ fn m3u8_roundtrip_preserves_cross_source_tracks_and_resolves_local_paths() {
     let m3u8_path = dir.path().join("mix.m3u8");
     fs::write(&m3u8_path, exported).unwrap();
 
-    let imported = import_m3u8(&m3u8_path, &[(local_source.clone(), vec![music_dir.clone()])]).unwrap();
+    let imported = import_m3u8(
+        &m3u8_path,
+        &[(local_source.clone(), vec![music_dir.clone()])],
+    )
+    .unwrap();
     assert_eq!(imported.name, "Cross Source Mix");
     assert_eq!(imported.skipped_missing, 0);
     assert_eq!(imported.songs.len(), 3);

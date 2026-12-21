@@ -207,7 +207,11 @@ impl SourceRow {
                         Some(SourceAction::Switch),
                     )
                 } else if connection.loading {
-                    (SourceHealth::Busy, t!("Scanning folders…").to_string(), None)
+                    (
+                        SourceHealth::Busy,
+                        t!("Scanning folders…").to_string(),
+                        None,
+                    )
                 } else if let Some(summary) = connection.connected {
                     (SourceHealth::Connected, summary, None)
                 } else {

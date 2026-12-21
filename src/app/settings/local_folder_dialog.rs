@@ -17,14 +17,17 @@ impl NavidromeApp {
         cx: &mut Context<Self>,
     ) {
         let existing = target_id.and_then(|id| {
-            self.config.sources.iter().find_map(|profile| match profile {
-                SourceProfile::LocalFolder {
-                    id: profile_id,
-                    name,
-                    roots,
-                } if profile_id == id => Some((name.clone(), roots.clone())),
-                _ => None,
-            })
+            self.config
+                .sources
+                .iter()
+                .find_map(|profile| match profile {
+                    SourceProfile::LocalFolder {
+                        id: profile_id,
+                        name,
+                        roots,
+                    } if profile_id == id => Some((name.clone(), roots.clone())),
+                    _ => None,
+                })
         });
         if target_id.is_some() && existing.is_none() {
             return;
@@ -36,13 +39,13 @@ impl NavidromeApp {
         self.local_folder_path_input.update(cx, |input, cx| {
             input.set_value(String::new(), window, cx);
         });
-        self.state.settings.open_dialog(SettingsDialog::LocalFolder(
-            LocalFolderDialog {
+        self.state
+            .settings
+            .open_dialog(SettingsDialog::LocalFolder(LocalFolderDialog {
                 target: target_id.map(str::to_string),
                 roots,
                 error: None,
-            },
-        ));
+            }));
         self.show_settings_dialog(window, cx);
     }
 
@@ -319,16 +322,18 @@ impl NavidromeApp {
                                 t!("Remove folder"),
                                 tokens::ICON_BUTTON_XS,
                             )
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                if let Some(SettingsDialog::LocalFolder(dialog)) =
-                                    this.state.settings.dialog.as_mut()
-                                {
-                                    if index < dialog.roots.len() {
-                                        dialog.roots.remove(index);
+                            .on_click(cx.listener(
+                                move |this, _, _, cx| {
+                                    if let Some(SettingsDialog::LocalFolder(dialog)) =
+                                        this.state.settings.dialog.as_mut()
+                                    {
+                                        if index < dialog.roots.len() {
+                                            dialog.roots.remove(index);
+                                        }
                                     }
-                                }
-                                cx.notify();
-                            })),
+                                    cx.notify();
+                                },
+                            )),
                         ),
                 );
             }
@@ -337,14 +342,16 @@ impl NavidromeApp {
         let body = v_flex()
             .w_full()
             .gap_3()
-            .child(self.render_form_row(
-                t!("Display name"),
-                Input::new(&self.local_folder_name_input)
-                    .w_full()
-                    .bg(p.sunken)
-                    .into_any_element(),
-                cx,
-            ))
+            .child(
+                self.render_form_row(
+                    t!("Display name"),
+                    Input::new(&self.local_folder_name_input)
+                        .w_full()
+                        .bg(p.sunken)
+                        .into_any_element(),
+                    cx,
+                ),
+            )
             .child(
                 v_flex()
                     .w_full()
@@ -488,9 +495,9 @@ fn next_local_folder_id(config: &Config) -> String {
     let mut index = 1usize;
     loop {
         let candidate = format!("local-{index}");
-        let exists = config.sources.iter().any(|profile| {
-            matches!(profile, SourceProfile::LocalFolder { id, .. } if id == &candidate)
-        });
+        let exists = config.sources.iter().any(
+            |profile| matches!(profile, SourceProfile::LocalFolder { id, .. } if id == &candidate),
+        );
         if !exists {
             return candidate;
         }

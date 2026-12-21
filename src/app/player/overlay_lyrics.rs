@@ -31,8 +31,7 @@ struct DisplayRect {
 /// within a display's visible area (above taskbar/dock).
 fn default_overlay_origin(display: DisplayRect, overlay_size: (f32, f32)) -> (f32, f32) {
     let x = display.origin.0 + ((display.size.0 - overlay_size.0) * 0.5).max(0.0);
-    let y = display.origin.1
-        + (display.size.1 - overlay_size.1 - OVERLAY_BOTTOM_MARGIN).max(16.0);
+    let y = display.origin.1 + (display.size.1 - overlay_size.1 - OVERLAY_BOTTOM_MARGIN).max(16.0);
     (x.round(), y.round())
 }
 
@@ -311,30 +310,38 @@ impl Render for DesktopLyricsView {
 
         // Adapt the floating lyrics chrome and text palette to the app's active
         // theme instead of painting a harsh pure-black box.
-        let (card_bg, card_border, toolbar_bg, toolbar_border, separator_color, primary_color, secondary_color, accent_color) =
-            if dark {
-                (
-                    colors.raised.opacity(0.68),
-                    colors.border.opacity(0.65),
-                    colors.raised.opacity(0.92),
-                    colors.border.opacity(0.85),
-                    colors.border.opacity(0.75),
-                    colors.text,
-                    colors.text_secondary,
-                    colors.brand,
-                )
-            } else {
-                (
-                    colors.raised.opacity(0.82),
-                    colors.border.opacity(0.85),
-                    colors.raised.opacity(0.95),
-                    colors.border.opacity(0.92),
-                    colors.border.opacity(0.85),
-                    colors.text,
-                    colors.text_secondary,
-                    colors.brand,
-                )
-            };
+        let (
+            card_bg,
+            card_border,
+            toolbar_bg,
+            toolbar_border,
+            separator_color,
+            primary_color,
+            secondary_color,
+            accent_color,
+        ) = if dark {
+            (
+                colors.raised.opacity(0.68),
+                colors.border.opacity(0.65),
+                colors.raised.opacity(0.92),
+                colors.border.opacity(0.85),
+                colors.border.opacity(0.75),
+                colors.text,
+                colors.text_secondary,
+                colors.brand,
+            )
+        } else {
+            (
+                colors.raised.opacity(0.82),
+                colors.border.opacity(0.85),
+                colors.raised.opacity(0.95),
+                colors.border.opacity(0.92),
+                colors.border.opacity(0.85),
+                colors.text,
+                colors.text_secondary,
+                colors.brand,
+            )
+        };
 
         // Render each lyric line strictly once (never stack duplicate shadow
         // layers that can diverge in wrapping or layout during resizing).
@@ -405,12 +412,14 @@ impl Render for DesktopLyricsView {
                                 t!("Previous"),
                                 tokens::ICON_BUTTON_XS,
                             )
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                this.run_app_action(window, cx, |app, cx| {
-                                    app.advance_queue(false);
-                                    cx.notify();
-                                });
-                            })),
+                            .on_click(cx.listener(
+                                |this, _, window, cx| {
+                                    this.run_app_action(window, cx, |app, cx| {
+                                        app.advance_queue(false);
+                                        cx.notify();
+                                    });
+                                },
+                            )),
                         )
                         .child(
                             icon_button(
@@ -427,12 +436,14 @@ impl Render for DesktopLyricsView {
                                 },
                                 tokens::ICON_BUTTON_XS,
                             )
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                this.run_app_action(window, cx, |app, cx| {
-                                    app.toggle_playback();
-                                    cx.notify();
-                                });
-                            })),
+                            .on_click(cx.listener(
+                                |this, _, window, cx| {
+                                    this.run_app_action(window, cx, |app, cx| {
+                                        app.toggle_playback();
+                                        cx.notify();
+                                    });
+                                },
+                            )),
                         )
                         .child(
                             icon_button(
@@ -441,12 +452,14 @@ impl Render for DesktopLyricsView {
                                 t!("Next"),
                                 tokens::ICON_BUTTON_XS,
                             )
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                this.run_app_action(window, cx, |app, cx| {
-                                    app.advance_queue(true);
-                                    cx.notify();
-                                });
-                            })),
+                            .on_click(cx.listener(
+                                |this, _, window, cx| {
+                                    this.run_app_action(window, cx, |app, cx| {
+                                        app.advance_queue(true);
+                                        cx.notify();
+                                    });
+                                },
+                            )),
                         )
                         .child(div().w(px(1.0)).h(px(14.0)).mx_1().bg(separator_color))
                         .child(
@@ -510,20 +523,21 @@ impl Render for DesktopLyricsView {
                                 t!("Close desktop lyrics"),
                                 tokens::ICON_BUTTON_XS,
                             )
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                this.remember_window_position(window, cx, true);
-                                window.remove_window();
-                                let _ = this.app.update(cx, |app, cx| {
-                                    app.clear_overlay_lyrics_handle(cx);
-                                });
-                            })),
+                            .on_click(cx.listener(
+                                |this, _, window, cx| {
+                                    this.remember_window_position(window, cx, true);
+                                    window.remove_window();
+                                    let _ = this.app.update(cx, |app, cx| {
+                                        app.clear_overlay_lyrics_handle(cx);
+                                    });
+                                },
+                            )),
                         )
                         .with_animation(
                             "overlay-lyrics-toolbar-enter",
                             Animation::new(motion::FAST).with_easing(ease_out_quint()),
                             |this, delta| {
-                                this.top(px(motion::lerp(-4.0, 0.0, delta)))
-                                    .opacity(delta)
+                                this.top(px(motion::lerp(-4.0, 0.0, delta))).opacity(delta)
                             },
                         ),
                 )
@@ -583,22 +597,14 @@ impl Render for DesktopLyricsView {
                                     }
                                 })
                             })
-                            .child(
-                                div()
-                                    .w_full()
-                                    .child(primary_el)
-                                    .with_animation(
-                                        SharedString::from(format!(
-                                            "overlay-primary-line-{}",
-                                            snap.primary_text
-                                        )),
-                                        Animation::new(motion::FAST)
-                                            .with_easing(motion::ease_out_cubic),
-                                        |this, delta| {
-                                            this.opacity(motion::lerp(0.55, 1.0, delta))
-                                        },
-                                    ),
-                            )
+                            .child(div().w_full().child(primary_el).with_animation(
+                                SharedString::from(format!(
+                                    "overlay-primary-line-{}",
+                                    snap.primary_text
+                                )),
+                                Animation::new(motion::FAST).with_easing(motion::ease_out_cubic),
+                                |this, delta| this.opacity(motion::lerp(0.55, 1.0, delta)),
+                            ))
                             .when_some(
                                 snap.two_line
                                     .then_some(snap.secondary_text.as_ref())
@@ -859,7 +865,11 @@ impl NavidromeApp {
         });
     }
 
-    pub(in crate::app) fn set_overlay_lyrics_locked(&mut self, locked: bool, cx: &mut Context<Self>) {
+    pub(in crate::app) fn set_overlay_lyrics_locked(
+        &mut self,
+        locked: bool,
+        cx: &mut Context<Self>,
+    ) {
         let mut next = self.config.clone();
         next.lyrics.overlay.locked = locked;
         if let Err(error) = config::save(&next) {
@@ -883,11 +893,16 @@ impl NavidromeApp {
         cx.notify();
     }
 
-    pub(in crate::app) fn adjust_overlay_lyrics_font(&mut self, delta: i16, cx: &mut Context<Self>) {
+    pub(in crate::app) fn adjust_overlay_lyrics_font(
+        &mut self,
+        delta: i16,
+        cx: &mut Context<Self>,
+    ) {
         let mut next = self.config.clone();
         let current = i32::from(next.lyrics.overlay.font_size);
         let updated = (current + i32::from(delta))
-            .clamp(i32::from(OVERLAY_MIN_FONT), i32::from(OVERLAY_MAX_FONT)) as u16;
+            .clamp(i32::from(OVERLAY_MIN_FONT), i32::from(OVERLAY_MAX_FONT))
+            as u16;
         if updated == next.lyrics.overlay.font_size {
             return;
         }

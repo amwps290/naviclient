@@ -86,7 +86,8 @@ impl NavidromeApp {
             self.reconnect.cancel();
         }
         // Prefer protected offline copy when available (zero network I/O, works offline).
-        if let Some(offline_resource) = self.offline_playback_resource(start.song(), &start.source) {
+        if let Some(offline_resource) = self.offline_playback_resource(start.song(), &start.source)
+        {
             return match start.finish(offline_resource) {
                 Ok(start) => self.commit_playback_start(start),
                 Err(error) => {

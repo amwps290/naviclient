@@ -78,10 +78,11 @@ impl MusicSource {
         let songs = match self {
             Self::LocalFolder(provider) => provider.artist_top_songs(artist, count),
             Self::WebDav(provider) => provider.artist_top_songs(artist, count),
-            _ => self
-                .subsonic()?
-                .artist_top_songs(artist, count, support)
-                .await?,
+            _ => {
+                self.subsonic()?
+                    .artist_top_songs(artist, count, support)
+                    .await?
+            }
         };
         Ok(self.bind_songs(songs))
     }
@@ -172,10 +173,11 @@ impl MusicSource {
         let songs = match self {
             Self::LocalFolder(provider) => provider.songs_by_genre(genre, count, offset),
             Self::WebDav(provider) => provider.songs_by_genre(genre, count, offset),
-            _ => self
-                .subsonic()?
-                .songs_by_genre(genre, count, offset)
-                .await?,
+            _ => {
+                self.subsonic()?
+                    .songs_by_genre(genre, count, offset)
+                    .await?
+            }
         };
         Ok(self.bind_songs(songs))
     }
@@ -208,10 +210,11 @@ impl MusicSource {
         let mut result = match self {
             Self::LocalFolder(provider) => provider.search(query, songs, albums, artists),
             Self::WebDav(provider) => provider.search(query, songs, albums, artists),
-            _ => self
-                .subsonic()?
-                .search(query, songs, albums, artists)
-                .await?,
+            _ => {
+                self.subsonic()?
+                    .search(query, songs, albums, artists)
+                    .await?
+            }
         };
         result.songs = self.bind_songs(result.songs);
         Ok(result)

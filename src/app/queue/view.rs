@@ -192,10 +192,12 @@ impl NavidromeApp {
                                         t!("Jump to current track"),
                                         tokens::ICON_BUTTON_XS,
                                     )
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.scroll_queue_to_current();
-                                        cx.notify();
-                                    })),
+                                    .on_click(cx.listener(
+                                        |this, _, _, cx| {
+                                            this.scroll_queue_to_current();
+                                            cx.notify();
+                                        },
+                                    )),
                                 )
                             })
                             .when(tab == QueueDrawerTab::UpNext, |this| {
@@ -208,11 +210,13 @@ impl NavidromeApp {
                                     t!("Close"),
                                     tokens::ICON_BUTTON_XS,
                                 )
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.state.queue_drawer_open = false;
-                                    this.clear_song_multi();
-                                    cx.notify();
-                                })),
+                                .on_click(cx.listener(
+                                    |this, _, _, cx| {
+                                        this.state.queue_drawer_open = false;
+                                        this.clear_song_multi();
+                                        cx.notify();
+                                    },
+                                )),
                             ),
                     ),
             )
@@ -267,16 +271,16 @@ impl NavidromeApp {
                         })),
                 );
                 if has_queue {
-                    menu = menu.separator().item(
-                        PopupMenuItem::new(t!("Play all")).on_click(cx.listener(
+                    menu = menu
+                        .separator()
+                        .item(PopupMenuItem::new(t!("Play all")).on_click(cx.listener(
                             |this, _, _, cx| {
                                 if !this.state.queue.is_empty() {
                                     this.play_song_at_scope(SongScope::Queue, 0);
                                 }
                                 cx.notify();
                             },
-                        )),
-                    );
+                        )));
                     if split_save_scope {
                         let total = this.state.queue.len();
                         let current = this.state.queue_index.unwrap_or(0).min(total);
@@ -287,14 +291,16 @@ impl NavidromeApp {
                                     "Save entire queue (%{count})",
                                     count = total
                                 ))
-                                .on_click(cx.listener(|this, _, window, cx| {
-                                    this.name_playlist(
-                                        None,
-                                        this.state.queue.song_ids(),
-                                        window,
-                                        cx,
-                                    );
-                                })),
+                                .on_click(cx.listener(
+                                    |this, _, window, cx| {
+                                        this.name_playlist(
+                                            None,
+                                            this.state.queue.song_ids(),
+                                            window,
+                                            cx,
+                                        );
+                                    },
+                                )),
                             )
                             .item(
                                 PopupMenuItem::new(t!(
@@ -302,57 +308,53 @@ impl NavidromeApp {
                                     count = remaining
                                 ))
                                 .disabled(remaining == 0)
-                                .on_click(cx.listener(|this, _, window, cx| {
-                                    if let Some(index) = this.state.queue_index {
-                                        let ids = this.state.queue.song_ids_from(index);
-                                        if !ids.is_empty() {
-                                            this.name_playlist(None, ids, window, cx);
+                                .on_click(cx.listener(
+                                    |this, _, window, cx| {
+                                        if let Some(index) = this.state.queue_index {
+                                            let ids = this.state.queue.song_ids_from(index);
+                                            if !ids.is_empty() {
+                                                this.name_playlist(None, ids, window, cx);
+                                            }
                                         }
-                                    }
-                                })),
+                                    },
+                                )),
                             );
                     } else if can_save_playlist {
-                        menu = menu.item(
-                            PopupMenuItem::new(t!("Save as playlist")).on_click(cx.listener(
-                                |this, _, window, cx| {
-                                    if this.api.as_ref().is_some_and(|api| {
-                                        api.capabilities().playlist_write
-                                            && this
-                                                .state
-                                                .queue
-                                                .songs()
-                                                .all(|song| song.belongs_to(api.id()))
-                                    }) {
-                                        this.name_playlist(
-                                            None,
-                                            this.state.queue.song_ids(),
-                                            window,
-                                            cx,
-                                        );
-                                    }
-                                },
-                            )),
-                        );
+                        menu = menu.item(PopupMenuItem::new(t!("Save as playlist")).on_click(
+                            cx.listener(|this, _, window, cx| {
+                                if this.api.as_ref().is_some_and(|api| {
+                                    api.capabilities().playlist_write
+                                        && this
+                                            .state
+                                            .queue
+                                            .songs()
+                                            .all(|song| song.belongs_to(api.id()))
+                                }) {
+                                    this.name_playlist(
+                                        None,
+                                        this.state.queue.song_ids(),
+                                        window,
+                                        cx,
+                                    );
+                                }
+                            }),
+                        ));
                     }
                     menu = menu.separator();
                     if has_after {
-                        menu = menu.item(
-                            PopupMenuItem::new(t!("Clear after current")).on_click(cx.listener(
-                                |this, _, _, cx| {
-                                    this.clear_queue_after_current();
-                                    cx.notify();
-                                },
-                            )),
-                        );
-                    }
-                    menu = menu.item(
-                        PopupMenuItem::new(t!("Clear queue")).on_click(cx.listener(
-                            |this, _, _, cx| {
-                                this.clear_queue();
+                        menu = menu.item(PopupMenuItem::new(t!("Clear after current")).on_click(
+                            cx.listener(|this, _, _, cx| {
+                                this.clear_queue_after_current();
                                 cx.notify();
-                            },
-                        )),
-                    );
+                            }),
+                        ));
+                    }
+                    menu = menu.item(PopupMenuItem::new(t!("Clear queue")).on_click(cx.listener(
+                        |this, _, _, cx| {
+                            this.clear_queue();
+                            cx.notify();
+                        },
+                    )));
                 }
                 menu
             })
@@ -425,9 +427,8 @@ impl NavidromeApp {
         let entry = self.state.queue_undo.active(now)?;
         let revision = self.state.queue_undo.revision();
         let remaining = entry.expires_at.saturating_duration_since(now);
-        let initial_ratio = (remaining.as_secs_f32()
-            / super::undo::QUEUE_UNDO_TTL.as_secs_f32())
-        .clamp(0.0, 1.0);
+        let initial_ratio =
+            (remaining.as_secs_f32() / super::undo::QUEUE_UNDO_TTL.as_secs_f32()).clamp(0.0, 1.0);
         let p = palette(cx);
         let label = entry.kind.label();
         Some(
@@ -480,36 +481,30 @@ impl NavidromeApp {
                                         t!("Dismiss"),
                                         tokens::ICON_BUTTON_XS,
                                     )
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.state.queue_undo.clear();
-                                        cx.notify();
-                                    })),
+                                    .on_click(cx.listener(
+                                        |this, _, _, cx| {
+                                            this.state.queue_undo.clear();
+                                            cx.notify();
+                                        },
+                                    )),
                                 ),
                         )
-                        .child(
-                            div().w_full().h(px(2.0)).bg(p.brand.opacity(0.10)).child(
-                                div()
-                                    .h_full()
-                                    .bg(p.brand.opacity(0.65))
-                                    .with_animation(
-                                        SharedString::from(format!(
-                                            "queue-undo-progress-{revision}"
-                                        )),
-                                        Animation::new(remaining.max(Duration::from_millis(1))),
-                                        move |this, delta| {
-                                            this.w(relative(
-                                                (initial_ratio * (1.0 - delta)).clamp(0.0, 1.0),
-                                            ))
-                                        },
-                                    ),
+                        .child(div().w_full().h(px(2.0)).bg(p.brand.opacity(0.10)).child(
+                            div().h_full().bg(p.brand.opacity(0.65)).with_animation(
+                                SharedString::from(format!("queue-undo-progress-{revision}")),
+                                Animation::new(remaining.max(Duration::from_millis(1))),
+                                move |this, delta| {
+                                    this.w(relative(
+                                        (initial_ratio * (1.0 - delta)).clamp(0.0, 1.0),
+                                    ))
+                                },
                             ),
-                        )
+                        ))
                         .with_animation(
                             SharedString::from(format!("queue-undo-enter-{revision}")),
                             Animation::new(motion::FAST).with_easing(ease_out_quint()),
                             |this, delta| {
-                                this.top(px(motion::lerp(-6.0, 0.0, delta)))
-                                    .opacity(delta)
+                                this.top(px(motion::lerp(-6.0, 0.0, delta))).opacity(delta)
                             },
                         ),
                 )

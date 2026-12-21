@@ -120,9 +120,8 @@ impl NavidromeApp {
         let local_playlists = crate::local_playlists::LocalPlaylistStore::open(
             crate::local_playlists::default_playlists_dir(),
         );
-        let listening_log = crate::listening_stats::ListeningLog::open(
-            crate::listening_stats::default_log_path(),
-        );
+        let listening_log =
+            crate::listening_stats::ListeningLog::open(crate::listening_stats::default_log_path());
         let audio = AudioHandle::start(audio_cache_dir, config.output_device.clone())
             .expect("failed to start audio worker");
         audio.set_equalizer(config.equalizer.clone());
@@ -223,12 +222,14 @@ impl NavidromeApp {
                 .new(|cx| InputState::new(window, cx).placeholder(t!("Home NAS / Alist"))),
             webdav_url_input: cx
                 .new(|cx| InputState::new(window, cx).placeholder("https://nas.local:5244/dav")),
-            webdav_root_input: cx
-                .new(|cx| InputState::new(window, cx).placeholder("/Music")),
+            webdav_root_input: cx.new(|cx| InputState::new(window, cx).placeholder("/Music")),
             webdav_username_input: cx
                 .new(|cx| InputState::new(window, cx).placeholder(t!("Username"))),
-            webdav_password_input: cx
-                .new(|cx| InputState::new(window, cx).placeholder(t!("Password")).masked(true)),
+            webdav_password_input: cx.new(|cx| {
+                InputState::new(window, cx)
+                    .placeholder(t!("Password"))
+                    .masked(true)
+            }),
             runtime,
             playback_source,
             playback_server: None,

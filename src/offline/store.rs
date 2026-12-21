@@ -124,8 +124,13 @@ impl OfflineStore {
         fs::create_dir_all(&self.dir)
             .with_context(|| format!("failed to create offline dir {}", self.dir.display()))?;
         let mut entries: Vec<OfflineEntry> = self.entries.values().cloned().collect();
-        entries.sort_by(|a, b| a.pinned_at.cmp(&b.pinned_at).then(a.file_name.cmp(&b.file_name)));
-        let mut playlists: Vec<OfflinePlaylistSnapshot> = self.playlists.values().cloned().collect();
+        entries.sort_by(|a, b| {
+            a.pinned_at
+                .cmp(&b.pinned_at)
+                .then(a.file_name.cmp(&b.file_name))
+        });
+        let mut playlists: Vec<OfflinePlaylistSnapshot> =
+            self.playlists.values().cloned().collect();
         playlists.sort_by(|a, b| a.playlist.id.cmp(&b.playlist.id));
         let persisted = PersistedManifest {
             version: MANIFEST_VERSION,
@@ -162,7 +167,11 @@ impl OfflineStore {
         self.downloading.insert(media)
     }
 
-    pub(crate) fn finish_download(&mut self, media: &MediaKey, entry: Option<OfflineEntry>) -> Result<()> {
+    pub(crate) fn finish_download(
+        &mut self,
+        media: &MediaKey,
+        entry: Option<OfflineEntry>,
+    ) -> Result<()> {
         self.downloading.remove(media);
         if let Some(mut entry) = entry {
             entry.song.source = Some(entry.media.source.clone());
@@ -267,18 +276,19 @@ impl OfflineStore {
                         .unwrap_or(i32::MAX)
                         .cmp(&b.song.track.unwrap_or(i32::MAX))
                 })
-                .then_with(|| a.song.title.to_lowercase().cmp(&b.song.title.to_lowercase()))
+                .then_with(|| {
+                    a.song
+                        .title
+                        .to_lowercase()
+                        .cmp(&b.song.title.to_lowercase())
+                })
         });
         entries.into_iter().map(|e| e.song.clone()).collect()
     }
 
     pub(crate) fn artists(&self, source: &SourceId) -> Vec<Artist> {
         let mut by_artist: HashMap<String, (Artist, HashSet<String>)> = HashMap::new();
-        for entry in self
-            .entries
-            .values()
-            .filter(|e| &e.media.source == source)
-        {
+        for entry in self.entries.values().filter(|e| &e.media.source == source) {
             let name = if entry.song.artist.trim().is_empty() {
                 "Unknown Artist".to_string()
             } else {
@@ -289,11 +299,10 @@ impl OfflineStore {
                 .artist_id
                 .clone()
                 .unwrap_or_else(|| format!("offline-artist:{}", name.to_lowercase()));
-            let album_key = entry
-                .song
-                .album_id
-                .clone()
-                .unwrap_or_else(|| format!("offline-album:{}", entry.song.album.to_lowercase()));
+            let album_key =
+                entry.song.album_id.clone().unwrap_or_else(|| {
+                    format!("offline-album:{}", entry.song.album.to_lowercase())
+                });
             let slot = by_artist.entry(id.clone()).or_insert_with(|| {
                 (
                     Artist {
@@ -323,11 +332,7 @@ impl OfflineStore {
 
     pub(crate) fn albums(&self, source: &SourceId, sort: AlbumSort) -> Vec<Album> {
         let mut by_album: HashMap<String, (Album, u64)> = HashMap::new();
-        for entry in self
-            .entries
-            .values()
-            .filter(|e| &e.media.source == source)
-        {
+        for entry in self.entries.values().filter(|e| &e.media.source == source) {
             let name = if entry.song.album.trim().is_empty() {
                 "Unknown Album".to_string()
             } else {
@@ -439,11 +444,7 @@ impl OfflineStore {
 
     pub(crate) fn genres(&self, source: &SourceId) -> Vec<Genre> {
         let mut counts: BTreeMap<String, (i64, HashSet<String>)> = BTreeMap::new();
-        for entry in self
-            .entries
-            .values()
-            .filter(|e| &e.media.source == source)
-        {
+        for entry in self.entries.values().filter(|e| &e.media.source == source) {
             if let Some(genre) = entry
                 .song
                 .genre
@@ -510,7 +511,10 @@ impl OfflineStore {
     }
 
     pub(crate) fn playlist_songs(&self, source: &SourceId, playlist_id: &str) -> Vec<Song> {
-        let Some(snap) = self.playlists.get(&(source.clone(), playlist_id.to_string())) else {
+        let Some(snap) = self
+            .playlists
+            .get(&(source.clone(), playlist_id.to_string()))
+        else {
             return Vec::new();
         };
         snap.song_ids
@@ -585,10 +589,7 @@ impl OfflineStore {
             let under_prefix = if prefix.is_empty() {
                 rel
             } else {
-                let Some(rest) = rel
-                    .strip_prefix(prefix)
-                    .and_then(|r| r.strip_prefix('/'))
-                else {
+                let Some(rest) = rel.strip_prefix(prefix).and_then(|r| r.strip_prefix('/')) else {
                     continue;
                 };
                 rest

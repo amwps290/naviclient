@@ -1,6 +1,6 @@
-use gpui_kit::IntoElement;
 use super::*;
 use gpui_kit::component::Root;
+use gpui_kit::IntoElement;
 use gpui_kit::{
     div, AppContext, Context, ParentElement, Render, Styled, TestAppContext, VisualTestContext,
 };

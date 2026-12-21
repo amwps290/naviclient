@@ -86,9 +86,9 @@ impl NavidromeApp {
                     Switch::new("word-lyrics-enabled")
                         .checked(self.config.lyrics.word_timing)
                         .accessibility_label(t!("Word-by-word lyrics"))
-                        .on_change(cx.listener(|this, checked, _, cx| {
-                            this.set_word_lyrics(*checked, cx)
-                        }))
+                        .on_change(
+                            cx.listener(|this, checked, _, cx| this.set_word_lyrics(*checked, cx)),
+                        )
                         .into_any_element(),
                     cx,
                 ),
@@ -346,12 +346,8 @@ impl NavidromeApp {
                 ),
                 "help-lyrics-cache",
                 t!("Clearing online cache keeps remembered choices and timing adjustments."),
-                settings_inline_action(
-                    "clear-online-lyrics-cache",
-                    t!("Clear online cache"),
-                    cx,
-                )
-                .on_click(cx.listener(|this, _, _, cx| {
+                settings_inline_action("clear-online-lyrics-cache", t!("Clear online cache"), cx)
+                    .on_click(cx.listener(|this, _, _, cx| {
                         match this.lyrics_cache.clear_automatic() {
                             Ok(()) => this.notify_success(t!("Online lyrics cache cleared.")),
                             Err(error) => this

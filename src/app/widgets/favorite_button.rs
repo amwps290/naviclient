@@ -29,7 +29,7 @@ impl NavidromeApp {
         };
 
         let pop_revision = starred
-            .then(|| self.recent_favorite_pop.as_ref())
+            .then_some(self.recent_favorite_pop.as_ref())
             .flatten()
             .filter(|(recent_key, at, _)| {
                 recent_key == &key && at.elapsed() < Duration::from_millis(360)
@@ -48,9 +48,7 @@ impl NavidromeApp {
                     Icon::new(AppIcon::HeartFilled)
                         .with_size(px(base_icon))
                         .with_animation(
-                            SharedString::from(format!(
-                                "favorite-pop-{kind_name}-{id}-{revision}"
-                            )),
+                            SharedString::from(format!("favorite-pop-{kind_name}-{id}-{revision}")),
                             Animation::new(motion::EMPHASIZED),
                             move |icon, delta| {
                                 let boost = motion::pop_curve(delta) * 3.5;

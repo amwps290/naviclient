@@ -239,7 +239,8 @@ fn rewrite_jsonl(path: &Path, entries: &[ListeningLogEntry]) -> Result<()> {
         buf.push('\n');
     }
     let tmp = path.with_extension("jsonl.tmp");
-    fs::write(&tmp, buf.as_bytes()).with_context(|| format!("failed to write {}", tmp.display()))?;
+    fs::write(&tmp, buf.as_bytes())
+        .with_context(|| format!("failed to write {}", tmp.display()))?;
     fs::rename(&tmp, path).with_context(|| format!("failed to replace {}", path.display()))?;
     Ok(())
 }

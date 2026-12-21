@@ -214,7 +214,9 @@ impl AppState {
     pub(in crate::app) fn songs_for_scope(&self, scope: SongScope) -> Option<SongList<'_>> {
         match scope {
             SongScope::AlbumDetail => Some(self.project_songs(scope, self.album_details.songs())),
-            SongScope::ArtistTop => Some(self.project_songs(scope, self.artist_details.top_songs())),
+            SongScope::ArtistTop => {
+                Some(self.project_songs(scope, self.artist_details.top_songs()))
+            }
             SongScope::PlaylistDetail => {
                 let songs = self.playlists.songs();
                 let base_indices = self.playlists.search.indices();

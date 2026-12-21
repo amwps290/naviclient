@@ -41,7 +41,9 @@ pub(super) fn is_supported_audio_name(file_name: &str) -> bool {
 }
 
 pub(super) fn folder_cover_rank(lower_name: &str) -> Option<usize> {
-    FOLDER_COVER_NAMES.iter().position(|&name| name == lower_name)
+    FOLDER_COVER_NAMES
+        .iter()
+        .position(|&name| name == lower_name)
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -172,7 +174,9 @@ impl WebDavLibraryIndex {
             tracks_by_url.insert(track.file_url.clone(), track.clone());
             tracks_by_id.insert(track.song.id.clone(), idx);
             if let (Some(cover_id), Some(url)) = (&track.song.cover_art, &track.cover_url) {
-                covers.entry(cover_id.clone()).or_insert_with(|| url.clone());
+                covers
+                    .entry(cover_id.clone())
+                    .or_insert_with(|| url.clone());
             }
 
             let artist_name = if !track.album_artist.trim().is_empty() {
@@ -192,19 +196,22 @@ impl WebDavLibraryIndex {
             } else {
                 track.song.album.trim()
             };
-            let album_id = track
-                .song
-                .album_id
-                .clone()
-                .unwrap_or_else(|| stable_id("wdalbum", &format!("{artist_id}\0{}", album_name.to_lowercase())));
-
-            let artist_entry = artist_map.entry(artist_id.clone()).or_insert_with(|| ArtistAgg {
-                id: artist_id.clone(),
-                name: artist_name.to_string(),
-                album_ids: Vec::new(),
-                track_indices: Vec::new(),
-                cover_art: None,
+            let album_id = track.song.album_id.clone().unwrap_or_else(|| {
+                stable_id(
+                    "wdalbum",
+                    &format!("{artist_id}\0{}", album_name.to_lowercase()),
+                )
             });
+
+            let artist_entry = artist_map
+                .entry(artist_id.clone())
+                .or_insert_with(|| ArtistAgg {
+                    id: artist_id.clone(),
+                    name: artist_name.to_string(),
+                    album_ids: Vec::new(),
+                    track_indices: Vec::new(),
+                    cover_art: None,
+                });
             artist_entry.track_indices.push(idx);
             if artist_entry.cover_art.is_none() {
                 artist_entry.cover_art.clone_from(&track.song.cover_art);
@@ -213,18 +220,20 @@ impl WebDavLibraryIndex {
                 artist_entry.album_ids.push(album_id.clone());
             }
 
-            let album_entry = album_map.entry(album_id.clone()).or_insert_with(|| AlbumAgg {
-                id: album_id.clone(),
-                name: album_name.to_string(),
-                artist: artist_name.to_string(),
-                artist_id: artist_id.clone(),
-                cover_art: None,
-                track_indices: Vec::new(),
-                duration: 0,
-                year: None,
-                genre: None,
-                created: track.last_modified.clone(),
-            });
+            let album_entry = album_map
+                .entry(album_id.clone())
+                .or_insert_with(|| AlbumAgg {
+                    id: album_id.clone(),
+                    name: album_name.to_string(),
+                    artist: artist_name.to_string(),
+                    artist_id: artist_id.clone(),
+                    cover_art: None,
+                    track_indices: Vec::new(),
+                    duration: 0,
+                    year: None,
+                    genre: None,
+                    created: track.last_modified.clone(),
+                });
             album_entry.track_indices.push(idx);
             album_entry.duration = album_entry
                 .duration
@@ -348,7 +357,12 @@ impl WebDavLibraryIndex {
         albums
     }
 
-    pub(super) fn artist_songs(&self, artist_id: &str, artist_name: &str, count: usize) -> Vec<Song> {
+    pub(super) fn artist_songs(
+        &self,
+        artist_id: &str,
+        artist_name: &str,
+        count: usize,
+    ) -> Vec<Song> {
         if let Some(indices) = self.artist_tracks.get(artist_id) {
             return indices
                 .iter()
@@ -530,10 +544,7 @@ impl WebDavLibraryIndex {
             let under_prefix = if prefix.is_empty() {
                 rel
             } else {
-                let Some(rest) = rel
-                    .strip_prefix(prefix)
-                    .and_then(|r| r.strip_prefix('/'))
-                else {
+                let Some(rest) = rel.strip_prefix(prefix).and_then(|r| r.strip_prefix('/')) else {
                     continue;
                 };
                 rest
@@ -582,11 +593,7 @@ impl WebDavLibraryIndex {
                 ))
         });
 
-        let name = prefix
-            .rsplit('/')
-            .next()
-            .unwrap_or_default()
-            .to_string();
+        let name = prefix.rsplit('/').next().unwrap_or_default().to_string();
 
         FolderListing {
             id: prefix.to_string(),
@@ -661,9 +668,7 @@ pub(super) fn infer_metadata_from_path(
     let cover_art = cover_url.as_deref().map(|u| stable_id("wdcover", u));
     let content_type = suffix
         .as_deref()
-        .and_then(|ext| {
-            crate::source::local::mime_for_path(Path::new(&format!("track.{ext}")))
-        })
+        .and_then(|ext| crate::source::local::mime_for_path(Path::new(&format!("track.{ext}"))))
         .map(str::to_string);
 
     let song = Song {
@@ -706,10 +711,7 @@ pub(super) fn infer_metadata_from_path(
 
 fn split_leading_track_number(stem: &str) -> (Option<i32>, &str) {
     let trimmed = stem.trim();
-    let digit_end = trimmed
-        .bytes()
-        .take_while(|b| b.is_ascii_digit())
-        .count();
+    let digit_end = trimmed.bytes().take_while(|b| b.is_ascii_digit()).count();
     if digit_end == 0 || digit_end > 3 {
         return (None, trimmed);
     }

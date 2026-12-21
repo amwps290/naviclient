@@ -6,9 +6,7 @@ use std::time::Instant;
 use chrono::{DateTime, Local};
 use gpui_kit::ClipboardItem;
 
-use super::components::{
-    settings_group, settings_help_tip, settings_inline_action, settings_row,
-};
+use super::components::{settings_group, settings_help_tip, settings_inline_action, settings_row};
 use crate::app::playback::display::format_file_size;
 use crate::app::prelude::*;
 use crate::diagnostics::{sanitize_urls, LogFilter};
@@ -343,9 +341,7 @@ impl NavidromeApp {
                         )
                         .child(
                             settings_inline_action("copy-logs", t!("Copy log report"), cx)
-                                .on_click(
-                                    cx.listener(|this, _, _, cx| this.copy_log_report(cx)),
-                                ),
+                                .on_click(cx.listener(|this, _, _, cx| this.copy_log_report(cx))),
                         ),
                 )
                 .into_any_element(),

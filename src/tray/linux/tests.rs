@@ -121,7 +121,12 @@ fn both_icon_states_publish_complete_independent_pixmaps_at_all_supported_sizes(
         );
         for icon in pixmaps {
             assert_eq!(icon.data.len(), (icon.width * icon.height * 4) as usize);
-            assert!(icon.data.chunks_exact(4).any(|pixel| pixel[0] > 0));
+            assert!(icon
+                .data
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .any(|pixel| pixel[0] > 0));
         }
     }
     assert!(playing

@@ -93,7 +93,10 @@ impl LocalPlaylistStore {
                 }
                 Ok(_) => {}
                 Err(error) => {
-                    log::warn!("skipping unreadable local playlist {}: {error}", path.display());
+                    log::warn!(
+                        "skipping unreadable local playlist {}: {error}",
+                        path.display()
+                    );
                 }
             }
         }

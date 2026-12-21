@@ -34,9 +34,7 @@ impl NavidromeApp {
             ));
         }
         if enabled {
-            self.notify_success(t!(
-                "Offline mode enabled — showing downloaded tracks only."
-            ));
+            self.notify_success(t!("Offline mode enabled — showing downloaded tracks only."));
         } else {
             self.flush_offline_outbox();
             self.notify_success(t!("Back online — refreshing library."));
@@ -155,15 +153,8 @@ impl NavidromeApp {
             let tx = self.tx.clone();
             self.spawn_future(async move {
                 let _permit = slots.acquire_owned().await;
-                let outcome = download_track(
-                    api,
-                    song,
-                    quality,
-                    config,
-                    offline_dir,
-                    audio_cache_dir,
-                )
-                .await;
+                let outcome =
+                    download_track(api, song, quality, config, offline_dir, audio_cache_dir).await;
                 let _ = tx.send(Msg::OfflineDownloaded {
                     outcome: Box::new(outcome),
                 });
@@ -255,10 +246,7 @@ impl NavidromeApp {
                         error = format!("{error:#}")
                     ));
                 } else if self.offline_store.downloading_count() == 0 {
-                    self.notify_success(t!(
-                        "Offline download complete: %{title}",
-                        title = title
-                    ));
+                    self.notify_success(t!("Offline download complete: %{title}", title = title));
                 }
             }
             Err(error) => {
@@ -336,11 +324,8 @@ impl NavidromeApp {
             .state
             .connection
             .complete_ping(ping_req, Ok(info), &mut self.library_requests);
-        self.state.status = t!(
-            "Offline mode · %{count} tracks",
-            count = stats.track_count
-        )
-        .to_string();
+        self.state.status =
+            t!("Offline mode · %{count} tracks", count = stats.track_count).to_string();
 
         let artists = self.offline_store.artists(&source);
         let req = self.state.artists.begin(&mut self.library_requests);

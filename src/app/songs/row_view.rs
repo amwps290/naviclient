@@ -101,7 +101,9 @@ impl NavidromeApp {
             .relative()
             .rounded(px(tokens::radius::ROW))
             .when(highlighted, |this| this.bg(p.brand_soft))
-            .when(!highlighted, |this| this.hover(move |style| style.bg(hover_bg)))
+            .when(!highlighted, |this| {
+                this.hover(move |style| style.bg(hover_bg))
+            })
             // 当前播放歌曲使用内收圆角强调竖条，不破坏行容器圆角。
             .when(current, |this| {
                 this.child(
@@ -421,10 +423,12 @@ impl NavidromeApp {
                                 .disabled(!self.state.song_scope_ready(scope))
                                 .text_color(if current { p.brand } else { p.text_secondary })
                                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    this.click_song_row(target, SongRowClickAction::Play);
-                                    cx.notify();
-                                })),
+                                .on_click(cx.listener(
+                                    move |this, _, _, cx| {
+                                        this.click_song_row(target, SongRowClickAction::Play);
+                                        cx.notify();
+                                    },
+                                )),
                             ),
                     )
                 })

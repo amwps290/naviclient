@@ -148,9 +148,11 @@ impl NavidromeApp {
                                     cx,
                                 )
                                 .disabled(self.state.settings.cache_busy)
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.clear_audio_cache_action(cx);
-                                })),
+                                .on_click(cx.listener(
+                                    |this, _, _, cx| {
+                                        this.clear_audio_cache_action(cx);
+                                    },
+                                )),
                             )
                             .child(
                                 settings_inline_action(
@@ -159,9 +161,11 @@ impl NavidromeApp {
                                     cx,
                                 )
                                 .disabled(self.state.settings.cache_busy)
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.clear_cover_cache_action(cx);
-                                })),
+                                .on_click(cx.listener(
+                                    |this, _, _, cx| {
+                                        this.clear_cover_cache_action(cx);
+                                    },
+                                )),
                             ),
                     )
             })
@@ -176,22 +180,22 @@ impl NavidromeApp {
                 cx,
             )
             .dropdown_menu(move |menu, _, cx| {
-                    app.update(cx, |this, cx| {
-                        let mut menu = menu;
-                        for mb in AUDIO_CACHE_LIMIT_OPTIONS_MB {
-                            menu = menu.item(
-                                PopupMenuItem::new(format_cache_limit_label(mb))
-                                    .checked(this.config.audio_cache_limit_mb == mb)
-                                    .on_click(cx.listener(move |this, _, _, cx| {
-                                        this.set_audio_cache_limit_mb(mb, cx);
-                                    })),
-                            );
-                        }
-                        menu
-                    })
-                    .expect("app owns cache limit menu")
+                app.update(cx, |this, cx| {
+                    let mut menu = menu;
+                    for mb in AUDIO_CACHE_LIMIT_OPTIONS_MB {
+                        menu = menu.item(
+                            PopupMenuItem::new(format_cache_limit_label(mb))
+                                .checked(this.config.audio_cache_limit_mb == mb)
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    this.set_audio_cache_limit_mb(mb, cx);
+                                })),
+                        );
+                    }
+                    menu
                 })
-                .into_any_element();
+                .expect("app owns cache limit menu")
+            })
+            .into_any_element();
             settings_row(t!("Audio cache size limit"), None, picker, cx)
         };
 
@@ -203,22 +207,22 @@ impl NavidromeApp {
                 cx,
             )
             .dropdown_menu(move |menu, _, cx| {
-                    app.update(cx, |this, cx| {
-                        let mut menu = menu;
-                        for quality in TranscodingQuality::ALL {
-                            menu = menu.item(
-                                PopupMenuItem::new(quality.label())
-                                    .checked(this.config.transcoding_quality == quality)
-                                    .on_click(cx.listener(move |this, _, _, cx| {
-                                        this.set_transcoding_quality(quality, cx);
-                                    })),
-                            );
-                        }
-                        menu
-                    })
-                    .expect("app owns streaming quality menu")
+                app.update(cx, |this, cx| {
+                    let mut menu = menu;
+                    for quality in TranscodingQuality::ALL {
+                        menu = menu.item(
+                            PopupMenuItem::new(quality.label())
+                                .checked(this.config.transcoding_quality == quality)
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    this.set_transcoding_quality(quality, cx);
+                                })),
+                        );
+                    }
+                    menu
                 })
-                .into_any_element();
+                .expect("app owns streaming quality menu")
+            })
+            .into_any_element();
             settings_row(t!("Streaming quality"), None, picker, cx)
         };
 

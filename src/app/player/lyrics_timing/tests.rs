@@ -610,8 +610,7 @@ fn escape_cancels_alignment_before_the_menu_and_app_shortcuts(cx: &mut TestAppCo
     let mut probe = None;
     let window = cx.add_window(|window, cx| {
         let entity = cx.new(|cx| {
-            let interceptor =
-                timing_escape(cx, |this: &mut EscapeProbe| Some(&mut this.timing));
+            let interceptor = timing_escape(cx, |this: &mut EscapeProbe| Some(&mut this.timing));
             let observer = cx.observe_keystrokes(|this: &mut EscapeProbe, event, _, _| {
                 if event.keystroke.key == "escape" {
                     this.observed_escapes += 1;

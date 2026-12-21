@@ -169,7 +169,12 @@ pub fn import_m3u8(
         .filter(|stem| !stem.is_empty())
         .unwrap_or("Imported playlist")
         .to_string();
-    Ok(parse_m3u8_str(&raw, base_dir, &fallback_name, local_sources))
+    Ok(parse_m3u8_str(
+        &raw,
+        base_dir,
+        &fallback_name,
+        local_sources,
+    ))
 }
 
 pub fn parse_m3u8_str(
@@ -223,7 +228,8 @@ pub fn parse_m3u8_str(
         }
 
         if let Some((source, song_id)) = parse_naviclient_uri(trimmed) {
-            let (duration, artist, title) = extinf.unwrap_or((None, String::new(), song_id.clone()));
+            let (duration, artist, title) =
+                extinf.unwrap_or((None, String::new(), song_id.clone()));
             songs.push(Song {
                 source: Some(source),
                 id: song_id,
@@ -416,13 +422,28 @@ fn song_from_local_file(
             duration = Some(secs.min(i32::MAX as u64) as i32);
         }
         if let Some(tag) = tagged.primary_tag().or_else(|| tagged.first_tag()) {
-            if let Some(t) = tag.title().as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+            if let Some(t) = tag
+                .title()
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+            {
                 title = t.to_string();
             }
-            if let Some(a) = tag.artist().as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+            if let Some(a) = tag
+                .artist()
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+            {
                 artist = a.to_string();
             }
-            if let Some(al) = tag.album().as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+            if let Some(al) = tag
+                .album()
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+            {
                 album = al.to_string();
             }
         }

@@ -326,7 +326,12 @@ impl LocalLibraryIndex {
         albums
     }
 
-    pub(super) fn artist_songs(&self, artist_id: &str, artist_name: &str, count: usize) -> Vec<Song> {
+    pub(super) fn artist_songs(
+        &self,
+        artist_id: &str,
+        artist_name: &str,
+        count: usize,
+    ) -> Vec<Song> {
         if let Some(indices) = self.artist_tracks.get(artist_id) {
             return indices
                 .iter()
@@ -614,5 +619,8 @@ pub(super) fn stable_id(prefix: &str, key: &str) -> String {
     hash.update(prefix.as_bytes());
     hash.update([0]);
     hash.update(key.as_bytes());
-    format!("{prefix}-{:016x}", u64::from_be_bytes(hash.finalize()[..8].try_into().unwrap()))
+    format!(
+        "{prefix}-{:016x}",
+        u64::from_be_bytes(hash.finalize()[..8].try_into().unwrap())
+    )
 }

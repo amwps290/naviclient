@@ -236,15 +236,11 @@ fn timing_bar<V: 'static>(
         p.border.opacity(0.75)
     };
     let divider = || {
-        div()
-            .w(px(1.0))
-            .h(px(14.0))
-            .flex_none()
-            .bg(if dark {
-                hsla(0.0, 0.0, 1.0, 0.08)
-            } else {
-                p.border.opacity(0.85)
-            })
+        div().w(px(1.0)).h(px(14.0)).flex_none().bg(if dark {
+            hsla(0.0, 0.0, 1.0, 0.08)
+        } else {
+            p.border.opacity(0.85)
+        })
     };
     let step = |id: &'static str, label: &'static str, delta_ms: i64| {
         ghost_button(id)
@@ -481,10 +477,7 @@ impl NavidromeApp {
                 .with_animation(
                     "lyrics-timing-bar-enter",
                     Animation::new(motion::FAST).with_easing(ease_out_quint()),
-                    |this, delta| {
-                        this.top(px(motion::lerp(-6.0, 0.0, delta)))
-                            .opacity(delta)
-                    },
+                    |this, delta| this.top(px(motion::lerp(-6.0, 0.0, delta))).opacity(delta),
                 )
                 .into_any_element()
         })

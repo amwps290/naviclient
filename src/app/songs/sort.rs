@@ -122,7 +122,11 @@ impl SongSortState {
     }
 
     /// Borrow sorted `original_index` mapping if active and length-consistent with the backing list.
-    pub(in crate::app) fn indices(&self, scope: SongScope, expected_len: usize) -> Option<&[usize]> {
+    pub(in crate::app) fn indices(
+        &self,
+        scope: SongScope,
+        expected_len: usize,
+    ) -> Option<&[usize]> {
         self.sorts.get(&scope)?;
         let cached = self.indices.get(&scope)?;
         (cached.len() == expected_len).then_some(cached.as_slice())

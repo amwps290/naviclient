@@ -159,7 +159,12 @@ impl NavidromeApp {
                 .gap_2()
                 .text_color(p.text_secondary)
                 .child(self.state.lyrics.status.message())
-                .child(div().text_xs().text_color(p.text_muted).child(error.to_string()))
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(p.text_muted)
+                        .child(error.to_string()),
+                )
                 .into_any_element()
         } else if let Some(lyrics) = lyrics.filter(|lyrics| !lyrics.lines.is_empty()) {
             let synced = lyrics.is_synced();
@@ -273,8 +278,9 @@ impl NavidromeApp {
                                             .text_color(if current {
                                                 p.text_secondary
                                             } else if synced {
-                                                p.text_secondary
-                                                    .opacity((lyric_opacity(distance) + 0.12).min(0.9))
+                                                p.text_secondary.opacity(
+                                                    (lyric_opacity(distance) + 0.12).min(0.9),
+                                                )
                                             } else {
                                                 p.text_secondary.opacity(0.82)
                                             })
@@ -378,10 +384,7 @@ impl NavidromeApp {
 
                             if current {
                                 row.with_animation(
-                                    SharedString::from(format!(
-                                        "active-lyric-{}-{index}",
-                                        song.id
-                                    )),
+                                    SharedString::from(format!("active-lyric-{}-{index}", song.id)),
                                     Animation::new(motion::EMPHASIZED)
                                         .with_easing(ease_out_quint()),
                                     |this, delta| this.opacity(0.72 + delta * 0.28),

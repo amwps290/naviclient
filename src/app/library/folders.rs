@@ -278,76 +278,82 @@ impl NavidromeApp {
         }
 
         if !folders.is_empty() {
-            let folder_cards = h_flex().w_full().flex_wrap().gap_2p5().children(
-                folders.iter().enumerate().map(|(idx, folder)| {
-                    let id = folder.id.clone();
-                    let name = folder.name.clone();
-                    let count_text = folder.song_count.map(|c| t!("%{count} tracks", count = c));
-                    h_flex()
-                        .id(SharedString::from(format!("folder-card-{idx}")))
-                        .w(px(220.0))
-                        .px_3()
-                        .py_2p5()
-                        .gap_2p5()
-                        .items_center()
-                        .rounded(px(tokens::radius::COVER))
-                        .bg(if dark {
-                            hsla(0.0, 0.0, 1.0, 0.035)
-                        } else {
-                            p.raised
-                        })
-                        .border_1()
-                        .border_color(if dark {
-                            hsla(0.0, 0.0, 1.0, 0.07)
-                        } else {
-                            p.border.opacity(0.8)
-                        })
-                        .cursor_pointer()
-                        .hover(move |style| style.bg(p.sunken).border_color(p.brand.opacity(0.35)))
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.open_subfolder(id.clone(), name.clone());
-                            cx.notify();
-                        }))
-                        .child(
-                            div()
-                                .size(px(34.0))
-                                .flex_none()
-                                .flex()
-                                .items_center()
-                                .justify_center()
-                                .rounded(px(tokens::radius::CONTROL))
-                                .bg(p.brand_soft)
-                                .child(
-                                    Icon::new(AppIcon::Folder)
-                                        .with_size(px(16.0))
-                                        .text_color(p.brand),
-                                ),
-                        )
-                        .child(
-                            v_flex()
-                                .flex_1()
-                                .min_w_0()
-                                .gap_0p5()
-                                .child(
-                                    div()
-                                        .text_sm()
-                                        .font_weight(FontWeight::MEDIUM)
-                                        .text_color(p.text)
-                                        .truncate()
-                                        .child(folder.name.clone()),
-                                )
-                                .when_some(count_text, |this, text| {
-                                    this.child(
+            let folder_cards =
+                h_flex()
+                    .w_full()
+                    .flex_wrap()
+                    .gap_2p5()
+                    .children(folders.iter().enumerate().map(|(idx, folder)| {
+                        let id = folder.id.clone();
+                        let name = folder.name.clone();
+                        let count_text =
+                            folder.song_count.map(|c| t!("%{count} tracks", count = c));
+                        h_flex()
+                            .id(SharedString::from(format!("folder-card-{idx}")))
+                            .w(px(220.0))
+                            .px_3()
+                            .py_2p5()
+                            .gap_2p5()
+                            .items_center()
+                            .rounded(px(tokens::radius::COVER))
+                            .bg(if dark {
+                                hsla(0.0, 0.0, 1.0, 0.035)
+                            } else {
+                                p.raised
+                            })
+                            .border_1()
+                            .border_color(if dark {
+                                hsla(0.0, 0.0, 1.0, 0.07)
+                            } else {
+                                p.border.opacity(0.8)
+                            })
+                            .cursor_pointer()
+                            .hover(move |style| {
+                                style.bg(p.sunken).border_color(p.brand.opacity(0.35))
+                            })
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.open_subfolder(id.clone(), name.clone());
+                                cx.notify();
+                            }))
+                            .child(
+                                div()
+                                    .size(px(34.0))
+                                    .flex_none()
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .rounded(px(tokens::radius::CONTROL))
+                                    .bg(p.brand_soft)
+                                    .child(
+                                        Icon::new(AppIcon::Folder)
+                                            .with_size(px(16.0))
+                                            .text_color(p.brand),
+                                    ),
+                            )
+                            .child(
+                                v_flex()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .gap_0p5()
+                                    .child(
                                         div()
-                                            .text_xs()
-                                            .text_color(p.text_muted)
+                                            .text_sm()
+                                            .font_weight(FontWeight::MEDIUM)
+                                            .text_color(p.text)
                                             .truncate()
-                                            .child(text),
+                                            .child(folder.name.clone()),
                                     )
-                                }),
-                        )
-                }),
-            );
+                                    .when_some(count_text, |this, text| {
+                                        this.child(
+                                            div()
+                                                .text_xs()
+                                                .text_color(p.text_muted)
+                                                .truncate()
+                                                .child(text),
+                                        )
+                                    }),
+                            )
+                    }));
             content = content.child(shelf_section(
                 section_title(t!("Subfolders"), cx).into_any_element(),
                 folder_cards.into_any_element(),

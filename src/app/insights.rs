@@ -8,9 +8,7 @@ use crate::app::prelude::*;
 use crate::app::widgets::segmented_pill::{
     sliding_segmented_control, SegmentedItem, SegmentedStyle,
 };
-use crate::listening_stats::{
-    aggregate_insights, ListeningInsights, ListeningRange, RankedStat,
-};
+use crate::listening_stats::{aggregate_insights, ListeningInsights, ListeningRange, RankedStat};
 
 #[derive(Default)]
 pub(in crate::app) struct InsightsState {
@@ -134,12 +132,11 @@ impl NavidromeApp {
             .justify_between()
             .gap_3()
             .flex_wrap()
-            .child(
-                div()
-                    .flex_1()
-                    .min_w(px(240.0))
-                    .child(serif_heading(t!("Listening Insights"), tokens::PAGE_TITLE, cx)),
-            )
+            .child(div().flex_1().min_w(px(240.0)).child(serif_heading(
+                t!("Listening Insights"),
+                tokens::PAGE_TITLE,
+                cx,
+            )))
             .child(
                 h_flex()
                     .items_center()
@@ -463,92 +460,94 @@ impl NavidromeApp {
                             })),
                     ),
             )
-            .child(v_flex().gap_1().children(stats.top_songs.iter().enumerate().map(
-                |(idx, item)| {
-                    let all_songs = top_songs_vec.clone();
-                    let cover = self.render_song_cover_styled(
-                        &item.song,
-                        36.0,
-                        tokens::radius::CONTROL,
-                        Vec::new(),
-                    );
-                    let artist_album = if item.song.album.is_empty() {
-                        item.song.artist.clone()
-                    } else if item.song.artist.is_empty() {
-                        item.song.album.clone()
-                    } else {
-                        format!("{} · {}", item.song.artist, item.song.album)
-                    };
-                    h_flex()
-                        .id(SharedString::from(format!("insights-top-song-{idx}")))
-                        .w_full()
-                        .px_2()
-                        .py_1p5()
-                        .gap_3()
-                        .items_center()
-                        .rounded(px(tokens::radius::ROW))
-                        .cursor_pointer()
-                        .hover(|style| style.bg(p.sunken))
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.replace_queue_and_play_mixed(
-                                all_songs.clone(),
-                                idx,
-                                QueueOrigin::Manual,
-                            );
-                            cx.notify();
-                        }))
-                        .child(
-                            div()
-                                .w(px(24.0))
-                                .text_right()
-                                .text_size(px(tokens::CAPTION))
-                                .font_family(cx.theme().mono_font_family.clone())
-                                .text_color(if idx < 3 { p.brand } else { p.text_muted })
-                                .child(format!("{}", idx + 1)),
-                        )
-                        .child(cover)
-                        .child(
-                            v_flex()
-                                .flex_1()
-                                .min_w_0()
-                                .child(
-                                    div()
-                                        .text_size(px(tokens::BODY))
-                                        .font_weight(FontWeight::MEDIUM)
-                                        .text_color(p.text)
-                                        .truncate()
-                                        .child(item.song.title.clone()),
-                                )
-                                .when(!artist_album.is_empty(), |this| {
-                                    this.child(
+            .child(
+                v_flex()
+                    .gap_1()
+                    .children(stats.top_songs.iter().enumerate().map(|(idx, item)| {
+                        let all_songs = top_songs_vec.clone();
+                        let cover = self.render_song_cover_styled(
+                            &item.song,
+                            36.0,
+                            tokens::radius::CONTROL,
+                            Vec::new(),
+                        );
+                        let artist_album = if item.song.album.is_empty() {
+                            item.song.artist.clone()
+                        } else if item.song.artist.is_empty() {
+                            item.song.album.clone()
+                        } else {
+                            format!("{} · {}", item.song.artist, item.song.album)
+                        };
+                        h_flex()
+                            .id(SharedString::from(format!("insights-top-song-{idx}")))
+                            .w_full()
+                            .px_2()
+                            .py_1p5()
+                            .gap_3()
+                            .items_center()
+                            .rounded(px(tokens::radius::ROW))
+                            .cursor_pointer()
+                            .hover(|style| style.bg(p.sunken))
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.replace_queue_and_play_mixed(
+                                    all_songs.clone(),
+                                    idx,
+                                    QueueOrigin::Manual,
+                                );
+                                cx.notify();
+                            }))
+                            .child(
+                                div()
+                                    .w(px(24.0))
+                                    .text_right()
+                                    .text_size(px(tokens::CAPTION))
+                                    .font_family(cx.theme().mono_font_family.clone())
+                                    .text_color(if idx < 3 { p.brand } else { p.text_muted })
+                                    .child(format!("{}", idx + 1)),
+                            )
+                            .child(cover)
+                            .child(
+                                v_flex()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .child(
+                                        div()
+                                            .text_size(px(tokens::BODY))
+                                            .font_weight(FontWeight::MEDIUM)
+                                            .text_color(p.text)
+                                            .truncate()
+                                            .child(item.song.title.clone()),
+                                    )
+                                    .when(!artist_album.is_empty(), |this| {
+                                        this.child(
+                                            div()
+                                                .text_size(px(tokens::CAPTION))
+                                                .text_color(p.text_secondary)
+                                                .truncate()
+                                                .child(artist_album),
+                                        )
+                                    }),
+                            )
+                            .child(
+                                v_flex()
+                                    .flex_none()
+                                    .items_end()
+                                    .child(
+                                        div()
+                                            .text_size(px(tokens::META))
+                                            .font_weight(FontWeight::MEDIUM)
+                                            .text_color(p.text)
+                                            .child(t!("%{count} plays", count = item.play_count)),
+                                    )
+                                    .child(
                                         div()
                                             .text_size(px(tokens::CAPTION))
-                                            .text_color(p.text_secondary)
-                                            .truncate()
-                                            .child(artist_album),
-                                    )
-                                }),
-                        )
-                        .child(
-                            v_flex()
-                                .flex_none()
-                                .items_end()
-                                .child(
-                                    div()
-                                        .text_size(px(tokens::META))
-                                        .font_weight(FontWeight::MEDIUM)
-                                        .text_color(p.text)
-                                        .child(t!("%{count} plays", count = item.play_count)),
-                                )
-                                .child(
-                                    div()
-                                        .text_size(px(tokens::CAPTION))
-                                        .text_color(p.text_muted)
-                                        .child(format_listening_duration(item.listened_secs)),
-                                ),
-                        )
-                },
-            )));
+                                            .text_color(p.text_muted)
+                                            .child(format_listening_duration(item.listened_secs)),
+                                    ),
+                            )
+                    })),
+            );
 
         // Ranked cards: Top Artists, Top Albums, Top Genres (equal-height cards, Top 8, clickable)
         let rankings = h_flex()
@@ -655,149 +654,155 @@ impl NavidromeApp {
                             .child(format!("Top {}", visible.len())),
                     ),
             )
-            .child(v_flex().gap_1p5().children(visible.iter().enumerate().map(
-                |(idx, item)| {
-                    let ratio = (item.listened_secs as f32 / max_secs as f32).clamp(0.0, 1.0);
-                    // 轻微开方压缩长尾差异，同时保留真实顺序与右侧精确数字
-                    let pct = (ratio.powf(0.82) * 100.0).clamp(5.0, 100.0);
-                    let name_for_click = item.name.clone();
-                    let subtitle_for_click = item.subtitle.clone();
-                    let row_tooltip = item
-                        .subtitle
-                        .as_ref()
-                        .filter(|s| !s.trim().is_empty())
-                        .map(|sub| format!("{} — {sub}", item.name));
-                    let is_top3 = idx < 3;
-                    v_flex()
-                        .id(SharedString::from(format!(
-                            "insights-rank-{}-{idx}",
-                            kind.id()
-                        )))
-                        .px_2()
-                        .py_1p5()
-                        .gap_1()
-                        .rounded(px(tokens::radius::CONTROL))
-                        .cursor_pointer()
-                        .hover(move |style| style.bg(row_hover))
-                        .when_some(row_tooltip, |this, tip| {
-                            this.tooltip(move |window, cx| Tooltip::new(tip.clone()).build(window, cx))
-                        })
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.open_insights_ranked_item(
-                                kind,
-                                &name_for_click,
-                                subtitle_for_click.as_deref(),
-                            );
-                            cx.notify();
-                        }))
-                        .child(
-                            h_flex()
-                                .w_full()
-                                .items_baseline()
-                                .justify_between()
-                                .gap_2()
-                                .child(
-                                    h_flex()
-                                        .flex_1()
-                                        .min_w_0()
-                                        .items_baseline()
-                                        .gap_2()
-                                        .child(
-                                            div()
-                                                .flex_none()
-                                                .w(px(18.0))
-                                                .text_size(px(11.0))
-                                                .font_family(cx.theme().mono_font_family.clone())
-                                                .font_weight(if is_top3 {
-                                                    FontWeight::SEMIBOLD
-                                                } else {
-                                                    FontWeight::NORMAL
-                                                })
-                                                .text_color(if is_top3 {
-                                                    p.brand
-                                                } else {
-                                                    p.text_muted
-                                                })
-                                                .child(format!("{:02}", idx + 1)),
-                                        )
-                                        .child(
-                                            h_flex()
-                                                .flex_1()
-                                                .min_w_0()
-                                                .items_baseline()
-                                                .gap_1()
-                                                .child(
-                                                    div()
-                                                        .min_w_0()
-                                                        .text_size(px(tokens::META))
-                                                        .font_weight(FontWeight::MEDIUM)
-                                                        .text_color(p.text)
-                                                        .truncate()
-                                                        .child(item.name.clone()),
-                                                )
-                                                .when_some(
-                                                    item.subtitle
-                                                        .as_ref()
-                                                        .filter(|s| !s.trim().is_empty()),
-                                                    |this, subtitle| {
-                                                        this.child(
-                                                            div()
-                                                                .flex_shrink_0()
-                                                                .max_w(px(110.0))
-                                                                .text_size(px(tokens::CAPTION))
-                                                                .text_color(p.text_muted)
-                                                                .truncate()
-                                                                .child(format!("· {subtitle}")),
-                                                        )
-                                                    },
-                                                ),
-                                        ),
-                                )
-                                .child(
-                                    div()
-                                        .flex_none()
-                                        .text_size(px(tokens::CAPTION))
-                                        .text_color(p.text_muted)
-                                        .child(format!(
-                                            "{} · {}",
-                                            t!("%{count} plays", count = item.play_count),
-                                            format_listening_duration(item.listened_secs)
-                                        )),
-                                ),
-                        )
-                        .child(
-                            div()
-                                .ml(px(26.0))
-                                .h(px(5.0))
-                                .rounded_full()
-                                .bg(track_bg)
-                                .overflow_hidden()
-                                .child(
-                                    div()
-                                        .h_full()
-                                        .w(gpui_kit::relative(pct / 100.0))
-                                        .rounded_full()
-                                        .bg(if is_top3 {
-                                            p.brand.opacity(0.88)
-                                        } else {
-                                            p.brand.opacity(0.48)
-                                        })
-                                        .with_spring(
-                                            SharedString::from(format!(
-                                                "insights-rank-bar-{}-{idx}",
-                                                kind.id()
+            .child(
+                v_flex()
+                    .gap_1p5()
+                    .children(visible.iter().enumerate().map(|(idx, item)| {
+                        let ratio = (item.listened_secs as f32 / max_secs as f32).clamp(0.0, 1.0);
+                        // 轻微开方压缩长尾差异，同时保留真实顺序与右侧精确数字
+                        let pct = (ratio.powf(0.82) * 100.0).clamp(5.0, 100.0);
+                        let name_for_click = item.name.clone();
+                        let subtitle_for_click = item.subtitle.clone();
+                        let row_tooltip = item
+                            .subtitle
+                            .as_ref()
+                            .filter(|s| !s.trim().is_empty())
+                            .map(|sub| format!("{} — {sub}", item.name));
+                        let is_top3 = idx < 3;
+                        v_flex()
+                            .id(SharedString::from(format!(
+                                "insights-rank-{}-{idx}",
+                                kind.id()
+                            )))
+                            .px_2()
+                            .py_1p5()
+                            .gap_1()
+                            .rounded(px(tokens::radius::CONTROL))
+                            .cursor_pointer()
+                            .hover(move |style| style.bg(row_hover))
+                            .when_some(row_tooltip, |this, tip| {
+                                this.tooltip(move |window, cx| {
+                                    Tooltip::new(tip.clone()).build(window, cx)
+                                })
+                            })
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.open_insights_ranked_item(
+                                    kind,
+                                    &name_for_click,
+                                    subtitle_for_click.as_deref(),
+                                );
+                                cx.notify();
+                            }))
+                            .child(
+                                h_flex()
+                                    .w_full()
+                                    .items_baseline()
+                                    .justify_between()
+                                    .gap_2()
+                                    .child(
+                                        h_flex()
+                                            .flex_1()
+                                            .min_w_0()
+                                            .items_baseline()
+                                            .gap_2()
+                                            .child(
+                                                div()
+                                                    .flex_none()
+                                                    .w(px(18.0))
+                                                    .text_size(px(11.0))
+                                                    .font_family(
+                                                        cx.theme().mono_font_family.clone(),
+                                                    )
+                                                    .font_weight(if is_top3 {
+                                                        FontWeight::SEMIBOLD
+                                                    } else {
+                                                        FontWeight::NORMAL
+                                                    })
+                                                    .text_color(if is_top3 {
+                                                        p.brand
+                                                    } else {
+                                                        p.text_muted
+                                                    })
+                                                    .child(format!("{:02}", idx + 1)),
+                                            )
+                                            .child(
+                                                h_flex()
+                                                    .flex_1()
+                                                    .min_w_0()
+                                                    .items_baseline()
+                                                    .gap_1()
+                                                    .child(
+                                                        div()
+                                                            .min_w_0()
+                                                            .text_size(px(tokens::META))
+                                                            .font_weight(FontWeight::MEDIUM)
+                                                            .text_color(p.text)
+                                                            .truncate()
+                                                            .child(item.name.clone()),
+                                                    )
+                                                    .when_some(
+                                                        item.subtitle
+                                                            .as_ref()
+                                                            .filter(|s| !s.trim().is_empty()),
+                                                        |this, subtitle| {
+                                                            this.child(
+                                                                div()
+                                                                    .flex_shrink_0()
+                                                                    .max_w(px(110.0))
+                                                                    .text_size(px(tokens::CAPTION))
+                                                                    .text_color(p.text_muted)
+                                                                    .truncate()
+                                                                    .child(format!("· {subtitle}")),
+                                                            )
+                                                        },
+                                                    ),
+                                            ),
+                                    )
+                                    .child(
+                                        div()
+                                            .flex_none()
+                                            .text_size(px(tokens::CAPTION))
+                                            .text_color(p.text_muted)
+                                            .child(format!(
+                                                "{} · {}",
+                                                t!("%{count} plays", count = item.play_count),
+                                                format_listening_duration(item.listened_secs)
                                             )),
-                                            SpringAnimation::new(motion::CHART_SPRING)
-                                                .to(pct / 100.0)
-                                                .from(0.0),
-                                            |bar, frac| {
-                                                bar.w(gpui_kit::relative(frac.clamp(0.0, 1.0)))
-                                            },
-                                        ),
-                                ),
-                        )
-                },
-            )))
+                                    ),
+                            )
+                            .child(
+                                div()
+                                    .ml(px(26.0))
+                                    .h(px(5.0))
+                                    .rounded_full()
+                                    .bg(track_bg)
+                                    .overflow_hidden()
+                                    .child(
+                                        div()
+                                            .h_full()
+                                            .w(gpui_kit::relative(pct / 100.0))
+                                            .rounded_full()
+                                            .bg(if is_top3 {
+                                                p.brand.opacity(0.88)
+                                            } else {
+                                                p.brand.opacity(0.48)
+                                            })
+                                            .with_spring(
+                                                SharedString::from(format!(
+                                                    "insights-rank-bar-{}-{idx}",
+                                                    kind.id()
+                                                )),
+                                                SpringAnimation::new(motion::CHART_SPRING)
+                                                    .to(pct / 100.0)
+                                                    .from(0.0),
+                                                |bar, frac| {
+                                                    bar.w(gpui_kit::relative(frac.clamp(0.0, 1.0)))
+                                                },
+                                            ),
+                                    ),
+                            )
+                    })),
+            )
             .into_any_element()
     }
 
@@ -935,11 +940,11 @@ fn render_kpi_card(
                         .text_color(if accent { p.brand } else { p.text_muted })
                         .child(label),
                 )
-                .child(
-                    Icon::new(icon)
-                        .with_size(px(14.0))
-                        .text_color(if accent { p.brand } else { p.text_muted.opacity(0.75) }),
-                ),
+                .child(Icon::new(icon).with_size(px(14.0)).text_color(if accent {
+                    p.brand
+                } else {
+                    p.text_muted.opacity(0.75)
+                })),
         )
         .child(
             div()

@@ -93,10 +93,12 @@ impl WebDavClient {
         if !status.is_success() && status.as_u16() != 207 {
             anyhow::bail!("WebDAV server returned HTTP {status}");
         }
-        let body = response
-            .text()
-            .await
-            .map_err(|error| anyhow!("Failed to read WebDAV XML response: {}", error.without_url()))?;
+        let body = response.text().await.map_err(|error| {
+            anyhow!(
+                "Failed to read WebDAV XML response: {}",
+                error.without_url()
+            )
+        })?;
         parse_propfind_xml(&body, &req_url)
     }
 
@@ -159,7 +161,9 @@ impl WebDavClient {
         if bytes.is_empty() {
             return None;
         }
-        let ext = file_name.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase());
+        let ext = file_name
+            .rsplit_once('.')
+            .map(|(_, e)| e.to_ascii_lowercase());
         parse_tags_from_prefix(bytes, ext.as_deref())
     }
 }
@@ -236,12 +240,13 @@ pub(super) fn build_http_client(route: &NetworkRoute) -> Result<reqwest::Client>
         }
         NetworkRoute::Proxy(proxy_url) => {
             builder = builder.proxy(
-                reqwest::Proxy::all(proxy_url)
-                    .map_err(|e| anyhow!("invalid WebDAV proxy: {e}"))?,
+                reqwest::Proxy::all(proxy_url).map_err(|e| anyhow!("invalid WebDAV proxy: {e}"))?,
             );
         }
     }
-    builder.build().context("failed to build WebDAV HTTP client")
+    builder
+        .build()
+        .context("failed to build WebDAV HTTP client")
 }
 
 pub(super) fn build_auth_headers(username: &str, password: &str) -> HeaderMap {
@@ -354,7 +359,9 @@ pub(super) fn parse_propfind_xml(xml: &str, request_url: &Url) -> Result<Vec<Dav
 
 fn child_text_ignore_case<'a>(node: roxmltree::Node<'a, 'a>, local_name: &str) -> Option<&'a str> {
     node.children()
-        .find(|child| child.is_element() && child.tag_name().name().eq_ignore_ascii_case(local_name))
+        .find(|child| {
+            child.is_element() && child.tag_name().name().eq_ignore_ascii_case(local_name)
+        })
         .and_then(|child| child.text())
 }
 

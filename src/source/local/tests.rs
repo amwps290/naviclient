@@ -90,7 +90,10 @@ fn scans_incremental_persists_favorites_lyrics_and_resolves_local_file() {
     let cover_url = reloaded
         .cover_url(albums[0].cover_art.as_deref().unwrap())
         .unwrap();
-    assert_eq!(reloaded.cover_bytes(&cover_url).unwrap(), b"fake-jpeg-bytes");
+    assert_eq!(
+        reloaded.cover_bytes(&cover_url).unwrap(),
+        b"fake-jpeg-bytes"
+    );
 
     let songs = reloaded.album_songs(&albums[0].id);
     assert_eq!(songs.len(), 2);
@@ -190,7 +193,8 @@ fn decodes_gbk_and_utf16_sibling_lrc_files() {
 
     let gbk_wav = root.join("01 - 周杰伦 - 晴天.wav");
     write_test_wav(&gbk_wav);
-    let (gbk_bytes, _, _) = encoding_rs::GB18030.encode("[00:05.00]故事的小黄花\n[00:10.00]从出生那年就飘着\n");
+    let (gbk_bytes, _, _) =
+        encoding_rs::GB18030.encode("[00:05.00]故事的小黄花\n[00:10.00]从出生那年就飘着\n");
     fs::write(gbk_wav.with_extension("lrc"), gbk_bytes.as_ref()).unwrap();
 
     let utf16_wav = root.join("02 - ZARD - 揺れる想い.wav");
@@ -211,7 +215,10 @@ fn decodes_gbk_and_utf16_sibling_lrc_files() {
     assert_eq!(summary.total_tracks, 2);
 
     let songs = provider.folder_listing("").songs;
-    let gbk_song = songs.iter().find(|s| s.title == "晴天").expect("filename parsed title");
+    let gbk_song = songs
+        .iter()
+        .find(|s| s.title == "晴天")
+        .expect("filename parsed title");
     assert_eq!(gbk_song.artist, "周杰伦");
     assert_eq!(gbk_song.track, Some(1));
 
@@ -220,7 +227,10 @@ fn decodes_gbk_and_utf16_sibling_lrc_files() {
     assert_eq!(gbk_lyrics.lines[0].text, "故事的小黄花");
     assert_eq!(gbk_lyrics.lines[1].text, "从出生那年就飘着");
 
-    let utf16_song = songs.iter().find(|s| s.title == "揺れる想い").expect("utf16 song");
+    let utf16_song = songs
+        .iter()
+        .find(|s| s.title == "揺れる想い")
+        .expect("utf16 song");
     assert_eq!(utf16_song.artist, "ZARD");
     assert_eq!(utf16_song.track, Some(2));
     let utf16_lyrics = provider.lyrics(utf16_song).unwrap();

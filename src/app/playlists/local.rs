@@ -49,7 +49,8 @@ impl NavidromeApp {
 
     pub(in crate::app) fn open_local_playlist_without_history(&mut self, id: &str) {
         self.clear_song_multi();
-        self.state.clear_song_selection_for_scope(SongScope::LocalPlaylist);
+        self.state
+            .clear_song_selection_for_scope(SongScope::LocalPlaylist);
         if let Some(playlist) = self.local_playlists.get(id).cloned() {
             for song in playlist.songs.iter().take(40) {
                 self.ensure_song_cover(song, false);
@@ -139,15 +140,14 @@ impl NavidromeApp {
                 .placeholder(t!("Playlist name"))
                 .default_value(initial)
         });
-        self.local_playlist_ui.input_subscription = Some(cx.subscribe_in(
-            &input,
-            window,
-            |this, _, event: &InputEvent, window, cx| {
-                if matches!(event, InputEvent::PressEnter { .. }) {
-                    this.submit_local_playlist_dialog(window, cx);
-                }
-            },
-        ));
+        self.local_playlist_ui.input_subscription =
+            Some(
+                cx.subscribe_in(&input, window, |this, _, event: &InputEvent, window, cx| {
+                    if matches!(event, InputEvent::PressEnter { .. }) {
+                        this.submit_local_playlist_dialog(window, cx);
+                    }
+                }),
+            );
         self.local_playlist_ui.dialog = Some(LocalPlaylistDialog::Name {
             playlist_id,
             songs,
@@ -323,15 +323,10 @@ impl NavidromeApp {
                     .border_1()
                     .border_color(panel_border);
                 if playlist_id.is_none() && !songs.is_empty() {
-                    card = card.child(
-                        div()
-                            .text_xs()
-                            .text_color(p.text_secondary)
-                            .child(t!(
-                                "Save %{count} tracks in their current order.",
-                                count = songs.len()
-                            )),
-                    );
+                    card = card.child(div().text_xs().text_color(p.text_secondary).child(t!(
+                        "Save %{count} tracks in their current order.",
+                        count = songs.len()
+                    )));
                 }
                 card = card.child(Input::new(input).w_full());
                 content = content.child(card);
@@ -407,7 +402,12 @@ impl NavidromeApp {
                         let name = playlist.name.clone();
                         let count = playlist.song_count();
                         let songs = songs.clone();
-                        let cover = self.render_local_playlist_cover(playlist, 34.0, tokens::radius::CONTROL, Vec::new());
+                        let cover = self.render_local_playlist_cover(
+                            playlist,
+                            34.0,
+                            tokens::radius::CONTROL,
+                            Vec::new(),
+                        );
                         ghost_button(SharedString::from(format!("choose-local-playlist-{id}")))
                             .w_full()
                             .h(px(48.0))
@@ -521,14 +521,11 @@ impl NavidromeApp {
                 } else {
                     primary_button("save-local-playlist-dialog")
                 };
-                footer.child(
-                    button
-                        .label(action)
-                        .dialog_action()
-                        .on_click(cx.listener(|this, _, window, cx| {
-                            this.submit_local_playlist_dialog(window, cx);
-                        })),
-                )
+                footer.child(button.label(action).dialog_action().on_click(cx.listener(
+                    |this, _, window, cx| {
+                        this.submit_local_playlist_dialog(window, cx);
+                    },
+                )))
             });
         let submit = cx.entity().downgrade();
         dialog
@@ -658,10 +655,8 @@ impl NavidromeApp {
                 if path.extension().is_none() {
                     path.set_extension("m3u8");
                 }
-                let result = crate::local_playlists::m3u8::export_m3u8_to_file(
-                    &playlist,
-                    &path,
-                    |song| {
+                let result =
+                    crate::local_playlists::m3u8::export_m3u8_to_file(&playlist, &path, |song| {
                         playlist
                             .songs
                             .iter()
@@ -675,8 +670,7 @@ impl NavidromeApp {
                                     .map(PathBuf::from)
                                     .filter(|p| p.is_file())
                             })
-                    },
-                );
+                    });
                 let _ = this.update(cx, |this, cx| {
                     match result {
                         Ok(()) => {
@@ -823,26 +817,22 @@ impl NavidromeApp {
                                                 cx.notify();
                                             })),
                                     )
-                                    .item(
-                                        PopupMenuItem::new(t!("Export .m3u8…")).on_click(
-                                            cx.listener(move |this, _, _, cx| {
-                                                this.prompt_export_m3u8(&export_id, cx);
-                                            }),
-                                        ),
-                                    )
+                                    .item(PopupMenuItem::new(t!("Export .m3u8…")).on_click(
+                                        cx.listener(move |this, _, _, cx| {
+                                            this.prompt_export_m3u8(&export_id, cx);
+                                        }),
+                                    ))
                                     .separator()
-                                    .item(
-                                        PopupMenuItem::new(t!("Rename")).on_click(cx.listener(
-                                            move |this, _, window, cx| {
-                                                this.name_local_playlist(
-                                                    Some(&rename),
-                                                    vec![],
-                                                    window,
-                                                    cx,
-                                                );
-                                            },
-                                        )),
-                                    )
+                                    .item(PopupMenuItem::new(t!("Rename")).on_click(cx.listener(
+                                        move |this, _, window, cx| {
+                                            this.name_local_playlist(
+                                                Some(&rename),
+                                                vec![],
+                                                window,
+                                                cx,
+                                            );
+                                        },
+                                    )))
                                     .item(
                                         PopupMenuItem::new(t!("Delete")).on_click(cx.listener(
                                             move |this, _, window, cx| {
@@ -1050,7 +1040,8 @@ impl NavidromeApp {
 }
 
 fn local_playlist_card_subtitle(playlist: &LocalPlaylist) -> String {
-    let mut parts = vec![t!("%{track_count} tracks", track_count = playlist.song_count()).to_string()];
+    let mut parts =
+        vec![t!("%{track_count} tracks", track_count = playlist.song_count()).to_string()];
     if let Some(duration) = playlist.total_duration_secs() {
         parts.push(format_duration(Some(duration)));
     }

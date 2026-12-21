@@ -26,9 +26,7 @@ use crate::models::{
     Album, AlbumSort, Artist, FavoriteKey, Favorites, FolderListing, Genre, Lyrics, SearchResults,
     ServerInfo, Song,
 };
-use crate::source::{
-    AudioQuality, HttpResource, MediaKey, PlaybackResource, SourceId,
-};
+use crate::source::{AudioQuality, HttpResource, MediaKey, PlaybackResource, SourceId};
 
 use favorites::LocalFavoritesStore;
 use index::{CoverOrigin, LocalLibraryIndex};
@@ -254,13 +252,7 @@ impl LocalFolderProvider {
         guard.save(&path)
     }
 
-    pub fn search(
-        &self,
-        query: &str,
-        songs: u32,
-        albums: u32,
-        artists: u32,
-    ) -> SearchResults {
+    pub fn search(&self, query: &str, songs: u32, albums: u32, artists: u32) -> SearchResults {
         self.index
             .read()
             .map(|guard| guard.search(query, songs as usize, albums as usize, artists as usize))
@@ -334,9 +326,8 @@ impl LocalFolderProvider {
             .and_then(|guard| guard.cover_origin(cover_id).cloned())
             .ok_or_else(|| anyhow!("Local cover art not found: {cover_id}"))?;
         match origin {
-            CoverOrigin::ImageFile(path) => {
-                fs::read(&path).map_err(|error| anyhow!("Failed to read cover {}: {error}", path.display()))
-            }
+            CoverOrigin::ImageFile(path) => fs::read(&path)
+                .map_err(|error| anyhow!("Failed to read cover {}: {error}", path.display())),
             CoverOrigin::EmbeddedAudio(path) => scanner::extract_embedded_cover(&path)
                 .ok_or_else(|| anyhow!("No embedded cover art in {}", path.display())),
         }

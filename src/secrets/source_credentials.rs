@@ -16,6 +16,7 @@ use zeroize::Zeroizing;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CredentialError {
     Missing,
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     Locked,
     Unavailable,
     Invalid,

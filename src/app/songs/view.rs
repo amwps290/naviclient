@@ -111,38 +111,39 @@ impl NavidromeApp {
                 };
                 let active_sort = self.state.song_sort.active(scope);
                 let sortable = scope.is_sortable();
-                let sort_header =
-                    |column: super::sort::SongSortColumn, label: SharedString, right_align: bool| {
-                        let active = active_sort.filter(|s| s.column == column);
-                        let indicator = active.map(|s| match s.direction {
-                            super::sort::SortDirection::Asc => AppIcon::ChevronUp,
-                            super::sort::SortDirection::Desc => AppIcon::ChevronDown,
-                        });
-                        h_flex()
-                            .id(SharedString::from(format!(
-                                "song-sort-{scope}-{}",
-                                column.id()
-                            )))
-                            .items_center()
-                            .gap_1()
-                            .when(right_align, |el| el.justify_end())
-                            .when(active.is_some(), |el| {
-                                el.text_color(p.brand).font_weight(FontWeight::SEMIBOLD)
-                            })
-                            .when(sortable, |el| {
-                                el.cursor_pointer()
-                                    .rounded(px(4.0))
-                                    .hover(|style| style.text_color(p.text))
-                                    .on_click(cx.listener(move |this, _, _, cx| {
-                                        this.state.toggle_song_sort(scope, column);
-                                        cx.notify();
-                                    }))
-                            })
-                            .child(label)
-                            .when_some(indicator, |el, icon| {
-                                el.child(Icon::new(icon).with_size(px(12.0)))
-                            })
-                    };
+                let sort_header = |column: super::sort::SongSortColumn,
+                                   label: SharedString,
+                                   right_align: bool| {
+                    let active = active_sort.filter(|s| s.column == column);
+                    let indicator = active.map(|s| match s.direction {
+                        super::sort::SortDirection::Asc => AppIcon::ChevronUp,
+                        super::sort::SortDirection::Desc => AppIcon::ChevronDown,
+                    });
+                    h_flex()
+                        .id(SharedString::from(format!(
+                            "song-sort-{scope}-{}",
+                            column.id()
+                        )))
+                        .items_center()
+                        .gap_1()
+                        .when(right_align, |el| el.justify_end())
+                        .when(active.is_some(), |el| {
+                            el.text_color(p.brand).font_weight(FontWeight::SEMIBOLD)
+                        })
+                        .when(sortable, |el| {
+                            el.cursor_pointer()
+                                .rounded(px(4.0))
+                                .hover(|style| style.text_color(p.text))
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    this.state.toggle_song_sort(scope, column);
+                                    cx.notify();
+                                }))
+                        })
+                        .child(label)
+                        .when_some(indicator, |el, icon| {
+                            el.child(Icon::new(icon).with_size(px(12.0)))
+                        })
+                };
                 this.child(
                     h_flex()
                         .h(px(34.0))
@@ -171,17 +172,11 @@ impl NavidromeApp {
                         .when(scope.shows_row_cover(), |this| {
                             this.child(div().w(px(42.0)))
                         })
-                        .child(
-                            div()
-                                .flex_1()
-                                .flex_grow(3.0)
-                                .min_w_0()
-                                .child(sort_header(
-                                    super::sort::SongSortColumn::Title,
-                                    t!("Title").into(),
-                                    false,
-                                )),
-                        )
+                        .child(div().flex_1().flex_grow(3.0).min_w_0().child(sort_header(
+                            super::sort::SongSortColumn::Title,
+                            t!("Title").into(),
+                            false,
+                        )))
                         .when(!compact_columns, |this| {
                             this.child(
                                 div()
@@ -396,10 +391,7 @@ impl NavidromeApp {
         .with_animation(
             SharedString::from(format!("multi-action-bar-{scope}")),
             Animation::new(motion::FAST).with_easing(ease_out_quint()),
-            |this, delta| {
-                this.top(px(motion::lerp(-8.0, 0.0, delta)))
-                    .opacity(delta)
-            },
+            |this, delta| this.top(px(motion::lerp(-8.0, 0.0, delta))).opacity(delta),
         )
         .into_any_element()
     }

@@ -220,28 +220,25 @@ impl NavidromeApp {
 
     fn render_language_settings(&self, cx: &Context<Self>) -> gpui_kit::AnyElement {
         let app = cx.entity().downgrade();
-        let picker = settings_inline_picker(
-            "language-select",
-            self.config.language.native_label(),
-            cx,
-        )
-            .dropdown_menu(move |menu, _, cx| {
-                app.update(cx, |this, cx| {
-                    let mut menu = menu;
-                    for preference in LanguagePreference::ALL {
-                        menu = menu.item(
-                            PopupMenuItem::new(preference.native_label())
-                                .checked(this.config.language == preference)
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    this.set_language(preference, cx);
-                                })),
-                        );
-                    }
-                    menu
+        let picker =
+            settings_inline_picker("language-select", self.config.language.native_label(), cx)
+                .dropdown_menu(move |menu, _, cx| {
+                    app.update(cx, |this, cx| {
+                        let mut menu = menu;
+                        for preference in LanguagePreference::ALL {
+                            menu = menu.item(
+                                PopupMenuItem::new(preference.native_label())
+                                    .checked(this.config.language == preference)
+                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                        this.set_language(preference, cx);
+                                    })),
+                            );
+                        }
+                        menu
+                    })
+                    .expect("app owns language menu")
                 })
-                .expect("app owns language menu")
-            })
-            .into_any_element();
+                .into_any_element();
 
         settings_group(
             Some(t!("Language").into()),

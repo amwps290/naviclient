@@ -269,7 +269,9 @@ impl WebDavProvider {
                 // Partial HTTP Range tag peek (bounded per scan so massive libraries stay fast).
                 let peeked_tags = if tag_peeks < MAX_TAG_PEEKS_PER_SCAN {
                     tag_peeks += 1;
-                    self.client.peek_audio_tags(&file.url, &file.file_name).await
+                    self.client
+                        .peek_audio_tags(&file.url, &file.file_name)
+                        .await
                 } else {
                     None
                 };
@@ -457,7 +459,9 @@ impl WebDavProvider {
         let mime_hint = song.content_type.clone().or_else(|| {
             song.suffix
                 .as_deref()
-                .and_then(|ext| crate::source::local::mime_for_path(std::path::Path::new(&format!("f.{ext}"))))
+                .and_then(|ext| {
+                    crate::source::local::mime_for_path(std::path::Path::new(&format!("f.{ext}")))
+                })
                 .map(str::to_string)
         });
         let http = HttpResource::new(file_url)
@@ -551,9 +555,15 @@ pub fn webdav_credential_key(profile_id: &str) -> String {
     format!("webdav-{profile_id}")
 }
 
-pub fn resolve_webdav_password(profile_id: &str, fallback_password: &str, in_keyring: bool) -> String {
+pub fn resolve_webdav_password(
+    profile_id: &str,
+    fallback_password: &str,
+    in_keyring: bool,
+) -> String {
     if in_keyring {
-        if let Some((_, password)) = crate::secrets::load_password(&webdav_credential_key(profile_id)) {
+        if let Some((_, password)) =
+            crate::secrets::load_password(&webdav_credential_key(profile_id))
+        {
             return password;
         }
     }

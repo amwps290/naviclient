@@ -28,10 +28,11 @@ pub(in crate::app) fn configured_source(config: &Config, id: &SourceId) -> Optio
                     Vec::new(),
                 ));
             }
-            let crate::source::SourceProfile::LocalFolder { id: profile_id, name, roots } = config
-                .sources
-                .iter()
-                .find(|profile| profile.id() == *id)?
+            let crate::source::SourceProfile::LocalFolder {
+                id: profile_id,
+                name,
+                roots,
+            } = config.sources.iter().find(|profile| profile.id() == *id)?
             else {
                 return None;
             };
@@ -58,8 +59,11 @@ pub(in crate::app) fn configured_source(config: &Config, id: &SourceId) -> Optio
                 return None;
             }
             let route = config.route_for(id).ok()?;
-            let resolved_pw =
-                crate::source::webdav::resolve_webdav_password(profile_id, password, *password_in_keyring);
+            let resolved_pw = crate::source::webdav::resolve_webdav_password(
+                profile_id,
+                password,
+                *password_in_keyring,
+            );
             MusicSource::webdav(
                 profile_id.clone(),
                 name.clone(),

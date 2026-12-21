@@ -81,7 +81,9 @@ struct State {
 type SharedState = Arc<Mutex<State>>;
 
 fn lock_state(state: &SharedState) -> std::sync::MutexGuard<'_, State> {
-    state.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+    state
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
 fn publish(state: &SharedState, revision: u128, stage: Stage, png: Option<Vec<u8>>) -> bool {
@@ -196,28 +198,29 @@ fn restart(state: &SharedState, client: BilibiliClient, proxy: Option<String>) {
             let shared_for_save = shared.clone();
             let source_for_save = source.clone();
             let verified_for_save = verified.clone();
-            let old_key = tokio::task::spawn_blocking(move || -> Result<Option<String>, &'static str> {
-                let mut current = lock_state(&shared_for_save);
-                if current.revision != revision || current.stage == Stage::Cancelled {
-                    return Ok(None);
-                }
-                let (next, old_key) = account::prepare_config(
-                    &config::load(),
-                    &source_for_save,
-                    &verified_for_save,
-                    &restored,
-                    staged.key(),
-                    proxy,
-                )
-                .map_err(credential_message)?;
-                config::save(&next).map_err(|_| "无法保存账号设置，请重试。")?;
-                staged.commit();
-                current.stage = Stage::Complete;
-                current.png = None;
-                Ok(old_key)
-            })
-            .await
-            .map_err(|_| "无法保存账号设置，请重试。")??;
+            let old_key =
+                tokio::task::spawn_blocking(move || -> Result<Option<String>, &'static str> {
+                    let mut current = lock_state(&shared_for_save);
+                    if current.revision != revision || current.stage == Stage::Cancelled {
+                        return Ok(None);
+                    }
+                    let (next, old_key) = account::prepare_config(
+                        &config::load(),
+                        &source_for_save,
+                        &verified_for_save,
+                        &restored,
+                        staged.key(),
+                        proxy,
+                    )
+                    .map_err(credential_message)?;
+                    config::save(&next).map_err(|_| "无法保存账号设置，请重试。")?;
+                    staged.commit();
+                    current.stage = Stage::Complete;
+                    current.png = None;
+                    Ok(old_key)
+                })
+                .await
+                .map_err(|_| "无法保存账号设置，请重试。")??;
             if let Some(key) = old_key {
                 if crate::secrets::source_credentials::validate_reference(
                     &source,

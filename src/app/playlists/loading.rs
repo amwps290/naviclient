@@ -123,9 +123,12 @@ impl NavidromeApp {
                     .send(crate::playlist::loading::PlaylistUpdate::Complete(progress))
                     .await;
             });
-            self.state
-                .playlists
-                .attach_detail_stream(request, source, receiver, task.abort_handle());
+            self.state.playlists.attach_detail_stream(
+                request,
+                source,
+                receiver,
+                task.abort_handle(),
+            );
             return;
         }
         let tx = self.tx.clone();

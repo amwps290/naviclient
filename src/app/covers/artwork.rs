@@ -24,7 +24,8 @@ pub(crate) fn normalize_cover_bytes(bytes: Vec<u8>) -> Vec<u8> {
     if format == image::ImageFormat::Gif {
         return bytes;
     }
-    let Ok((width, height)) = ImageReader::with_format(Cursor::new(&bytes), format).into_dimensions()
+    let Ok((width, height)) =
+        ImageReader::with_format(Cursor::new(&bytes), format).into_dimensions()
     else {
         return bytes;
     };
@@ -49,8 +50,10 @@ pub(crate) fn normalize_cover_bytes(bytes: Vec<u8>) -> Vec<u8> {
             .write_to(&mut Cursor::new(&mut encoded), image::ImageFormat::Png)
             .is_ok()
     } else {
-        let mut encoder =
-            image::codecs::jpeg::JpegEncoder::new_with_quality(&mut encoded, REENCODED_JPEG_QUALITY);
+        let mut encoder = image::codecs::jpeg::JpegEncoder::new_with_quality(
+            &mut encoded,
+            REENCODED_JPEG_QUALITY,
+        );
         encoder.encode_image(&resized.to_rgb8()).is_ok()
     };
     if ok && !encoded.is_empty() && encoded.len() < bytes.len() {

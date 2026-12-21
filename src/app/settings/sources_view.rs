@@ -24,39 +24,39 @@ impl NavidromeApp {
             tokens::ICON_BUTTON_SM,
         )
         .dropdown_menu(move |menu, _, cx| {
-                app.update(cx, |_, cx| {
-                    menu.item(
-                        PopupMenuItem::new("Navidrome / OpenSubsonic")
-                            .icon(AppIcon::Server)
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                this.open_server_dialog(None, window, cx);
-                            })),
-                    )
-                    .item(
-                        PopupMenuItem::new(t!("Bilibili favorites"))
-                            .icon(AppIcon::Video)
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                this.open_bilibili_login(None, window, cx);
-                            })),
-                    )
-                    .item(
-                        PopupMenuItem::new(t!("Local music folder"))
-                            .icon(AppIcon::Folder)
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                this.open_local_folder_dialog(None, window, cx);
-                            })),
-                    )
-                    .item(
-                        PopupMenuItem::new(t!("WebDAV / Alist storage"))
-                            .icon(AppIcon::Cloud)
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                this.open_webdav_dialog(None, window, cx);
-                            })),
-                    )
-                })
-                .expect("app owns source menu")
+            app.update(cx, |_, cx| {
+                menu.item(
+                    PopupMenuItem::new("Navidrome / OpenSubsonic")
+                        .icon(AppIcon::Server)
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.open_server_dialog(None, window, cx);
+                        })),
+                )
+                .item(
+                    PopupMenuItem::new(t!("Bilibili favorites"))
+                        .icon(AppIcon::Video)
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.open_bilibili_login(None, window, cx);
+                        })),
+                )
+                .item(
+                    PopupMenuItem::new(t!("Local music folder"))
+                        .icon(AppIcon::Folder)
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.open_local_folder_dialog(None, window, cx);
+                        })),
+                )
+                .item(
+                    PopupMenuItem::new(t!("WebDAV / Alist storage"))
+                        .icon(AppIcon::Cloud)
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.open_webdav_dialog(None, window, cx);
+                        })),
+                )
             })
-            .into_any_element()
+            .expect("app owns source menu")
+        })
+        .into_any_element()
     }
 
     pub(in crate::app) fn render_source_settings(
@@ -453,9 +453,11 @@ impl NavidromeApp {
                                 ProviderKind::Bilibili => {
                                     this.open_bilibili_login(Some(edit.clone()), window, cx)
                                 }
-                                ProviderKind::LocalFolder => {
-                                    this.open_local_folder_dialog(Some(&edit.profile_id), window, cx)
-                                }
+                                ProviderKind::LocalFolder => this.open_local_folder_dialog(
+                                    Some(&edit.profile_id),
+                                    window,
+                                    cx,
+                                ),
                                 ProviderKind::WebDav => {
                                     this.open_webdav_dialog(Some(&edit.profile_id), window, cx)
                                 }

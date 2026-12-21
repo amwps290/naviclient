@@ -41,14 +41,7 @@ fn parses_webdav_propfind_xml_and_infers_metadata() {
     assert_eq!(entries[1].etag.as_deref(), Some("abc123"));
 
     let source_id = SourceId::new(ProviderKind::WebDav, "nas-1");
-    let track = index::infer_metadata_from_path(
-        &source_id,
-        &entries[1],
-        "/dav",
-        None,
-        None,
-        None,
-    );
+    let track = index::infer_metadata_from_path(&source_id, &entries[1], "/dav", None, None, None);
     assert_eq!(track.song.title, "Sunny Day");
     assert_eq!(track.song.track, Some(1));
     assert_eq!(track.song.album, "Music");
@@ -164,7 +157,10 @@ async fn scans_mock_webdav_server_resolves_auth_stream_cover_and_lrc() {
     let cover_url = provider
         .cover_url(albums[0].cover_art.as_deref().unwrap())
         .unwrap();
-    assert_eq!(provider.cover_bytes(&cover_url).await.unwrap(), b"coverbytes");
+    assert_eq!(
+        provider.cover_bytes(&cover_url).await.unwrap(),
+        b"coverbytes"
+    );
 
     // Lyrics fetch via sibling .lrc
     let lyrics = provider.lyrics(&songs[0]).await.unwrap();
@@ -174,7 +170,10 @@ async fn scans_mock_webdav_server_resolves_auth_stream_cover_and_lrc() {
     // Playback resolution attaches Basic Auth header.
     let playback = provider.resolve_playback(&songs[0]).unwrap();
     assert!(playback.http.headers().contains_key("authorization"));
-    assert!(playback.http.url().ends_with("/dav/ArtistA/AlbumX/01%20Starlight.flac"));
+    assert!(playback
+        .http
+        .url()
+        .ends_with("/dav/ArtistA/AlbumX/01%20Starlight.flac"));
 
     // Local favorites persistence
     provider

@@ -1,6 +1,6 @@
 use super::*;
-use gpui_kit::{BoxShadow, Corners, Modifiers, Tiling};
 use gpui_kit::{size, TestAppContext, VisualTestContext};
+use gpui_kit::{BoxShadow, Corners, Modifiers, Tiling};
 
 #[derive(Default)]
 struct Card {

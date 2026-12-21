@@ -174,11 +174,7 @@ impl NavidromeApp {
             .overflow_hidden()
             .rounded(px(cover_radius))
             .shadow(cover_shadow(false, cx))
-            .child(
-                img(cover_image)
-                    .size_full()
-                    .object_fit(ObjectFit::Cover),
-            )
+            .child(img(cover_image).size_full().object_fit(ObjectFit::Cover))
             .with_spring(
                 SharedString::from(format!("hero-cover-{scope}")),
                 SpringAnimation::new(HERO_COLLAPSE_SPRING)

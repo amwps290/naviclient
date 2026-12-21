@@ -93,10 +93,7 @@ async fn download_track_inner(
                     let _ = fs::remove_file(&dest_path);
                 }
                 fs::rename(&part_path, &dest_path).with_context(|| {
-                    format!(
-                        "failed to finalize offline file {}",
-                        dest_path.display()
-                    )
+                    format!("failed to finalize offline file {}", dest_path.display())
                 })?;
                 len
             }
@@ -112,8 +109,14 @@ async fn download_track_inner(
         if crate::config::read_source_cover_cache(config, api.id(), cover_id).is_none() {
             if let Ok(cover_url) = api.cover_url(cover_id, 384) {
                 if let Ok(cover_bytes) = api.get_bytes(&cover_url).await {
-                    let normalized = crate::app::covers::artwork::normalize_cover_bytes(cover_bytes);
-                    crate::config::write_source_cover_cache(config, api.id(), cover_id, &normalized);
+                    let normalized =
+                        crate::app::covers::artwork::normalize_cover_bytes(cover_bytes);
+                    crate::config::write_source_cover_cache(
+                        config,
+                        api.id(),
+                        cover_id,
+                        &normalized,
+                    );
                 }
             }
         }

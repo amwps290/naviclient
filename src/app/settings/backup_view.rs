@@ -332,14 +332,16 @@ impl NavidromeApp {
                     match parsed {
                         Ok(bundle) => {
                             let selection = bundle.selection_from_contents();
-                            this.state.settings.open_dialog(SettingsDialog::RestoreBackup(
-                                Box::new(RestoreBackupDialog {
-                                    file_name,
-                                    bundle,
-                                    selection,
-                                    mode: RestoreMode::Merge,
-                                }),
-                            ));
+                            this.state
+                                .settings
+                                .open_dialog(SettingsDialog::RestoreBackup(Box::new(
+                                    RestoreBackupDialog {
+                                        file_name,
+                                        bundle,
+                                        selection,
+                                        mode: RestoreMode::Merge,
+                                    },
+                                )));
                             this.show_settings_dialog(window, cx);
                         }
                         Err(error) => {
@@ -452,7 +454,10 @@ impl NavidromeApp {
                 Some(
                     format!(
                         "{} · {}",
-                        t!("%{count} saved track preferences", count = lyrics.songs.len()),
+                        t!(
+                            "%{count} saved track preferences",
+                            count = lyrics.songs.len()
+                        ),
                         t!("%{count} cached lyrics", count = lyrics.bodies.len())
                     )
                     .into(),
@@ -667,9 +672,8 @@ impl NavidromeApp {
                 window.close_dialog(cx);
                 let mut parts = Vec::new();
                 if summary.sources_restored > 0 {
-                    parts.push(
-                        t!("%{count} sources", count = summary.sources_restored).to_string(),
-                    );
+                    parts
+                        .push(t!("%{count} sources", count = summary.sources_restored).to_string());
                 }
                 if summary.lyrics_restored > 0 {
                     parts.push(t!("%{count} lyrics", count = summary.lyrics_restored).to_string());
@@ -685,8 +689,11 @@ impl NavidromeApp {
                 }
                 if summary.playlists_restored > 0 {
                     parts.push(
-                        t!("%{count} local playlists", count = summary.playlists_restored)
-                            .to_string(),
+                        t!(
+                            "%{count} local playlists",
+                            count = summary.playlists_restored
+                        )
+                        .to_string(),
                     );
                 }
                 if summary.sessions_restored > 0 {
@@ -811,9 +818,8 @@ impl NavidromeApp {
         }
         if selection.listening_log {
             if let Some(entries) = bundle.listening_log {
-                summary.listening_entries_restored = self
-                    .listening_log
-                    .import_entries(entries, overwrite)?;
+                summary.listening_entries_restored =
+                    self.listening_log.import_entries(entries, overwrite)?;
                 self.state.insights.mark_dirty();
             }
         }

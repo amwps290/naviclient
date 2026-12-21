@@ -39,9 +39,7 @@ impl ListeningRange {
             Self::Last30Days => Some(now_ts.saturating_sub(30 * 86_400)),
             Self::ThisYear => {
                 let dt = Local.timestamp_opt(now_ts as i64, 0).single()?;
-                let jan1 = Local
-                    .with_ymd_and_hms(dt.year(), 1, 1, 0, 0, 0)
-                    .single()?;
+                let jan1 = Local.with_ymd_and_hms(dt.year(), 1, 1, 0, 0, 0).single()?;
                 u64::try_from(jan1.timestamp()).ok()
             }
             Self::AllTime => None,
@@ -161,7 +159,12 @@ pub fn aggregate_insights(
                 .or_insert_with(|| (album.to_string(), artist.to_string(), 1, secs));
         }
 
-        if let Some(genre) = entry.genre.as_deref().map(str::trim).filter(|g| !g.is_empty()) {
+        if let Some(genre) = entry
+            .genre
+            .as_deref()
+            .map(str::trim)
+            .filter(|g| !g.is_empty())
+        {
             let norm = genre.to_lowercase();
             genres_map
                 .entry(norm)
@@ -191,7 +194,12 @@ pub fn aggregate_insights(
         b.play_count
             .cmp(&a.play_count)
             .then_with(|| b.listened_secs.cmp(&a.listened_secs))
-            .then_with(|| a.song.title.to_lowercase().cmp(&b.song.title.to_lowercase()))
+            .then_with(|| {
+                a.song
+                    .title
+                    .to_lowercase()
+                    .cmp(&b.song.title.to_lowercase())
+            })
     });
     top_songs.truncate(20);
 

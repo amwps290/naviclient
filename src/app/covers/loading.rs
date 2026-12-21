@@ -15,10 +15,11 @@ impl NavidromeApp {
     }
 
     pub(in crate::app) fn ensure_song_cover(&mut self, song: &Song, want_palette: bool) {
-        let source = self
-            .source_for_song(song)
-            .cloned()
-            .or_else(|| song.source.as_ref().and_then(|id| self.available_source(id)));
+        let source = self.source_for_song(song).cloned().or_else(|| {
+            song.source
+                .as_ref()
+                .and_then(|id| self.available_source(id))
+        });
         self.ensure_source_cover(source, song.cover_art.as_deref(), want_palette);
     }
 
@@ -63,8 +64,8 @@ impl NavidromeApp {
             // 整条加载管线限流，而不只是解码：大收藏库若同时下载几百张封面，
             // 每个任务都会在等待解码许可时持有完整字节，造成明显瞬时内存峰值。
             let _permit = cover_slots.acquire_owned().await;
-            let offline_only = config.offline_mode
-                && source.provider != crate::source::ProviderKind::LocalFolder;
+            let offline_only =
+                config.offline_mode && source.provider != crate::source::ProviderKind::LocalFolder;
             // 先查磁盘缓存，命中跳过网络；若旧磁盘缓存是超大原图，顺带降采样并回写。
             let result = match config::read_source_cover_cache(&config, &source, &id) {
                 Some(bytes) => {
