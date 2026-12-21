@@ -49,7 +49,7 @@ jobs:
           cargo test --locked -j 8 --all-targets 2>&1 | tee test-output.log
           status=${PIPESTATUS[0]}
           if [ "$status" -ne 0 ]; then
-            message=$(tail -n 120 test-output.log | sed 's/%/%25/g' | tr '\n' '\r' | sed 's/\r/%0A/g' | cut -c1-6000)
+            message=$(tail -n 80 test-output.log | sed 's/%/%25/g' | tr '\n' '\r' | sed 's/\r/%0A/g' | tail -c 3600)
             echo "::error title=cargo-test-output::$message"
           fi
           exit "$status"
