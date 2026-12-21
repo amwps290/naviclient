@@ -44,6 +44,7 @@ jobs:
       - name: Run tests
         shell: bash
         run: |
+          set +e
           set -o pipefail
           cargo test --locked -j 8 --all-targets 2>&1 | tee test-output.log
           status=${PIPESTATUS[0]}
