@@ -10,8 +10,9 @@ pub(in crate::app) fn match_shortcut(
     settings: &crate::models::ShortcutSettings,
     keystroke: &Keystroke,
 ) -> Option<ShortcutAction> {
+    let os = crate::operating_system();
     ShortcutAction::ALL.into_iter().find(|action| {
-        Keystroke::parse(settings.binding(*action)).is_ok_and(|binding| {
+        Keystroke::parse_with_os(settings.binding(*action), os).is_ok_and(|binding| {
             binding.key == keystroke.key && binding.modifiers == keystroke.modifiers
         })
     })
@@ -45,8 +46,9 @@ pub(in crate::app) fn shortcut_label(action: ShortcutAction) -> std::borrow::Cow
 }
 
 pub(in crate::app) fn shortcut_display(binding: &str) -> String {
-    Keystroke::parse(binding)
-        .map(|keystroke| keystroke.to_string())
+    let os = crate::operating_system();
+    Keystroke::parse_with_os(binding, os)
+        .map(|keystroke| keystroke.display(os).to_string())
         .unwrap_or_else(|_| binding.to_string())
 }
 
@@ -55,11 +57,12 @@ pub(in crate::app) fn shortcut_conflict(
     target: ShortcutAction,
     binding: &str,
 ) -> Option<ShortcutAction> {
-    let normalized = Keystroke::parse(binding).ok()?.unparse();
+    let os = crate::operating_system();
+    let normalized = Keystroke::parse_with_os(binding, os).ok()?.unparse(os);
     ShortcutAction::ALL.into_iter().find(|action| {
         *action != target
-            && Keystroke::parse(settings.binding(*action))
-                .is_ok_and(|candidate| candidate.unparse() == normalized)
+            && Keystroke::parse_with_os(settings.binding(*action), os)
+                .is_ok_and(|candidate| candidate.unparse(os) == normalized)
     })
 }
 
@@ -68,11 +71,12 @@ pub(in crate::app) fn global_shortcut_conflict(
     target: ShortcutAction,
     binding: &str,
 ) -> Option<ShortcutAction> {
-    let normalized = Keystroke::parse(binding).ok()?.unparse();
+    let os = crate::operating_system();
+    let normalized = Keystroke::parse_with_os(binding, os).ok()?.unparse(os);
     ShortcutAction::GLOBAL_PLAYBACK.into_iter().find(|action| {
         *action != target
-            && Keystroke::parse(settings.binding(*action))
-                .is_ok_and(|candidate| candidate.unparse() == normalized)
+            && Keystroke::parse_with_os(settings.binding(*action), os)
+                .is_ok_and(|candidate| candidate.unparse(os) == normalized)
     })
 }
 

@@ -335,9 +335,10 @@ JavaScript runtime.
 
 ## Build and Run
 
-Use a recent stable Rust toolchain (verified with Rust 1.96.1). The UI depends
-on `gpui-kit` 0.7.1, which supplies matching GPUI, platform, component and icon
-crates. `Cargo.lock` pins the complete dependency set.
+Use a recent stable Rust toolchain (verified with Rust 1.100.1; GPUI 0.3 requires
+a toolchain with `trim_prefix_suffix`). The UI depends on `gpui-kit` 1.1.0 with the
+GPUI Fast 0.1.24 backend, which supplies the GPUI core, platform, component and
+icon crates. `Cargo.lock` pins the complete dependency set.
 
 ```bash
 cargo run --locked

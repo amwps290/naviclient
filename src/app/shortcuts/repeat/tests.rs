@@ -1,7 +1,7 @@
 use super::*;
 
 fn key(binding: &str) -> Keystroke {
-    Keystroke::parse(binding).unwrap()
+    Keystroke::parse_with_os(binding, crate::operating_system()).unwrap()
 }
 
 #[test]
@@ -126,7 +126,7 @@ fn guarded_event_sequences_match_the_previous_inline_policy() {
         for action in ShortcutAction::ALL.into_iter().cycle().take(64) {
             for keystroke in [&keys[tick % keys.len()], &keys[tick % keys.len()]] {
                 let at = now + Duration::from_millis(tick as u64 * step);
-                let pressed = keystroke.unparse();
+                let pressed = keystroke.unparse(crate::operating_system());
                 let repeated = previous == pressed
                     && at.duration_since(previous_at) < Duration::from_millis(250);
                 let expected = !repeated

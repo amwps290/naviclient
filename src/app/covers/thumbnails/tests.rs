@@ -111,7 +111,7 @@ impl Render for Probe {
     }
 }
 
-#[gpui_pre::test]
+#[gpui_kit::test]
 fn background_completion_reuses_textures_and_updates_for_display_scale(cx: &mut TestAppContext) {
     let runner = cx.clone();
     let source = source_image();

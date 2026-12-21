@@ -30,7 +30,7 @@ fn font_family_weight_style_features_and_fallbacks_have_independent_measurements
             ..base.clone()
         },
         Font {
-            features: FontFeatures(Arc::new(vec![("liga".into(), 0)])),
+            features: FontFeatures::disable_ligatures(),
             ..base.clone()
         },
         Font {

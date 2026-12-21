@@ -1,3 +1,4 @@
+use gpui_kit::IntoElement;
 use super::*;
 use gpui_kit::component::Root;
 use gpui_kit::{
@@ -9,20 +10,17 @@ struct Probe {
     position: u64,
 }
 
-#[gpui_pre::test]
+#[gpui_kit::test]
 fn foreground_masks_keep_ascenders_and_descenders_when_line_height_is_too_small(
     cx: &mut TestAppContext,
 ) {
     cx.update(gpui_kit::init);
-    let window = cx.update(|cx| {
-        cx.open_window(Default::default(), |window, cx| {
-            let view = cx.new(|_| Probe {
-                width: 90.0,
-                position: 2250,
-            });
-            cx.new(|cx| Root::new(view, window, cx))
-        })
-        .unwrap()
+    let window = cx.add_window(|window, cx| {
+        let view = cx.new(|_| Probe {
+            width: 90.0,
+            position: 2250,
+        });
+        Root::new(view, window, cx)
     });
     let mut visual = VisualTestContext::from_window(window.into(), cx);
     visual.update(|window, _| {
@@ -103,20 +101,17 @@ impl Render for Probe {
     }
 }
 
-#[gpui_pre::test]
+#[gpui_kit::test]
 fn word_drawing_survives_resize_pause_and_bidirectional_seeks(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let mut probe = None;
-    let window = cx.update(|cx| {
-        cx.open_window(Default::default(), |window, cx| {
-            let view = cx.new(|_| Probe {
-                width: 300.0,
-                position: 1250,
-            });
-            probe = Some(view.clone());
-            cx.new(|cx| Root::new(view, window, cx))
-        })
-        .unwrap()
+    let window = cx.add_window(|window, cx| {
+        let view = cx.new(|_| Probe {
+            width: 300.0,
+            position: 1250,
+        });
+        probe = Some(view.clone());
+        Root::new(view, window, cx)
     });
     let probe = probe.unwrap();
     let mut visual = VisualTestContext::from_window(window.into(), cx);

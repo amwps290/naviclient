@@ -433,18 +433,15 @@ fn bar_on_screen(
     cx.update(gpui_kit::init);
     let cache = cache(directory);
     let mut probe = None;
-    let window = cx.update(|cx| {
-        cx.open_window(Default::default(), |window, cx| {
-            let entity = cx.new(|_| Probe {
-                bar: open_bar(),
-                lyrics: showing(document()),
-                cache,
-                width: 500.0,
-            });
-            probe = Some(entity.clone());
-            cx.new(|cx| Root::new(entity, window, cx))
-        })
-        .unwrap()
+    let window = cx.add_window(|window, cx| {
+        let entity = cx.new(|_| Probe {
+            bar: open_bar(),
+            lyrics: showing(document()),
+            cache,
+            width: 500.0,
+        });
+        probe = Some(entity.clone());
+        Root::new(entity, window, cx)
     });
     let mut visual = VisualTestContext::from_window(window.into(), cx);
     draw(&mut visual);
@@ -459,7 +456,7 @@ fn click(visual: &mut VisualTestContext, button: &'static str) {
     draw(visual);
 }
 
-#[gpui_pre::test]
+#[gpui_kit::test]
 fn each_step_button_shifts_the_song_by_its_label(cx: &mut TestAppContext) {
     let directory = tempfile::tempdir().unwrap();
     let (probe, mut visual) = bar_on_screen(cx, &directory);
@@ -475,7 +472,7 @@ fn each_step_button_shifts_the_song_by_its_label(cx: &mut TestAppContext) {
     }
 }
 
-#[gpui_pre::test]
+#[gpui_kit::test]
 fn reset_button_clears_the_shift(cx: &mut TestAppContext) {
     let directory = tempfile::tempdir().unwrap();
     let (probe, mut visual) = bar_on_screen(cx, &directory);
@@ -484,7 +481,7 @@ fn reset_button_clears_the_shift(cx: &mut TestAppContext) {
     visual.update(|_, cx| assert_eq!(offset(&probe.read(cx).lyrics), 0));
 }
 
-#[gpui_pre::test]
+#[gpui_kit::test]
 fn reset_button_is_inert_while_the_song_is_unadjusted(cx: &mut TestAppContext) {
     let directory = tempfile::tempdir().unwrap();
     let (probe, mut visual) = bar_on_screen(cx, &directory);
@@ -499,7 +496,7 @@ fn reset_button_is_inert_while_the_song_is_unadjusted(cx: &mut TestAppContext) {
     visual.update(|_, cx| assert!(probe.read(cx).lyrics.loading()));
 }
 
-#[gpui_pre::test]
+#[gpui_kit::test]
 fn align_button_arms_and_disarms_the_next_click(cx: &mut TestAppContext) {
     let directory = tempfile::tempdir().unwrap();
     let (probe, mut visual) = bar_on_screen(cx, &directory);
@@ -509,7 +506,7 @@ fn align_button_arms_and_disarms_the_next_click(cx: &mut TestAppContext) {
     visual.update(|_, cx| assert!(!probe.read(cx).bar.is_aligning()));
 }
 
-#[gpui_pre::test]
+#[gpui_kit::test]
 fn close_button_takes_the_bar_off_screen(cx: &mut TestAppContext) {
     let directory = tempfile::tempdir().unwrap();
     let (probe, mut visual) = bar_on_screen(cx, &directory);
@@ -518,7 +515,7 @@ fn close_button_takes_the_bar_off_screen(cx: &mut TestAppContext) {
     assert!(visual.debug_bounds("lyrics-align").is_none());
 }
 
-#[gpui_pre::test]
+#[gpui_kit::test]
 fn alignment_hint_keeps_the_list_in_place_on_narrow_and_wide_panels(cx: &mut TestAppContext) {
     let directory = tempfile::tempdir().unwrap();
     let (probe, mut visual) = bar_on_screen(cx, &directory);
@@ -546,7 +543,7 @@ fn alignment_hint_keeps_the_list_in_place_on_narrow_and_wide_panels(cx: &mut Tes
     }
 }
 
-#[gpui_pre::test]
+#[gpui_kit::test]
 fn changing_the_offset_does_not_move_the_step_buttons(cx: &mut TestAppContext) {
     let directory = tempfile::tempdir().unwrap();
     let (probe, mut visual) = bar_on_screen(cx, &directory);
@@ -607,33 +604,30 @@ impl Render for EscapeProbe {
     }
 }
 
-#[gpui_pre::test]
+#[gpui_kit::test]
 fn escape_cancels_alignment_before_the_menu_and_app_shortcuts(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let mut probe = None;
-    let window = cx.update(|cx| {
-        cx.open_window(Default::default(), |window, cx| {
-            let entity = cx.new(|cx| {
-                let interceptor =
-                    timing_escape(cx, |this: &mut EscapeProbe| Some(&mut this.timing));
-                let observer = cx.observe_keystrokes(|this: &mut EscapeProbe, event, _, _| {
-                    if event.keystroke.key == "escape" {
-                        this.observed_escapes += 1;
-                    }
-                });
-                let mut timing = open_bar();
-                timing.set_aligning(true);
-                EscapeProbe {
-                    timing,
-                    menu_open: false,
-                    observed_escapes: 0,
-                    _subscriptions: vec![interceptor, observer],
+    let window = cx.add_window(|window, cx| {
+        let entity = cx.new(|cx| {
+            let interceptor =
+                timing_escape(cx, |this: &mut EscapeProbe| Some(&mut this.timing));
+            let observer = cx.observe_keystrokes(|this: &mut EscapeProbe, event, _, _| {
+                if event.keystroke.key == "escape" {
+                    this.observed_escapes += 1;
                 }
             });
-            probe = Some(entity.clone());
-            cx.new(|cx| Root::new(entity, window, cx))
-        })
-        .unwrap()
+            let mut timing = open_bar();
+            timing.set_aligning(true);
+            EscapeProbe {
+                timing,
+                menu_open: false,
+                observed_escapes: 0,
+                _subscriptions: vec![interceptor, observer],
+            }
+        });
+        probe = Some(entity.clone());
+        Root::new(entity, window, cx)
     });
     let probe = probe.unwrap();
     let mut visual = VisualTestContext::from_window(window.into(), cx);

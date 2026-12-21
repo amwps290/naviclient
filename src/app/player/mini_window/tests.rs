@@ -1,5 +1,5 @@
 use super::*;
-use gpui_pre::{size, TestAppContext, VisualTestContext, WindowBounds, WindowOptions};
+use gpui_kit::{size, TestAppContext, VisualTestContext};
 
 struct RoundedCard;
 
@@ -19,6 +19,7 @@ fn square_backgrounds(window: &Window) -> Vec<Hsla> {
         .into_iter()
         .filter(|quad| {
             quad.bounds.size == size
+                && quad.content_mask.bounds == quad.bounds
                 && quad.corner_radii == Default::default()
                 && !quad.background.is_transparent()
         })
@@ -26,26 +27,16 @@ fn square_backgrounds(window: &Window) -> Vec<Hsla> {
         .collect()
 }
 
-#[gpui_pre::test]
+#[gpui_kit::test]
 fn mini_corners_have_no_square_background_and_exit_restores_the_current_theme(
     cx: &mut TestAppContext,
 ) {
     cx.update(crate::app::init_ui);
-    let (window, _) = cx.update(|cx| {
-        gpui_kit::open_window(
-            WindowOptions {
-                window_bounds: Some(WindowBounds::Windowed(gpui_pre::Bounds::new(
-                    point(px(0.0), px(0.0)),
-                    size(px(256.0), px(58.0)),
-                ))),
-                ..Default::default()
-            },
-            cx,
-            |_, cx| cx.new(|_| RoundedCard),
-        )
-        .unwrap()
+    let window = cx.open_window(size(px(256.0), px(58.0)), |window, cx| {
+        let view = cx.new(|_| RoundedCard);
+        gpui_kit::base::Root::new(view, window, cx)
     });
-    let mut visual = VisualTestContext::from_window(window, cx);
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
     // A headless window verifies the kit's painted Root, while the native
     // background appearance is supplied by the platform in the application.
     for (initial, changed) in [

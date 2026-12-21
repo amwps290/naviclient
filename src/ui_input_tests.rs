@@ -31,16 +31,13 @@ impl Render for SearchProbe {
 fn harness(cx: &mut TestAppContext) -> (Entity<InputState>, VisualTestContext) {
     cx.update(gpui_kit::init);
     let mut input = None;
-    let window = cx.update(|cx| {
-        cx.open_window(Default::default(), |window, cx| {
-            let state = cx.new(|cx| InputState::new(window, cx));
-            input = Some(state.clone());
-            let probe = cx.new(|_| SearchProbe {
-                input: state.clone(),
-            });
-            cx.new(|cx| Root::new(probe, window, cx))
-        })
-        .unwrap()
+    let window = cx.add_window(|window, cx| {
+        let state = cx.new(|cx| InputState::new(window, cx));
+        input = Some(state.clone());
+        let probe = cx.new(|_| SearchProbe {
+            input: state.clone(),
+        });
+        Root::new(probe, window, cx)
     });
     let input = input.unwrap();
     let mut cx = VisualTestContext::from_window(window.into(), cx);
@@ -55,7 +52,7 @@ fn harness(cx: &mut TestAppContext) -> (Entity<InputState>, VisualTestContext) {
     (input, cx)
 }
 
-#[gpui_pre::test]
+#[gpui_kit::test]
 fn focused_input_accepts_letters_and_space(cx: &mut TestAppContext) {
     let (input, mut cx) = harness(cx);
     // 注意：simulate_keystrokes 按空格分词，空格本身要写成 "space"。
@@ -67,7 +64,7 @@ fn focused_input_accepts_letters_and_space(cx: &mut TestAppContext) {
     assert_eq!(value, "a b c", "聚焦的输入框应能输入字母与空格");
 }
 
-#[gpui_pre::test]
+#[gpui_kit::test]
 fn focused_input_is_registered_for_shortcut_guards(cx: &mut TestAppContext) {
     // 全局快捷键的守卫依赖输入框聚焦时注册到窗口状态：
     // 该注册随渲染刷新，聚焦后必须立即可见。

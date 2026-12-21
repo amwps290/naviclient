@@ -189,7 +189,7 @@ impl NavidromeApp {
                         .pr_4()
                         .overflow_y_scroll()
                         .track_scroll(&self.lyrics_scroll_handle)
-                        .on_scroll_wheel(cx.listener(move |this, _, _, cx| {
+                        .on_scroll(cx.listener(move |this, _, _, cx| {
                             if synced {
                                 this.state
                                     .lyrics

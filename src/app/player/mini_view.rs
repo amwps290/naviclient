@@ -327,7 +327,7 @@ impl NavidromeApp {
             // absolute surface reach the outer bounds without border clipping.
             .p(px(1.0))
             .text_color(colors.text)
-            .on_scroll_wheel(cx.listener(|this, event: &ScrollWheelEvent, window, cx| {
+            .on_scroll(cx.listener(|this, event: &ScrollEvent, window, cx| {
                 if this.adjust_volume_from_scroll(event, window, cx) {
                     this.show_mini_volume_flash(cx);
                 }

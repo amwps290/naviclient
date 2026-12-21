@@ -11,7 +11,7 @@ impl NavidromeApp {
     /// to flash its volume only for the events that adjust it.
     pub(in crate::app) fn adjust_volume_from_scroll(
         &mut self,
-        event: &ScrollWheelEvent,
+        event: &ScrollEvent,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {

@@ -72,13 +72,10 @@ impl Render for LayoutProbe {
 fn harness(cx: &mut TestAppContext, width: f32) -> (Entity<LayoutProbe>, VisualTestContext) {
     cx.update(gpui_kit::init);
     let mut probe = None;
-    let window = cx.update(|cx| {
-        cx.open_window(Default::default(), |window, cx| {
-            let entity = cx.new(|_| LayoutProbe { width, played: 0 });
-            probe = Some(entity.clone());
-            cx.new(|cx| Root::new(entity, window, cx))
-        })
-        .unwrap()
+    let window = cx.add_window(|window, cx| {
+        let entity = cx.new(|_| LayoutProbe { width, played: 0 });
+        probe = Some(entity.clone());
+        Root::new(entity, window, cx)
     });
     let mut visual = VisualTestContext::from_window(window.into(), cx);
     visual.run_until_parked();
@@ -104,7 +101,7 @@ fn assert_inline_action(visual: &mut VisualTestContext) {
     );
 }
 
-#[gpui_pre::test]
+#[gpui_kit::test]
 fn wide_home_pairs_continue_with_folder_shortcuts_and_keeps_action_inline(cx: &mut TestAppContext) {
     let (_, mut visual) = harness(cx, 680.0);
     let card = visual.debug_bounds("bilibili-continue-card").unwrap();
@@ -115,7 +112,7 @@ fn wide_home_pairs_continue_with_folder_shortcuts_and_keeps_action_inline(cx: &m
     assert_inline_action(&mut visual);
 }
 
-#[gpui_pre::test]
+#[gpui_kit::test]
 fn narrow_content_stacks_cards_without_stretching_the_play_button(cx: &mut TestAppContext) {
     let (_, mut visual) = harness(cx, 520.0);
     let card = visual.debug_bounds("bilibili-continue-card").unwrap();
@@ -125,7 +122,7 @@ fn narrow_content_stacks_cards_without_stretching_the_play_button(cx: &mut TestA
     assert_inline_action(&mut visual);
 }
 
-#[gpui_pre::test]
+#[gpui_kit::test]
 fn recent_play_action_is_inside_the_cover_and_still_clickable(cx: &mut TestAppContext) {
     let (probe, mut visual) = harness(cx, 680.0);
     let cover = visual.debug_bounds("probe-recent-cover").unwrap();

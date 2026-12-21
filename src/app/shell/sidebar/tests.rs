@@ -65,13 +65,10 @@ fn harness(
         cx.set_reduce_motion(true);
     });
     let mut probe = None;
-    let window = cx.update(|cx| {
-        cx.open_window(Default::default(), |window, cx| {
-            let entity = cx.new(|_| SidebarProbe { layout: initial });
-            probe = Some(entity.clone());
-            cx.new(|cx| Root::new(entity, window, cx))
-        })
-        .unwrap()
+    let window = cx.add_window(|window, cx| {
+        let entity = cx.new(|_| SidebarProbe { layout: initial });
+        probe = Some(entity.clone());
+        Root::new(entity, window, cx)
     });
     let mut visual = VisualTestContext::from_window(window.into(), cx);
     draw(&mut visual);
@@ -98,13 +95,13 @@ fn assert_collapsed(visual: &mut VisualTestContext) {
     assert!(footer.origin.y + footer.size.height <= sidebar.origin.y + sidebar.size.height);
 }
 
-#[gpui_pre::test]
+#[gpui_kit::test]
 fn collapsed_bilibili_sidebar_keeps_account_text_out_of_the_icon_rail(cx: &mut TestAppContext) {
     let (_, mut visual) = harness(cx, layout(true, false));
     assert_collapsed(&mut visual);
 }
 
-#[gpui_pre::test]
+#[gpui_kit::test]
 fn expanded_bilibili_sidebar_keeps_long_account_name_on_one_line(cx: &mut TestAppContext) {
     let (_, mut visual) = harness(cx, layout(false, false));
     let label = visual.debug_bounds("bilibili-source-label").unwrap();
@@ -117,7 +114,7 @@ fn expanded_bilibili_sidebar_keeps_long_account_name_on_one_line(cx: &mut TestAp
     assert!(navigation.origin.y >= label.origin.y + label.size.height);
 }
 
-#[gpui_pre::test]
+#[gpui_kit::test]
 fn manual_and_automatic_collapse_share_layout_and_restore_the_header(cx: &mut TestAppContext) {
     let (probe, mut visual) = harness(cx, layout(false, false));
     for automatic in [false, true] {

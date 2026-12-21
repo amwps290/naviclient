@@ -65,7 +65,7 @@ impl NavidromeApp {
             rows,
         )
         .track_scroll(&handle)
-        .on_scroll_wheel(cx.listener(move |this, _: &ScrollWheelEvent, _, cx| {
+        .on_scroll(cx.listener(move |this, _: &ScrollEvent, _, cx| {
             this.maybe_load_visible_song_covers();
             if matches!(
                 scope,

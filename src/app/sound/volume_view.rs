@@ -32,7 +32,7 @@ impl NavidromeApp {
                     this.schedule_volume_panel_close(cx);
                 }
             }))
-            .on_scroll_wheel(cx.listener(|this, event: &ScrollWheelEvent, window, cx| {
+            .on_scroll(cx.listener(|this, event: &ScrollEvent, window, cx| {
                 this.adjust_volume_from_scroll(event, window, cx);
             }))
             .when(self.volume.panel_open(), |this| {

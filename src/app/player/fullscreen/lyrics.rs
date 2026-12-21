@@ -32,7 +32,7 @@ impl NavidromeApp {
                 .min_h_0()
                 .overflow_y_scroll()
                 .track_scroll(&self.fullscreen.scroll)
-                .on_scroll_wheel(cx.listener(move |this, _, _, cx| {
+                .on_scroll(cx.listener(move |this, _, _, cx| {
                     if synced {
                         this.state
                             .lyrics

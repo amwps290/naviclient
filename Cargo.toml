@@ -11,7 +11,7 @@ arboard = "3"
 directories = "6"
 env_logger = "0.11"
 log = "0.4"
-gpui-kit = "0.7.1"
+gpui-kit = { version = "1.1.0", default-features = false, features = ["gpui-fast", "component", "assets", "x11", "web-threads"] }
 image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
 md-5 = "0.10"
 rand = "0.8"
@@ -75,5 +75,5 @@ opt-level = 3
 opt-level = 3
 
 [dev-dependencies]
-gpui-pre = { package = "gpui-pre", version = "0.3.8", features = ["test-support"] }
+gpui-kit = { version = "1.1.0", default-features = false, features = ["test-support"] }
 tokio = { version = "1", features = ["test-util"] }

@@ -1,6 +1,7 @@
 //! Optional desktop probe using the production filtering widget and renderer.
 
 use super::*;
+use gpui_kit::TaskExt as _;
 use gpui_kit::{size, WindowBounds, WindowDecorations, WindowOptions};
 use smol::Timer;
 use std::time::Duration;
@@ -64,23 +65,28 @@ fn native_cover_filtering_comparison() {
         .run(move |cx| {
             gpui_kit::init(cx);
             let cache = Rc::new(RefCell::new(CoverThumbnails::default()));
+            let window_cache = cache.clone();
             gpui_kit::open_window(
                 WindowOptions {
-                    window_bounds: Some(WindowBounds::centered(size(px(560.0), px(450.0)), cx)),
+                    window_bounds: Some(WindowBounds::centered(
+                        None,
+                        size(px(560.0), px(450.0)),
+                        cx,
+                    )),
                     window_decorations: Some(WindowDecorations::Client),
                     ..Default::default()
                 },
                 cx,
-                |window, cx| {
+                move |window, cx| {
                     window.set_window_title("Naviclient Cover Filtering Probe");
                     window.activate_window();
                     cx.new(|_| Comparison {
                         source,
-                        cache: cache.clone(),
+                        cache: window_cache,
                     })
                 },
             )
-            .unwrap();
+            .detach_and_log_err(cx);
             cx.spawn(async move |cx| {
                 Timer::after(Duration::from_secs(45)).await;
                 cx.update(|cx| {

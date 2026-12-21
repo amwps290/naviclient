@@ -29,26 +29,23 @@ impl Render for FollowProbe {
 fn on_screen(cx: &mut TestAppContext) -> (Entity<FollowProbe>, VisualTestContext) {
     cx.update(gpui_kit::init);
     let mut probe = None;
-    let window = cx.update(|cx| {
-        cx.open_window(Default::default(), |window, cx| {
-            let entity = cx.new(|_| {
-                let mut lyrics = LyricsState::default();
-                lyrics.apply(Document::native(crate::lyrics::lrc::parse(
-                    "[00:01.00]first\n[00:05.00]second",
-                )));
-                lyrics.follow_reset = false;
-                lyrics.active_index = Some(0);
-                FollowProbe {
-                    lyrics,
-                    scroll: ScrollHandle::new(),
-                    viewport_height: 240.0,
-                    row_height: 64.0,
-                }
-            });
-            probe = Some(entity.clone());
-            cx.new(|cx| Root::new(entity, window, cx))
-        })
-        .unwrap()
+    let window = cx.add_window(|window, cx| {
+        let entity = cx.new(|_| {
+            let mut lyrics = LyricsState::default();
+            lyrics.apply(Document::native(crate::lyrics::lrc::parse(
+                "[00:01.00]first\n[00:05.00]second",
+            )));
+            lyrics.follow_reset = false;
+            lyrics.active_index = Some(0);
+            FollowProbe {
+                lyrics,
+                scroll: ScrollHandle::new(),
+                viewport_height: 240.0,
+                row_height: 64.0,
+            }
+        });
+        probe = Some(entity.clone());
+        Root::new(entity, window, cx)
     });
     let mut visual = VisualTestContext::from_window(window.into(), cx);
     visual.run_until_parked();
@@ -58,7 +55,7 @@ fn on_screen(cx: &mut TestAppContext) -> (Entity<FollowProbe>, VisualTestContext
     (probe.unwrap(), visual)
 }
 
-#[gpui_pre::test]
+#[gpui_kit::test]
 fn cancelling_alignment_resumes_the_same_cue_without_resetting_the_viewport(
     cx: &mut TestAppContext,
 ) {
@@ -88,7 +85,7 @@ fn cancelling_alignment_resumes_the_same_cue_without_resetting_the_viewport(
     });
 }
 
-#[gpui_pre::test]
+#[gpui_kit::test]
 fn leaving_alignment_follows_the_latest_cue(cx: &mut TestAppContext) {
     let (probe, mut visual) = on_screen(cx);
     visual.update(|_, cx| {
@@ -106,7 +103,7 @@ fn leaving_alignment_follows_the_latest_cue(cx: &mut TestAppContext) {
     });
 }
 
-#[gpui_pre::test]
+#[gpui_kit::test]
 fn manual_scroll_pauses_auto_follow_until_cooldown_or_explicit_resume(cx: &mut TestAppContext) {
     let (probe, mut visual) = on_screen(cx);
     visual.update(|_, cx| {
@@ -146,7 +143,7 @@ fn manual_scroll_pauses_auto_follow_until_cooldown_or_explicit_resume(cx: &mut T
     });
 }
 
-#[gpui_pre::test]
+#[gpui_kit::test]
 fn switching_lyric_viewports_recenters_the_same_cue_with_its_new_height(cx: &mut TestAppContext) {
     let (probe, mut visual) = on_screen(cx);
     let now = std::time::Instant::now();

@@ -10,7 +10,7 @@ fn close(a: Hsla, b: Hsla) -> bool {
     (a.r - b.r).abs() < 0.01 && (a.g - b.g).abs() < 0.01 && (a.b - b.b).abs() < 0.01
 }
 
-#[gpui_pre::test]
+#[gpui_kit::test]
 fn theme_overrides_follow_runtime_mode_changes(cx: &mut gpui_kit::TestAppContext) {
     cx.update(gpui_kit::init);
     cx.update(|cx| {
@@ -50,7 +50,7 @@ fn theme_overrides_follow_runtime_mode_changes(cx: &mut gpui_kit::TestAppContext
     });
 }
 
-#[gpui_pre::test]
+#[gpui_kit::test]
 fn applying_theme_twice_changes_nothing(cx: &mut gpui_kit::TestAppContext) {
     cx.update(gpui_kit::init);
     cx.update(|cx| {
@@ -62,7 +62,7 @@ fn applying_theme_twice_changes_nothing(cx: &mut gpui_kit::TestAppContext) {
     });
 }
 
-#[gpui_pre::test]
+#[gpui_kit::test]
 fn button_recipes_render_without_duplicate_hover_styles(cx: &mut gpui_kit::TestAppContext) {
     use crate::app::style::buttons::{
         capsule_button, capsule_button_sm, capsule_icon_button, danger_button,
@@ -125,7 +125,7 @@ fn button_recipes_render_without_duplicate_hover_styles(cx: &mut gpui_kit::TestA
     });
 }
 
-#[gpui_pre::test]
+#[gpui_kit::test]
 fn song_row_and_playlist_buttons_render_without_hover_panic(cx: &mut gpui_kit::TestAppContext) {
     use crate::app::style::buttons::{ghost_button, icon_button, ButtonExt};
     use crate::assets::PlayerIcon;

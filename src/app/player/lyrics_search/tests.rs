@@ -29,29 +29,26 @@ fn harness(
     let abort = task.abort_handle();
     let mut task = Some(task);
     let mut probe = None;
-    let window = cx.update(|cx| {
-        cx.open_window(Default::default(), |window, cx| {
-            let entity = cx.new(|cx| {
-                let mut ui = LyricsUi::new(window, cx);
-                ui.dialog = Some(LyricsDialog::Search);
-                ui.task = task.take();
-                let input = ui.title.clone();
-                let subscription = cx.subscribe(&input, |this: &mut Probe, input, event, cx| {
-                    if matches!(event, InputEvent::PressEnter { .. }) {
-                        this.entered.push(input.read(cx).value().to_string());
-                    }
-                });
-                Probe {
-                    ui,
-                    entered: Vec::new(),
-                    closed: 0,
-                    _subscription: subscription,
+    let window = cx.add_window(|window, cx| {
+        let entity = cx.new(|cx| {
+            let mut ui = LyricsUi::new(window, cx);
+            ui.dialog = Some(LyricsDialog::Search);
+            ui.task = task.take();
+            let input = ui.title.clone();
+            let subscription = cx.subscribe(&input, |this: &mut Probe, input, event, cx| {
+                if matches!(event, InputEvent::PressEnter { .. }) {
+                    this.entered.push(input.read(cx).value().to_string());
                 }
             });
-            probe = Some(entity.clone());
-            cx.new(|cx| Root::new(entity, window, cx))
-        })
-        .unwrap()
+            Probe {
+                ui,
+                entered: Vec::new(),
+                closed: 0,
+                _subscription: subscription,
+            }
+        });
+        probe = Some(entity.clone());
+        Root::new(entity, window, cx)
     });
     let probe = probe.unwrap();
     let mut cx = VisualTestContext::from_window(window.into(), cx);
@@ -89,7 +86,7 @@ fn harness(
     (probe, abort, cx)
 }
 
-#[gpui_pre::test]
+#[gpui_kit::test]
 fn search_enter_keeps_dialog_and_task_alive_but_escape_cancels(cx: &mut TestAppContext) {
     let runtime = Runtime::new().unwrap();
     let (probe, abort, mut cx) = harness(cx, &runtime);

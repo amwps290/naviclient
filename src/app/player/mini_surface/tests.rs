@@ -67,7 +67,7 @@ fn border_and_background_share_coverage_without_darkening_edge_rgb() {
     }
 }
 
-#[gpui_pre::test]
+#[gpui_kit::test]
 fn unchanged_frames_reuse_the_texture_and_changes_release_the_old_one(
     cx: &mut gpui_kit::TestAppContext,
 ) {

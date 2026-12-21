@@ -30,7 +30,7 @@ impl NavidromeApp {
         keystroke: &Keystroke,
         cx: &mut Context<Self>,
     ) {
-        let binding = keystroke.unparse();
+        let binding = keystroke.unparse(crate::operating_system());
         if let Some(existing) = shortcut_conflict(&self.config.shortcuts, action, &binding) {
             self.state.settings.shortcut_conflict = Some((action, existing));
             cx.notify();
@@ -47,7 +47,7 @@ impl NavidromeApp {
         keystroke: &Keystroke,
         cx: &mut Context<Self>,
     ) {
-        let binding = keystroke.unparse();
+        let binding = keystroke.unparse(crate::operating_system());
         if let Err(error) = crate::global_shortcuts::validate(&binding) {
             self.state.settings.global_shortcut_validation = Some((action, error));
             self.state.settings.global_shortcut_conflict = None;

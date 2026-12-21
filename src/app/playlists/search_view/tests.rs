@@ -117,60 +117,57 @@ fn harness_with_expanded(
         cx.set_reduce_motion(true);
     });
     let mut probe = None;
-    let window = cx.update(|cx| {
-        cx.open_window(Default::default(), |window, cx| {
-            let entity = cx.new(|cx| {
-                let input = cx.new(|cx| InputState::new(window, cx));
-                let mut playlists = PlaylistLibrary::default();
-                let mut requests = LibraryRequests::default();
-                let playlist = Playlist {
-                    id: "p".into(),
-                    song_count: Some(999),
-                    ..Default::default()
-                };
-                playlists.select(playlist.clone());
-                let request = playlists.begin_detail(&mut requests).unwrap();
-                playlists.complete_detail(
-                    request,
-                    Ok(crate::playlist::PlaylistDetails {
-                        playlist,
-                        unavailable_count: 0,
-                        songs: ["A", "love story", "A"]
-                            .map(|title| Song {
-                                id: title.into(),
-                                title: title.into(),
-                                ..Default::default()
-                            })
-                            .to_vec(),
-                    }),
-                );
-                playlists.search.expanded = expanded;
-                let mut probe = SearchProbe {
-                    input: input.clone(),
-                    playlists,
-                    list_focus: cx.focus_handle().tab_stop(true),
-                    changes: 0,
-                    enters: 0,
-                    subscription: None,
-                };
-                probe.subscription = Some(cx.subscribe(
-                    &input,
-                    |this: &mut SearchProbe, input, event, cx| match event {
-                        InputEvent::Change => {
-                            this.changes += 1;
-                            this.set_query(input.read(cx).value().to_string());
-                            cx.notify();
-                        }
-                        InputEvent::PressEnter { .. } => this.enters += 1,
-                        InputEvent::Focus | InputEvent::Blur => cx.notify(),
-                    },
-                ));
-                probe
-            });
-            probe = Some(entity.clone());
-            cx.new(|cx| Root::new(entity, window, cx))
-        })
-        .unwrap()
+    let window = cx.add_window(|window, cx| {
+        let entity = cx.new(|cx| {
+            let input = cx.new(|cx| InputState::new(window, cx));
+            let mut playlists = PlaylistLibrary::default();
+            let mut requests = LibraryRequests::default();
+            let playlist = Playlist {
+                id: "p".into(),
+                song_count: Some(999),
+                ..Default::default()
+            };
+            playlists.select(playlist.clone());
+            let request = playlists.begin_detail(&mut requests).unwrap();
+            playlists.complete_detail(
+                request,
+                Ok(crate::playlist::PlaylistDetails {
+                    playlist,
+                    unavailable_count: 0,
+                    songs: ["A", "love story", "A"]
+                        .map(|title| Song {
+                            id: title.into(),
+                            title: title.into(),
+                            ..Default::default()
+                        })
+                        .to_vec(),
+                }),
+            );
+            playlists.search.expanded = expanded;
+            let mut probe = SearchProbe {
+                input: input.clone(),
+                playlists,
+                list_focus: cx.focus_handle().tab_stop(true),
+                changes: 0,
+                enters: 0,
+                subscription: None,
+            };
+            probe.subscription = Some(cx.subscribe(
+                &input,
+                |this: &mut SearchProbe, input, event, cx| match event {
+                    InputEvent::Change => {
+                        this.changes += 1;
+                        this.set_query(input.read(cx).value().to_string());
+                        cx.notify();
+                    }
+                    InputEvent::PressEnter { .. } => this.enters += 1,
+                    InputEvent::Focus | InputEvent::Blur => cx.notify(),
+                },
+            ));
+            probe
+        });
+        probe = Some(entity.clone());
+        Root::new(entity, window, cx)
     });
     let probe = probe.unwrap();
     let mut visual = VisualTestContext::from_window(window.into(), cx);
@@ -196,7 +193,7 @@ fn draw(visual: &mut VisualTestContext) {
     });
 }
 
-#[gpui_pre::test]
+#[gpui_kit::test]
 fn search_icon_expands_and_focuses_input_then_collapses_and_clears_filter(cx: &mut TestAppContext) {
     let (probe, mut visual) = harness_with_expanded(cx, false);
     assert!(visual.debug_bounds("playlist-search-bar").is_none());
@@ -243,7 +240,7 @@ fn search_icon_expands_and_focuses_input_then_collapses_and_clears_filter(cx: &m
     });
 }
 
-#[gpui_pre::test]
+#[gpui_kit::test]
 fn input_reveals_to_the_right_without_moving_icon_or_song_list(cx: &mut TestAppContext) {
     let (probe, mut visual) = harness_with_expanded(cx, false);
     let icon = visual.debug_bounds("toggle-playlist-search").unwrap();
@@ -335,7 +332,18 @@ fn assert_search_input_frame(visual: &mut VisualTestContext, focused: bool) {
         let expected_radii = gpui_kit::Corners::all(gpui_kit::ScaledPixels(
             SEARCH_HEIGHT / 2.0 * window.scale_factor(),
         ));
-        assert_eq!(frame.corner_radii, expected_radii);
+        // GPUI 0.3 splits a rounded/bordered quad into an interior plus corner
+        // strips, all sharing the outer bounds; at least one carries the full
+        // corner radii.
+        let rounded = quads.iter().any(|quad| {
+            quad.bounds == bounds
+                && !quad.background.is_transparent()
+                && quad.corner_radii == expected_radii
+        });
+        assert!(
+            rounded,
+            "capsule must paint rounded corners (interior frame: {frame:?})"
+        );
         assert!(
             !quads
                 .iter()
@@ -373,7 +381,7 @@ fn assert_search_input_frame(visual: &mut VisualTestContext, focused: bool) {
     });
 }
 
-#[gpui_pre::test]
+#[gpui_kit::test]
 fn focus_uses_the_same_rounded_frame_without_a_clipped_outer_ring(cx: &mut TestAppContext) {
     use gpui_kit::component::{Theme, ThemeMode};
     let (probe, mut visual) = harness(cx);
@@ -396,7 +404,7 @@ fn focus_uses_the_same_rounded_frame_without_a_clipped_outer_ring(cx: &mut TestA
     }
 }
 
-#[gpui_pre::test]
+#[gpui_kit::test]
 fn empty_search_can_be_closed_without_entering_a_query(cx: &mut TestAppContext) {
     let (probe, mut visual) = harness(cx);
     let close = visual.debug_bounds("close-playlist-search").unwrap();
@@ -409,7 +417,7 @@ fn empty_search_can_be_closed_without_entering_a_query(cx: &mut TestAppContext) 
     });
 }
 
-#[gpui_pre::test]
+#[gpui_kit::test]
 fn local_search_input_accepts_letters_spaces_and_chinese_without_swallowing_text(
     cx: &mut TestAppContext,
 ) {
@@ -439,7 +447,7 @@ fn local_search_input_accepts_letters_spaces_and_chinese_without_swallowing_text
     });
 }
 
-#[gpui_pre::test]
+#[gpui_kit::test]
 fn zero_matches_show_actual_count_and_close_button_fits_a_narrow_search_bar(
     cx: &mut TestAppContext,
 ) {
@@ -522,7 +530,7 @@ fn search_labels_distinguish_loading_pending_failure_and_zero_matches() {
     );
 }
 
-#[gpui_pre::test]
+#[gpui_kit::test]
 fn tab_moves_from_input_to_close_button_then_list(cx: &mut TestAppContext) {
     let (probe, mut visual) = harness(cx);
     visual.simulate_keystrokes("a");
@@ -543,7 +551,7 @@ fn tab_moves_from_input_to_close_button_then_list(cx: &mut TestAppContext) {
     visual.update(|window, cx| assert!(probe.read(cx).list_focus.is_focused(window)));
 }
 
-#[gpui_pre::test]
+#[gpui_kit::test]
 fn ctrl_a_selects_query_text_and_two_escapes_clear_then_return_to_list(cx: &mut TestAppContext) {
     let (probe, mut visual) = harness(cx);
     visual.simulate_keystrokes("l o v e space s t o r y");

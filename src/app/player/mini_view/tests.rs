@@ -1,4 +1,4 @@
-use gpui_kit::{AppContext as _, Bounds, Modifiers, Point, TestAppContext, VisualTestContext};
+use gpui_kit::{Bounds, Modifiers, Point, TestAppContext, VisualTestContext};
 
 use super::*;
 use gpui_kit::component::{Theme, ThemeMode};
@@ -37,17 +37,14 @@ fn harness(
     let slider = cx.new(|_| SliderState::new());
     let mut probe = None;
     let slider_for_window = slider.clone();
-    let window = cx.update(|cx| {
-        cx.open_window(Default::default(), |window, cx| {
-            let view = cx.new(|_| SeekProbe {
-                slider: slider_for_window,
-                disabled,
-                window_moves: 0,
-            });
-            probe = Some(view.clone());
-            cx.new(|cx| gpui_kit::component::Root::new(view, window, cx))
-        })
-        .unwrap()
+    let window = cx.add_window(|window, cx| {
+        let view = cx.new(|_| SeekProbe {
+            slider: slider_for_window,
+            disabled,
+            window_moves: 0,
+        });
+        probe = Some(view.clone());
+        gpui_kit::component::Root::new(view, window, cx)
     });
     let mut visual = VisualTestContext::from_window(window.into(), cx);
     visual.update(|window, cx| {
@@ -64,7 +61,7 @@ fn track_position(bounds: Bounds<Pixels>, fraction: f32) -> Point<Pixels> {
     )
 }
 
-#[gpui_pre::test]
+#[gpui_kit::test]
 fn mini_seek_accepts_clicks_around_the_line_without_moving_the_window(cx: &mut TestAppContext) {
     let (probe, slider, mut visual) = harness(cx, false);
     let bounds = visual.update(|_, cx| slider.read(cx).bounds());
@@ -75,7 +72,7 @@ fn mini_seek_accepts_clicks_around_the_line_without_moving_the_window(cx: &mut T
     });
 }
 
-#[gpui_pre::test]
+#[gpui_kit::test]
 fn mini_seek_drag_updates_the_shared_playback_slider(cx: &mut TestAppContext) {
     let (probe, slider, mut visual) = harness(cx, false);
     let bounds = visual.update(|_, cx| slider.read(cx).bounds());
@@ -92,7 +89,7 @@ fn mini_seek_drag_updates_the_shared_playback_slider(cx: &mut TestAppContext) {
     });
 }
 
-#[gpui_pre::test]
+#[gpui_kit::test]
 fn mini_seek_is_inert_without_a_seekable_track(cx: &mut TestAppContext) {
     let (probe, slider, mut visual) = harness(cx, true);
     let bounds = visual.update(|_, cx| slider.read(cx).bounds());
@@ -123,7 +120,7 @@ impl Render for PlayProbe {
     }
 }
 
-#[gpui_pre::test]
+#[gpui_kit::test]
 fn mini_play_button_renders_and_handles_hover_clicks_and_disabled_states(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     for mode in [ThemeMode::Light, ThemeMode::Dark] {
@@ -134,17 +131,14 @@ fn mini_play_button_renders_and_handles_hover_clicks_and_disabled_states(cx: &mu
         for playing in [false, true] {
             for has_track in [false, true] {
                 let mut probe = None;
-                let window = cx.update(|cx| {
-                    cx.open_window(Default::default(), |window, cx| {
-                        let view = cx.new(|_| PlayProbe {
-                            playing,
-                            has_track,
-                            clicks: 0,
-                        });
-                        probe = Some(view.clone());
-                        cx.new(|cx| gpui_kit::component::Root::new(view, window, cx))
-                    })
-                    .unwrap()
+                let window = cx.add_window(|window, cx| {
+                    let view = cx.new(|_| PlayProbe {
+                        playing,
+                        has_track,
+                        clicks: 0,
+                    });
+                    probe = Some(view.clone());
+                    gpui_kit::component::Root::new(view, window, cx)
                 });
                 let probe = probe.unwrap();
                 let mut visual = VisualTestContext::from_window(window.into(), cx);

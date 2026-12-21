@@ -31,7 +31,7 @@ impl gpui_kit::Render for SnapshotProbe {
     }
 }
 
-#[gpui_pre::test]
+#[gpui_kit::test]
 fn outgoing_snapshot_retains_only_visible_textures_and_releases_them_after_removal(
     cx: &mut gpui_kit::TestAppContext,
 ) {
@@ -41,23 +41,20 @@ fn outgoing_snapshot_retains_only_visible_textures_and_releases_them_after_remov
     cx.update(gpui_kit::init);
     let first = Arc::new(RenderImage::new(vec![Frame::new(RgbaImage::new(2, 2))]));
     let mut probe = None;
-    let window = cx.update(|cx| {
-        cx.open_window(Default::default(), |window, cx| {
-            let entity = cx.new(|_| {
-                let mut cover = VinylCover::default();
-                cover.source = Some(first.clone());
-                let now = Instant::now();
-                cover.tick(now, true);
-                cover.tick(now + Duration::from_millis(50), true);
-                SnapshotProbe {
-                    cover,
-                    outgoing: false,
-                }
-            });
-            probe = Some(entity.clone());
-            cx.new(|cx| Root::new(entity, window, cx))
-        })
-        .unwrap()
+    let window = cx.add_window(|window, cx| {
+        let entity = cx.new(|_| {
+            let mut cover = VinylCover::default();
+            cover.source = Some(first.clone());
+            let now = Instant::now();
+            cover.tick(now, true);
+            cover.tick(now + Duration::from_millis(50), true);
+            SnapshotProbe {
+                cover,
+                outgoing: false,
+            }
+        });
+        probe = Some(entity.clone());
+        Root::new(entity, window, cx)
     });
     let probe = probe.unwrap();
     let runtime = tokio::runtime::Runtime::new().unwrap();
@@ -142,9 +139,11 @@ fn outgoing_snapshot_retains_only_visible_textures_and_releases_them_after_remov
             probe.outgoing = false;
             cx.notify();
         });
+        // GPUI 0.3 keeps a dropped image in the atlas while it is still in the
+        // rendered/next frame and evicts it on the next frame.
+        let _ = window.draw(cx);
         assert!(!window.has_image_atlas_entry(&visible));
         assert!(window.has_image_atlas_entry(&incoming));
-        let _ = window.draw(cx);
         assert!(Arc::ptr_eq(
             &incoming,
             probe
@@ -156,14 +155,16 @@ fn outgoing_snapshot_retains_only_visible_textures_and_releases_them_after_remov
                 .as_ref()
                 .unwrap(),
         ));
-        probe.update(cx, |probe, _| {
+        probe.update(cx, |probe, cx| {
             probe.cover.prepare(
                 Arc::new(Image::from_bytes(ImageFormat::Png, vec![])),
                 false,
                 &runtime,
                 window,
             );
+            cx.notify();
         });
+        let _ = window.draw(cx);
         assert!(!window.has_image_atlas_entry(&incoming));
     });
 }

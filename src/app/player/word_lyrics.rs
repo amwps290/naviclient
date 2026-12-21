@@ -4,7 +4,7 @@ use std::{cell::RefCell, rc::Rc};
 
 use gpui_kit::{
     point, px, size, App, AvailableSpace, Bounds, ContentMask, Element, ElementId, GlobalElementId,
-    Hsla, InspectorElementId, IntoElement, LayoutId, Pixels, SharedString, TextAlign, WhiteSpace,
+    Hsla, InspectorElementId, LayoutId, Pixels, SharedString, TextAlign, WhiteSpace,
     Window, WrappedLine,
 };
 
@@ -37,13 +37,6 @@ impl WordLyrics {
             base_color,
             accent_color,
         }
-    }
-}
-
-impl IntoElement for WordLyrics {
-    type Element = Self;
-    fn into_element(self) -> Self {
-        self
     }
 }
 

@@ -46,6 +46,45 @@ use gpui_kit::*;
 
 use crate::models::ThemePreference;
 
+/// Host operating system for parsing/formatting user-configured shortcut strings.
+/// Desktop targets match the previous compile-time behavior of `Keystroke::unparse`.
+pub(crate) fn operating_system() -> gpui_kit::OperatingSystem {
+    #[cfg(target_os = "macos")]
+    {
+        return gpui_kit::OperatingSystem::Mac;
+    }
+    #[cfg(target_os = "windows")]
+    {
+        return gpui_kit::OperatingSystem::Windows;
+    }
+    #[cfg(target_os = "ios")]
+    {
+        return gpui_kit::OperatingSystem::Ios;
+    }
+    #[cfg(target_os = "android")]
+    {
+        return gpui_kit::OperatingSystem::Android;
+    }
+    #[cfg(target_os = "freebsd")]
+    {
+        return gpui_kit::OperatingSystem::FreeBsd;
+    }
+    #[cfg(all(
+        unix,
+        not(any(
+            target_os = "macos",
+            target_os = "ios",
+            target_os = "android",
+            target_os = "freebsd"
+        ))
+    ))]
+    {
+        return gpui_kit::OperatingSystem::Linux;
+    }
+    #[allow(unreachable_code)]
+    gpui_kit::OperatingSystem::Unknown
+}
+
 /// 渲染函数在 Debug 构建下会占用大量栈空间（`render_content` 单帧约 700 KB），
 /// 默认 1 MB 的主线程栈会在首次渲染时溢出。Debug 保留 32 MB 栈，Release 下收紧到 8 MB。
 #[cfg(debug_assertions)]
@@ -102,37 +141,27 @@ fn run_app() {
             let ui_locale = config.language.resolve();
 
             let window_options = WindowOptions {
-                window_bounds: Some(WindowBounds::centered(size(px(1280.0), px(820.0)), cx)),
+                window_bounds: Some(WindowBounds::centered(None, size(px(1280.0), px(820.0)), cx)),
                 window_decorations: Some(WindowDecorations::Client),
                 ..TitleBar::window_options()
             };
 
-            cx.spawn(async move |cx| {
-                cx.update(|cx| {
-                    gpui_kit::open_window(window_options, cx, |window, cx| {
-                        window.activate_window();
-                        window.set_window_title("Navidrome Client");
-                        match theme_preference {
-                            ThemePreference::Light => {
-                                Theme::change(ThemeMode::Light, Some(window), cx)
-                            }
-                            ThemePreference::Dark => {
-                                Theme::change(ThemeMode::Dark, Some(window), cx)
-                            }
-                            ThemePreference::System => {
-                                Theme::sync_system_appearance(Some(window), cx)
-                            }
-                        }
-                        app::apply_app_theme(cx);
-                        typography::configure_ui_font(cx, ui_locale);
-                        typography::configure_serif_font(cx, ui_locale);
+            gpui_kit::open_window(window_options, cx, move |window, cx| {
+                window.activate_window();
+                window.set_window_title("Navidrome Client");
+                match theme_preference {
+                    ThemePreference::Light => Theme::change(ThemeMode::Light, Some(window), cx),
+                    ThemePreference::Dark => Theme::change(ThemeMode::Dark, Some(window), cx),
+                    ThemePreference::System => {
+                        Theme::sync_system_appearance(Some(window), cx)
+                    }
+                }
+                app::apply_app_theme(cx);
+                typography::configure_ui_font(cx, ui_locale);
+                typography::configure_serif_font(cx, ui_locale);
 
-                        cx.new(|cx| app::NavidromeApp::new(window, cx))
-                    })
-                })?;
-
-                Ok::<_, anyhow::Error>(())
+                cx.new(|cx| app::NavidromeApp::new(window, cx))
             })
-            .detach();
+            .detach_and_log_err(cx);
         });
 }

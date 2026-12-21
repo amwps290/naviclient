@@ -193,6 +193,7 @@ pub(in crate::app) fn build_overlay_snapshot(
 pub(in crate::app) struct OverlayLyricsState {
     window: Option<AnyWindowHandle>,
     view: Option<WeakEntity<DesktopLyricsView>>,
+    open_task: Option<gpui_kit::Task<()>>,
     position_save_generation: u64,
     position_dirty: bool,
 }
@@ -696,34 +697,51 @@ impl NavidromeApp {
         let app_weak = cx.entity().downgrade();
         let app_for_close = app_weak.clone();
         let locked = snapshot.locked;
-        let Ok(handle) = cx.open_window(options, move |window, cx| {
-            window.set_window_title("Desktop Lyrics");
-            window.set_background_appearance(WindowBackgroundAppearance::Transparent);
-            strip_overlay_window_frame(window);
-            set_always_on_top(window, true);
-            if locked {
-                set_click_through(window, true);
-            }
-            window.on_window_should_close(cx, move |window, cx| {
-                let origin = window.bounds().origin;
-                let x = f32::from(origin.x).round() as i32;
-                let y = f32::from(origin.y).round() as i32;
-                let _ = app_for_close.update(cx, |this, cx| {
-                    this.save_overlay_lyrics_position(x, y);
-                    this.clear_overlay_lyrics_handle(cx);
-                });
-                true
+        let task = cx.spawn(async move |this, cx| {
+            let opened = cx.update(move |cx| {
+                cx.open_window(options, move |window, cx| {
+                    window.set_window_title("Desktop Lyrics");
+                    window.set_background_appearance(WindowBackgroundAppearance::Transparent);
+                    strip_overlay_window_frame(window);
+                    set_always_on_top(window, true);
+                    if locked {
+                        set_click_through(window, true);
+                    }
+                    window.on_window_should_close(cx, move |window, cx| {
+                        let origin = window.bounds().origin;
+                        let x = f32::from(origin.x).round() as i32;
+                        let y = f32::from(origin.y).round() as i32;
+                        let _ = app_for_close.update(cx, |this, cx| {
+                            this.save_overlay_lyrics_position(x, y);
+                            this.clear_overlay_lyrics_handle(cx);
+                        });
+                        true
+                    });
+                    cx.new(|cx| {
+                        DesktopLyricsView::new(app_weak, snapshot, initial_origin, window, cx)
+                    })
+                })
             });
-            cx.new(|cx| DesktopLyricsView::new(app_weak, snapshot, initial_origin, window, cx))
-        }) else {
-            self.notify_error(t!("Could not open desktop lyrics window"));
-            return;
-        };
-        if let Ok(view_entity) = handle.entity(cx) {
-            self.overlay_lyrics.view = Some(view_entity.downgrade());
-        }
-        self.overlay_lyrics.window = Some(handle.into());
-        cx.notify();
+            let result = opened.await;
+            match result {
+                Ok(handle) => {
+                    let _ = this.update(cx, |this, cx| {
+                        if let Ok(view_entity) = handle.entity(cx) {
+                            this.overlay_lyrics.view = Some(view_entity.downgrade());
+                        }
+                        this.overlay_lyrics.window = Some(handle.into());
+                        cx.notify();
+                    });
+                }
+                Err(_) => {
+                    let _ = this.update(cx, |this, cx| {
+                        this.notify_error(t!("Could not open desktop lyrics window"));
+                        cx.notify();
+                    });
+                }
+            }
+        });
+        self.overlay_lyrics.open_task = Some(task);
     }
 
     pub(in crate::app) fn schedule_overlay_lyrics_position_save(
@@ -779,10 +797,12 @@ impl NavidromeApp {
     pub(in crate::app) fn clear_overlay_lyrics_handle(&mut self, cx: &mut Context<Self>) {
         self.overlay_lyrics.window = None;
         self.overlay_lyrics.view = None;
+        self.overlay_lyrics.open_task = None;
         cx.notify();
     }
 
     pub(in crate::app) fn close_overlay_lyrics(&mut self, cx: &mut Context<Self>) {
+        self.overlay_lyrics.open_task = None;
         if let Some(handle) = self.overlay_lyrics.window.take() {
             let mut saved_origin = None;
             let _ = handle.update(cx, |_, window, _| {

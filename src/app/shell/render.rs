@@ -157,7 +157,7 @@ impl Render for NavidromeApp {
                                     .size_full()
                                     .overflow_y_scroll()
                                     .track_scroll(&self.content_scroll_handle)
-                                    .on_scroll_wheel(cx.listener(|this, _, _, _| {
+                                    .on_scroll(cx.listener(|this, _, _, _| {
                                         this.maybe_load_more_content();
                                     }))
                                     .when(!self.state.view.has_detail_hero(), |this| {

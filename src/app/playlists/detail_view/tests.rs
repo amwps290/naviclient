@@ -137,20 +137,17 @@ fn draw(visual: &mut VisualTestContext) {
 fn on_screen(cx: &mut TestAppContext) -> (Entity<PreviewProbe>, VisualTestContext) {
     cx.update(gpui_kit::init);
     let mut probe = None;
-    let window = cx.update(|cx| {
-        cx.open_window(Default::default(), |window, cx| {
-            let entity = cx.new(|_| PreviewProbe::new());
-            probe = Some(entity.clone());
-            cx.new(|cx| Root::new(entity, window, cx))
-        })
-        .unwrap()
+    let window = cx.add_window(|window, cx| {
+        let entity = cx.new(|_| PreviewProbe::new());
+        probe = Some(entity.clone());
+        Root::new(entity, window, cx)
     });
     let mut visual = VisualTestContext::from_window(window.into(), cx);
     draw(&mut visual);
     (probe.unwrap(), visual)
 }
 
-#[gpui_pre::test]
+#[gpui_kit::test]
 fn loading_is_not_an_empty_playlist_and_retry_can_complete_a_truly_empty_one(
     cx: &mut TestAppContext,
 ) {
@@ -197,7 +194,7 @@ fn loading_is_not_an_empty_playlist_and_retry_can_complete_a_truly_empty_one(
     assert!(visual.debug_bounds("song-empty-state").is_some());
 }
 
-#[gpui_pre::test]
+#[gpui_kit::test]
 fn retry_keeps_the_failed_preview_visible_until_a_new_prefix_replaces_it(cx: &mut TestAppContext) {
     let (probe, mut visual) = on_screen(cx);
     let mut old = None;
@@ -236,7 +233,7 @@ fn retry_keeps_the_failed_preview_visible_until_a_new_prefix_replaces_it(cx: &mu
     assert!(visual.debug_bounds("playlist-loading-skeleton").is_none());
 }
 
-#[gpui_pre::test]
+#[gpui_kit::test]
 fn appending_and_completing_a_preview_preserve_scroll_and_render_only_visible_rows(
     cx: &mut TestAppContext,
 ) {

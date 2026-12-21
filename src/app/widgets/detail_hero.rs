@@ -3,7 +3,7 @@
 
 use crate::app::prelude::*;
 use crate::app::style::cover_tint::{tint_background, TintSurface};
-use gpui_kit::{point, ObjectFit, ScrollWheelEvent, SpringAnimation, SpringConfig};
+use gpui_kit::{point, ObjectFit, ScrollEvent, SpringAnimation, SpringConfig};
 
 pub(in crate::app) struct DetailHero {
     pub(in crate::app) kind: SharedString,
@@ -106,7 +106,7 @@ impl NavidromeApp {
     pub(in crate::app) fn scroll_detail_list_by(
         &mut self,
         scope: SongScope,
-        event: &ScrollWheelEvent,
+        event: &ScrollEvent,
         cx: &mut Context<Self>,
     ) {
         let Some(handle) = self.song_list_scrolls.borrow().get(&scope).cloned() else {
@@ -274,7 +274,7 @@ impl NavidromeApp {
             .px(px(padding))
             .border_b_1()
             .bg(tint_background(tint, cx.theme().background, 180.0))
-            .on_scroll_wheel(cx.listener(move |this, event: &ScrollWheelEvent, _, cx| {
+            .on_scroll(cx.listener(move |this, event: &ScrollEvent, _, cx| {
                 this.scroll_detail_list_by(scope, event, cx);
             }))
             .child(animated_artwork)

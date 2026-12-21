@@ -302,7 +302,7 @@ impl NavidromeApp {
                     .id("fullscreen-volume")
                     .items_center()
                     .gap_1()
-                    .on_scroll_wheel(cx.listener(|this, event, window, cx| {
+                    .on_scroll(cx.listener(|this, event, window, cx| {
                         this.adjust_volume_from_scroll(event, window, cx);
                     }))
                     .child(

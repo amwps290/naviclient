@@ -22,7 +22,7 @@ impl ShortcutRepeatGuard {
         action: ShortcutAction,
         now: Instant,
     ) -> bool {
-        let pressed = keystroke.unparse();
+        let pressed = keystroke.unparse(crate::operating_system());
         let repeated = self.last.as_ref().is_some_and(|(previous, at)| {
             *previous == pressed && now.duration_since(*at) < REPEAT_INTERVAL
         });

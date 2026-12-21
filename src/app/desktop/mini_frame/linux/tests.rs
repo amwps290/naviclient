@@ -1,6 +1,6 @@
 use super::*;
-use gpui_kit::{BoxShadow, Corners, Modifiers, Tiling, WindowOptions};
-use gpui_pre::{size, TestAppContext, VisualTestContext};
+use gpui_kit::{BoxShadow, Corners, Modifiers, Tiling};
+use gpui_kit::{size, TestAppContext, VisualTestContext};
 
 #[derive(Default)]
 struct Card {
@@ -71,19 +71,22 @@ impl RootPlugin for RectangularFrame {
     }
 }
 
-#[gpui_pre::test]
+#[gpui_kit::test]
 fn mini_skips_the_frame_shadow_preserves_clicks_and_restores_the_frame(cx: &mut TestAppContext) {
-    let (window, card) = cx.update(|cx| {
+    cx.update(|cx| {
         register_before_kit(cx);
         gpui_kit::init(cx);
         Root::register_plugin(cx, |_, _| RectangularFrame::default());
         register_after_kit(cx);
-        gpui_kit::open_window(WindowOptions::default(), cx, |_, cx| {
-            cx.new(|_| Card::default())
-        })
-        .unwrap()
     });
-    let mut visual = VisualTestContext::from_window(window, cx);
+    let mut card_entity = None;
+    let window = cx.add_window(|window, cx| {
+        let entity = cx.new(|_| Card::default());
+        card_entity = Some(entity.clone());
+        Root::new(entity, window, cx)
+    });
+    let card = card_entity.unwrap();
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
     visual.simulate_resize(size(px(256.0), px(58.0)));
     let paints = visual.update(|window, cx| {
         let _ = window.draw(cx);

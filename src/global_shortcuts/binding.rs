@@ -17,7 +17,8 @@ pub(super) struct Hotkey {
 
 impl Hotkey {
     pub(super) fn parse(binding: &str) -> Result<Self, ValidationError> {
-        let keystroke = Keystroke::parse(binding).map_err(|_| ValidationError::UnsupportedKey)?;
+        let keystroke = Keystroke::parse_with_os(binding, crate::operating_system())
+            .map_err(|_| ValidationError::UnsupportedKey)?;
         let modifiers = keystroke.modifiers;
         let modifier_count = [
             modifiers.control,

@@ -322,7 +322,7 @@ mod tests {
         assert_eq!(select_serif_font(Platform::Linux, "en", &fonts), None);
     }
 
-    #[gpui_pre::test]
+    #[gpui_kit::test]
     fn serif_family_falls_back_to_the_ui_font(cx: &mut gpui_kit::TestAppContext) {
         cx.update(gpui_kit::init);
         cx.update(|cx| {
@@ -338,7 +338,7 @@ mod tests {
         });
     }
 
-    #[gpui_pre::test]
+    #[gpui_kit::test]
     fn selected_family_survives_builtin_theme_changes(cx: &mut gpui_kit::TestAppContext) {
         cx.update(gpui_kit::init);
         cx.update(|cx| {
