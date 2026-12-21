@@ -27,7 +27,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install --yes libasound2-dev libfontconfig1-dev libfreetype6-dev pkg-config
+          sudo apt-get install --yes libasound2-dev libfontconfig1-dev libfreetype6-dev libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev pkg-config
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -42,17 +42,7 @@ jobs:
         run: cargo fmt -- --check
 
       - name: Run tests
-        shell: bash
-        run: |
-          set +e
-          set -o pipefail
-          cargo test --locked -j 8 --all-targets 2>&1 | tee test-output.log
-          status=${PIPESTATUS[0]}
-          if [ "$status" -ne 0 ]; then
-            message=$(tail -n 80 test-output.log | sed 's/%/%25/g' | tr '\n' '\r' | sed 's/\r/%0A/g' | tail -c 3600)
-            echo "::error title=cargo-test-output::$message"
-          fi
-          exit "$status"
+        run: cargo test --locked -j 8 --all-targets
 
       - name: Run Clippy
         run: cargo clippy --locked -j 8 --all-targets -- -D warnings

@@ -55,8 +55,10 @@ pub fn load(target: &str) -> Option<(String, String)> {
         let blob =
             std::slice::from_raw_parts(cred.CredentialBlob, cred.CredentialBlobSize as usize);
         let units: Vec<u16> = blob
-            .chunks_exact(2)
-            .map(|pair| u16::from_le_bytes([pair[0], pair[1]]))
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|pair| u16::from_le_bytes(*pair))
             .collect();
         let password = String::from_utf16(&units).unwrap_or_default();
         let username = if cred.UserName.is_null() {

@@ -238,7 +238,15 @@ fn connection_failure_diagnostics_do_not_expose_signed_stream_urls() {
     let address = listener.local_addr().unwrap();
     drop(listener);
     let url = format!("http://user:fake-password@{address}/audio?id=song&t=fake-token&s=fake-salt");
-    let error = match request_range(&client(), &url, 0) {
+    // Windows may take longer than the shared 250ms test timeout to report
+    // connection refusal for the closed loopback port, which would classify as
+    // a timeout instead of a connection failure.
+    let client = reqwest::blocking::Client::builder()
+        .no_proxy()
+        .timeout(std::time::Duration::from_secs(5))
+        .build()
+        .unwrap();
+    let error = match request_range(&client, &url, 0) {
         Ok(_) => panic!("connected to a closed fixture listener"),
         Err(error) => error,
     };
