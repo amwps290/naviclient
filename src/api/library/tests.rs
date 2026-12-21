@@ -194,3 +194,36 @@ fn uses_subsonic_favorite_parameter_names() {
     assert_eq!(favorite_param(FavoriteKind::Album), "albumId");
     assert_eq!(favorite_param(FavoriteKind::Song), "id");
 }
+
+#[tokio::test]
+async fn artist_top_songs_falls_back_to_artist_name_when_artist_id_fails() {
+    use crate::test_support::http::Server;
+
+    let server = Server::with_handler(|request| {
+        let params: HashMap<String, String> = request.url.query_pairs().into_owned().collect();
+        if params.contains_key("artistId") {
+            (
+                200,
+                r#"{"subsonic-response":{"status":"failed","error":{"code":10,"message":"Required parameter 'artist' is missing"}}}"#.into(),
+            )
+        } else {
+            (
+                200,
+                r#"{"subsonic-response":{"status":"ok","topSongs":{"song":[{"id":"s1","title":"Hit Song","artist":"Aimer"}]}}}"#.into(),
+            )
+        }
+    });
+    let api = OpenSubsonicProvider::new(&server.url(""), "alice", "secret").unwrap();
+    let artist = Artist {
+        id: "ar-1".into(),
+        name: "Aimer".into(),
+        ..Artist::default()
+    };
+
+    let songs = api
+        .artist_top_songs(&artist, 12, CapabilitySupport::Supported)
+        .await
+        .expect("should fall back from artistId to artist name");
+    assert_eq!(songs.len(), 1);
+    assert_eq!(songs[0].id, "s1");
+}

@@ -165,10 +165,30 @@ impl NavidromeApp {
         }
         let tx = self.tx.clone();
         self.spawn_future(async move {
-            let result = api
-                .artist_top_songs(&artist, 12, artist_id_support)
-                .await
-                .map_err(error_message);
+            let result = match api.artist_top_songs(&artist, 12, artist_id_support).await {
+                Ok(songs) => Ok(songs),
+                Err(error) => {
+                    // Some Subsonic-compatible servers don't implement `getTopSongs`
+                    // (e.g. error 70) or fail when external metadata is disabled.
+                    // Fall back to tracks from the artist's albums so the page stays usable.
+                    if !artist.id.trim().is_empty() {
+                        if let Ok(fallback) =
+                            load_artist_album_tracks_fallback(&api, &artist.id, 12).await
+                        {
+                            log::debug!(
+                                "getTopSongs failed for artist {:?}, fell back to {} album tracks: {error:#}",
+                                artist.name,
+                                fallback.len()
+                            );
+                            Ok(fallback)
+                        } else {
+                            Err(error_message(error))
+                        }
+                    } else {
+                        Err(error_message(error))
+                    }
+                }
+            };
             let _ = tx.send(Msg::ArtistTopSongs { request, result });
         });
     }
@@ -234,3 +254,29 @@ impl NavidromeApp {
 
 #[cfg(test)]
 mod tests;
+
+async fn load_artist_album_tracks_fallback(
+    api: &MusicSource,
+    artist_id: &str,
+    limit: usize,
+) -> anyhow::Result<Vec<Song>> {
+    let albums = api.artist_albums(artist_id).await?;
+    let mut songs = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    for album in albums.into_iter().take(4) {
+        if songs.len() >= limit {
+            break;
+        }
+        if let Ok(album_songs) = api.album_songs(&album.id).await {
+            for song in album_songs {
+                if seen.insert(song.id.clone()) {
+                    songs.push(song);
+                    if songs.len() >= limit {
+                        break;
+                    }
+                }
+            }
+        }
+    }
+    Ok(songs)
+}

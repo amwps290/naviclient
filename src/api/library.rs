@@ -40,6 +40,38 @@ impl OpenSubsonicProvider {
         artist_id_support: CapabilitySupport,
     ) -> Result<Vec<Song>> {
         let params = artist_top_songs_params(artist, count, artist_id_support);
+        let used_artist_id = params.first().is_some_and(|(key, _)| *key == "artistId");
+        match self.fetch_top_songs(&params).await {
+            Ok(songs) if !songs.is_empty() => Ok(songs),
+            Ok(empty) => {
+                if used_artist_id && !artist.name.trim().is_empty() {
+                    let by_name =
+                        artist_top_songs_params(artist, count, CapabilitySupport::Unsupported);
+                    if let Ok(songs) = self.fetch_top_songs(&by_name).await {
+                        if !songs.is_empty() {
+                            return Ok(songs);
+                        }
+                    }
+                }
+                Ok(empty)
+            }
+            Err(primary_error) => {
+                // Only retry with `artist=<name>` when the server specifically
+                // rejected `artistId` as a missing required parameter (code 10).
+                let missing_artist_param = format!("{primary_error:#}").contains("Subsonic error 10:");
+                if used_artist_id && missing_artist_param && !artist.name.trim().is_empty() {
+                    let by_name =
+                        artist_top_songs_params(artist, count, CapabilitySupport::Unsupported);
+                    if let Ok(songs) = self.fetch_top_songs(&by_name).await {
+                        return Ok(songs);
+                    }
+                }
+                Err(primary_error)
+            }
+        }
+    }
+
+    async fn fetch_top_songs(&self, params: &[(&'static str, String)]) -> Result<Vec<Song>> {
         let params: Vec<(&str, &str)> = params
             .iter()
             .map(|(key, value)| (*key, value.as_str()))
