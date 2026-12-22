@@ -175,9 +175,22 @@ pub fn aggregate_insights(
                 .or_insert_with(|| (genre.to_string(), 1, secs));
         }
 
-        if let Some(dt) = Local.timestamp_opt(entry.ts as i64, 0).single() {
-            let hour = (dt.hour() as usize).min(23);
-            hourly_secs[hour] += secs;
+        if secs > 0 {
+            let mut cursor = entry.ts;
+            let mut remaining = secs;
+            while remaining > 0 {
+                let Some(dt) = Local.timestamp_opt(cursor as i64, 0).single() else {
+                    break;
+                };
+                let hour = (dt.hour() as usize).min(23);
+                active_days.insert((dt.year(), dt.ordinal()));
+                let seconds_into_hour = u64::from(dt.minute()) * 60 + u64::from(dt.second());
+                let chunk = remaining.min(3_600 - seconds_into_hour.min(3_599));
+                hourly_secs[hour] += chunk;
+                remaining -= chunk;
+                cursor = cursor.saturating_add(chunk);
+            }
+        } else if let Some(dt) = Local.timestamp_opt(entry.ts as i64, 0).single() {
             active_days.insert((dt.year(), dt.ordinal()));
         }
     }

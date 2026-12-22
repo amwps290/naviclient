@@ -1,3 +1,5 @@
+use chrono::{Local, TimeZone};
+
 use crate::listening_stats::log_store::is_qualified_play;
 use crate::listening_stats::{aggregate_insights, ListeningLog, ListeningRange};
 use crate::models::{ListeningEvent, Song};
@@ -128,4 +130,30 @@ fn aggregation_computes_kpis_rankings_and_time_ranges() {
     assert_eq!(all.unique_artists, 2);
     assert_eq!(all.unique_albums, 2);
     assert_eq!(all.top_genres.len(), 2);
+}
+
+#[test]
+fn hourly_distribution_splits_events_across_hour_boundaries() {
+    let start = Local
+        .with_ymd_and_hms(2026, 12, 22, 10, 59, 30)
+        .single()
+        .expect("local fixture time")
+        .timestamp() as u64;
+    let song = sample_song("cross-hour", "Cross Hour", "Artist", "Album", "Pop", 300);
+    let entry = crate::listening_stats::log_store::ListeningLogEntry {
+        ts: start,
+        source: song.source.clone(),
+        song_id: song.id.clone(),
+        title: song.title.clone(),
+        artist: song.artist.clone(),
+        album: song.album.clone(),
+        genre: song.genre.clone(),
+        duration_secs: song.duration,
+        listened_secs: 120,
+        completed: false,
+        song: Some(song),
+    };
+    let insights = aggregate_insights(&[entry], ListeningRange::AllTime, start + 3_600);
+    assert_eq!(insights.hourly_secs[10], 30);
+    assert_eq!(insights.hourly_secs[11], 90);
 }

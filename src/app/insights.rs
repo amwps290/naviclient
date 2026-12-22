@@ -204,12 +204,15 @@ impl NavidromeApp {
         } else {
             String::new()
         };
+        let active_days = stats.active_days.max(1) as u64;
+        let hourly_avg = |hour: usize| stats.hourly_secs[hour] / active_days;
         let peak_subtitle = match stats.peak_hour {
-            Some(hour) => format!(
-                "{hour:02}:00–{:02}:00 · {}",
-                (hour + 1) % 24,
-                format_listening_duration(stats.hourly_secs[hour])
-            ),
+            Some(hour) => t!(
+                "%{range} · %{avg}/active day",
+                range = format!("{hour:02}:00–{:02}:00", (hour + 1) % 24),
+                avg = format_listening_duration(hourly_avg(hour))
+            )
+            .to_string(),
             None => t!("Local time").to_string(),
         };
         let hero_bg = if dark {
@@ -283,12 +286,14 @@ impl NavidromeApp {
             ));
 
         // 24-hour rhythm chart
-        let max_hour_secs = stats.hourly_secs.iter().copied().max().unwrap_or(1).max(1);
+        let max_hour_secs = (0..24).map(hourly_avg).max().unwrap_or(1).max(1);
         let peak_badge = stats.peak_hour.map(|h| {
-            format!(
-                "{h:02}:00 · {}",
-                format_listening_duration(stats.hourly_secs[h])
+            t!(
+                "%{hour}:00 · avg %{avg}/day",
+                hour = format!("{h:02}"),
+                avg = format_listening_duration(hourly_avg(h))
             )
+            .to_string()
         });
         let hourly_chart = v_flex()
             .w_full()
@@ -344,21 +349,24 @@ impl NavidromeApp {
                     .gap_1p5()
                     .children((0..24).map(|hour| {
                         let secs = stats.hourly_secs[hour];
-                        let ratio = (secs as f32 / max_hour_secs as f32).clamp(0.0, 1.0);
-                        let height = if secs == 0 {
+                        let avg = hourly_avg(hour);
+                        let ratio = (avg as f32 / max_hour_secs as f32).clamp(0.0, 1.0);
+                        let height = if avg == 0 {
                             3.0
                         } else {
                             (ratio * 86.0).max(4.0)
                         };
                         let is_peak = stats.peak_hour == Some(hour);
-                        let tip = format!(
-                            "{hour:02}:00 – {:02}:00 · {}",
-                            (hour + 1) % 24,
-                            format_listening_duration(secs)
-                        );
+                        let tip = t!(
+                            "%{range} · %{total} total · %{avg}/active day",
+                            range = format!("{hour:02}:00–{:02}:00", (hour + 1) % 24),
+                            total = format_listening_duration(secs),
+                            avg = format_listening_duration(avg)
+                        )
+                        .to_string();
                         let bar_color = if is_peak {
                             p.brand
-                        } else if secs > 0 {
+                        } else if avg > 0 {
                             p.brand.opacity(0.24 + ratio * 0.42)
                         } else if dark {
                             hsla(0.0, 0.0, 1.0, 0.08)
