@@ -68,6 +68,7 @@ impl NavidromeApp {
                     h_flex().flex_none().px_4().pb_2().child(
                         Input::new(&self.settings_search_input)
                             .w_full()
+                            .focus_bordered(false)
                             .prefix(Icon::new(KitIcon::Search).small()),
                     ),
                 )
@@ -115,6 +116,7 @@ impl NavidromeApp {
                             h_flex().flex_none().px_3().pb_2().child(
                                 Input::new(&self.settings_search_input)
                                     .w_full()
+                                    .focus_bordered(false)
                                     .prefix(Icon::new(KitIcon::Search).small()),
                             ),
                         )
