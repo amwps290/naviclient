@@ -1,0 +1,158 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    name: build-${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            artifact_name: release-linux
+            package_path: dist/*.tar.gz
+          - os: windows-latest
+            artifact_name: release-windows
+            package_path: dist/*.zip
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes \
+            libasound2-dev \
+            libfontconfig1-dev \
+            libfreetype6-dev \
+            libxkbcommon-dev \
+            libxkbcommon-x11-dev \
+            libxcb1-dev \
+            pkg-config
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: release-${{ matrix.os }}
+
+      - name: Determine package version
+        id: version
+        shell: bash
+        run: |
+          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+          else
+            VERSION="$(grep -m1 '^version = ' Cargo.toml | sed -E 's/.*"([^"]+)".*/\1/')"
+          fi
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Build release binary
+        run: cargo build --release --locked -j 8
+
+      - name: Package Linux tarball
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="${{ steps.version.outputs.version }}"
+          NAME="navidrome-client-${VERSION}-linux-x86_64"
+          DIR="dist/${NAME}"
+          mkdir -p "${DIR}"
+          cp target/release/navidrome-client "${DIR}/navidrome-client"
+          cp assets/app-icon.png "${DIR}/navidrome-client.png"
+          cp README.md "${DIR}/README.md"
+          cp docs/PLATFORM_SUPPORT.md "${DIR}/PLATFORM_SUPPORT.md"
+          cat > "${DIR}/navidrome-client.desktop" <<'DESKTOP'
+          [Desktop Entry]
+          Name=Navidrome Client
+          Comment=A native Rust GUI client for Navidrome
+          Exec=navidrome-client
+          Icon=navidrome-client
+          Terminal=false
+          Type=Application
+          Categories=AudioVideo;Audio;Player;
+          DESKTOP
+          cat > "${DIR}/install.sh" <<'INSTALL'
+          #!/usr/bin/env sh
+          set -eu
+          here="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+          prefix="${PREFIX:-$HOME/.local}"
+          install -Dm755 "$here/navidrome-client" "$prefix/bin/navidrome-client"
+          install -Dm644 "$here/navidrome-client.desktop" "$prefix/share/applications/navidrome-client.desktop"
+          install -Dm644 "$here/navidrome-client.png" "$prefix/share/icons/hicolor/1024x1024/apps/navidrome-client.png"
+          INSTALL
+          chmod +x "${DIR}/install.sh"
+          tar -C dist -czf "dist/${NAME}.tar.gz" "${NAME}"
+
+      - name: Package Windows zip
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $version = "${{ steps.version.outputs.version }}"
+          $name = "navidrome-client-$version-windows-x86_64"
+          $dir = "dist/$name"
+          New-Item -ItemType Directory -Force -Path $dir | Out-Null
+          Copy-Item "target/release/navidrome-client.exe" "$dir/navidrome-client.exe"
+          Copy-Item "README.md" "$dir/README.md"
+          Copy-Item "docs/PLATFORM_SUPPORT.md" "$dir/PLATFORM_SUPPORT.md"
+          Compress-Archive -Path "$dir/*" -DestinationPath "dist/$name.zip" -Force
+
+      - name: Upload release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact_name }}
+          path: ${{ matrix.package_path }}
+          if-no-files-found: error
+
+  release:
+    name: publish-github-release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download release artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          path: dist
+          merge-multiple: true
+
+      - name: Generate checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd dist
+          sha256sum ./* > SHA256SUMS.txt
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          TITLE="Navidrome Client ${TAG#v}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+          else
+            gh release create "$TAG" dist/* --title "$TITLE" --generate-notes
+          fi

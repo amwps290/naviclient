@@ -355,6 +355,22 @@ For a release build:
 cargo build --release --locked
 ```
 
+## Prebuilt packages
+
+Pushing a `v*` tag runs the `Release` workflow and publishes GitHub Release
+packages for Windows x86_64 (zip) and Linux x86_64 (tar.gz). The workflow can
+also be run manually from the Actions tab; manual runs upload artifacts without
+creating a release. Linux packages include the binary, a `.desktop` entry, an
+application icon and an `install.sh` helper. On Debian/Ubuntu the binary needs
+the usual desktop runtime libraries:
+
+```bash
+sudo apt-get install libasound2 libfontconfig1 libfreetype6 \
+  libxkbcommon0 libxkbcommon-x11-0 libxcb1
+```
+
+See [`docs/PLATFORM_SUPPORT.md`](docs/PLATFORM_SUPPORT.md) for platform status.
+
 The first launch opens Music Sources settings automatically. Choose **Set up**
 on the server row, enter the Navidrome server URL, username, and password, then
 click **Save and connect**.
