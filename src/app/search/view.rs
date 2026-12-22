@@ -255,7 +255,7 @@ impl NavidromeApp {
                 if !results.artists.is_empty() {
                     content = content.child(shelf_section(
                         section_title(t!("Artists"), cx).into_any_element(),
-                        self.render_artist_grid(&results.artists, cx, window),
+                        self.render_virtual_artist_grid(ArtistGridSource::Search, cx, window),
                     ));
                 } else if filter == SearchFilter::Artists {
                     content = content.child(
@@ -281,7 +281,7 @@ impl NavidromeApp {
                 if !results.albums.is_empty() {
                     content = content.child(shelf_section(
                         section_title(t!("Albums"), cx).into_any_element(),
-                        self.render_album_grid("search", &results.albums, cx, window),
+                        self.render_virtual_album_grid(AlbumGridSource::Search, cx, window),
                     ));
                 } else if filter == SearchFilter::Albums {
                     content = content.child(

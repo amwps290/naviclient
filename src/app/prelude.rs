@@ -69,6 +69,8 @@ pub(in crate::app) use crate::app::desktop::state::DesktopState;
 pub(in crate::app) use crate::app::home::albums::HomeAlbumSection;
 pub(in crate::app) use crate::app::import::flow::ImportStage;
 pub(in crate::app) use crate::app::import::orchestration::ImportUi;
+pub(in crate::app) use crate::app::library::album_grid::AlbumGridSource;
+pub(in crate::app) use crate::app::library::artist_grid::ArtistGridSource;
 pub(in crate::app) use crate::app::library::paged_collection::PageRequest;
 pub(in crate::app) use crate::app::library::paged_collection::PageRequests;
 pub(in crate::app) use crate::app::library::requests::LibraryRequest;

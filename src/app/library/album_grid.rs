@@ -2,9 +2,45 @@
 
 use crate::app::library::playback::LibraryQueueAction;
 use crate::app::prelude::*;
+use crate::app::shell::state::AppState;
 use crate::app::shell::view_helpers::item_instance_key;
+use crate::app::style::grid::GRID_GAP;
 use crate::app::widgets::shelf::cover_grid;
 use gpui_kit::component::menu::PopupMenuItem;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub(in crate::app) enum AlbumGridSource {
+    Albums,
+    Favorites,
+    Search,
+    GenreDetail,
+}
+
+impl AlbumGridSource {
+    pub(in crate::app) fn id(self) -> &'static str {
+        match self {
+            Self::Albums => "albums",
+            Self::Favorites => "favorites",
+            Self::Search => "search",
+            Self::GenreDetail => "genre-detail",
+        }
+    }
+
+    fn items(self, state: &AppState) -> &[Album] {
+        match self {
+            Self::Albums => state.albums.items(),
+            Self::Favorites => state.favorites.items().albums.as_slice(),
+            Self::Search => state
+                .search
+                .results()
+                .map_or(&[][..], |results| results.albums.as_slice()),
+            Self::GenreDetail => state
+                .genres
+                .detail()
+                .map_or(&[][..], |detail| detail.albums().items()),
+        }
+    }
+}
 
 impl NavidromeApp {
     pub(in crate::app) fn render_album_grid(
@@ -32,6 +68,87 @@ impl NavidromeApp {
             );
         }
         grid.into_any_element()
+    }
+
+    pub(in crate::app) fn render_virtual_album_grid(
+        &self,
+        source: AlbumGridSource,
+        cx: &Context<Self>,
+        window: &mut Window,
+    ) -> gpui_kit::AnyElement {
+        let columns = self.content_columns(window);
+        let count = source.items(&self.state).len();
+        if count == 0 {
+            return div().into_any_element();
+        }
+        let columns_count = columns.count.max(1);
+        let rows = count.div_ceil(columns_count);
+        // Cover width plus title/meta rows and the shared grid gap.
+        let row_height = columns.width + 64.0;
+        let viewport = self.content_scroll_handle.bounds().size.height;
+        let cap = if viewport > px(0.0) {
+            (viewport - px(32.0)).max(px(300.0))
+        } else {
+            px(600.0)
+        };
+        let height = px((rows as f32 * row_height).min(f32::from(cap)));
+        let scroll = self
+            .album_grid_scrolls
+            .borrow_mut()
+            .entry(source)
+            .or_default()
+            .clone();
+        let list = uniform_list(
+            SharedString::from(format!("album-grid-{}", source.id())),
+            rows,
+            cx.processor(move |this, range: Range<usize>, window, cx| {
+                let albums = source.items(&this.state);
+                range
+                    .map(|row| {
+                        let start = row * columns_count;
+                        let end = (start + columns_count).min(albums.len());
+                        let cards = (start..end)
+                            .map(|index| {
+                                this.render_album_card(
+                                    source.id(),
+                                    index,
+                                    &albums[index],
+                                    columns.width,
+                                    cx,
+                                    window,
+                                )
+                            })
+                            .collect::<Vec<_>>();
+                        h_flex()
+                            .w_full()
+                            .items_start()
+                            .gap(px(GRID_GAP))
+                            .h(px(row_height))
+                            .children(cards)
+                            .into_any_element()
+                    })
+                    .collect::<Vec<_>>()
+            }),
+        )
+        .track_scroll(&scroll)
+        .on_scroll(cx.listener(move |this, _, _, _| {
+            let near_bottom = {
+                let state = scroll.0.borrow();
+                let max = state.base_handle.max_offset().y;
+                let offset = -state.base_handle.offset().y;
+                max > px(0.0) && f32::from(max - offset) < 600.0
+            };
+            if !near_bottom {
+                return;
+            }
+            match source {
+                AlbumGridSource::Albums => this.load_more_albums(),
+                AlbumGridSource::GenreDetail => this.load_more_genre_albums(),
+                _ => {}
+            }
+        }))
+        .h(height);
+        list.into_any_element()
     }
 
     fn render_album_card(

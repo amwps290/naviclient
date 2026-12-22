@@ -284,6 +284,8 @@ impl NavidromeApp {
             content_scroll_handle: ScrollHandle::new(),
             settings_scroll: ScrollHandle::new(),
             song_list_scrolls: RefCell::new(HashMap::new()),
+            album_grid_scrolls: RefCell::new(HashMap::new()),
+            artist_grid_scrolls: RefCell::new(HashMap::new()),
             detail_hero_collapsed: RefCell::new(HashMap::new()),
             pending_notifications: Vec::new(),
             cover_slots: Arc::new(tokio::sync::Semaphore::new(4)),

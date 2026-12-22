@@ -78,13 +78,13 @@ impl NavidromeApp {
                 if !favorites.artists.is_empty() {
                     content = content.child(shelf_section(
                         section_title(t!("Artists"), cx).into_any_element(),
-                        self.render_artist_grid(&favorites.artists, cx, window),
+                        self.render_virtual_artist_grid(ArtistGridSource::Favorites, cx, window),
                     ));
                 }
                 if !favorites.albums.is_empty() {
                     content = content.child(shelf_section(
                         section_title(t!("Albums"), cx).into_any_element(),
-                        self.render_album_grid("favorites", &favorites.albums, cx, window),
+                        self.render_virtual_album_grid(AlbumGridSource::Favorites, cx, window),
                     ));
                 }
                 if !favorites.songs.is_empty() {
@@ -124,7 +124,7 @@ impl NavidromeApp {
                     if self.state.artists.is_empty() && self.state.artists.loading() {
                         self.render_artist_skeleton_grid(window, cx)
                     } else {
-                        self.render_artist_grid(self.state.artists.visible_items(), cx, window)
+                        self.render_virtual_artist_grid(ArtistGridSource::Artists, cx, window)
                     },
                 )
                 .into_any_element(),
@@ -157,7 +157,7 @@ impl NavidromeApp {
                         if self.state.albums.is_empty() && self.state.albums.loading() {
                             self.render_album_skeleton_grid(window, cx)
                         } else {
-                            self.render_album_grid("albums", self.state.albums.items(), cx, window)
+                            self.render_virtual_album_grid(AlbumGridSource::Albums, cx, window)
                         },
                     )
                     .when(self.state.albums.failed(), |this| {
@@ -252,7 +252,7 @@ impl NavidromeApp {
                             .child(t!("No albums in this genre yet."))
                             .into_any_element()
                     } else {
-                        self.render_album_grid("genre-detail", detail.albums().items(), cx, window)
+                        self.render_virtual_album_grid(AlbumGridSource::GenreDetail, cx, window)
                     })
                     .when(detail.albums().failed(), |this| {
                         this.child(
