@@ -331,7 +331,12 @@ JavaScript runtime.
   darkened from neutral-500 to neutral-600 so small text stays readable on
   tinted cards, while the dark theme keeps the stock palette
 - Borderless client-drawn window with native minimize, maximize, resize, and close behavior
-- Cross-platform desktop support: Windows, macOS, and Linux
+- Desktop support: Windows and Linux are the verified platforms, including
+  tray, media-session, credential-store and window integrations. macOS builds
+  and uses the shared GPUI UI, but its native integrations are not implemented
+  yet and macOS is currently untested (no macOS device available). See
+  [`docs/PLATFORM_SUPPORT.md`](docs/PLATFORM_SUPPORT.md) for the capability
+  matrix and known limitations.
 
 ## Build and Run
 

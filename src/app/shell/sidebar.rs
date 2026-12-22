@@ -271,6 +271,8 @@ impl NavidromeApp {
                         .when(!selected, |this| {
                             this.cursor_pointer().hover(|style| style.bg(p.sunken))
                         })
+                        .aria_label(label.clone())
+                        .aria_selected(selected)
                         .child(icon.with_size(px(16.0)))
                         .child(
                             div()

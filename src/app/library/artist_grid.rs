@@ -43,6 +43,7 @@ impl NavidromeApp {
                             .h(px(width))
                             .mb_1()
                             .cursor_pointer()
+                            .aria_label(artist.name.clone())
                             .on_hover(cx.listener(move |this, hovering, _, cx| {
                                 this.set_hovered(&artist_id_for_hover, *hovering, cx);
                             }))
@@ -56,11 +57,12 @@ impl NavidromeApp {
                                 tokens::radius::FULL,
                                 cover_shadow(hovered, cx),
                             ))
-                            .when(hovered || starred, |this| {
-                                let fav_badge = div()
+                            .child(
+                                div()
                                     .absolute()
                                     .top_2()
                                     .right_2()
+                                    .opacity(if hovered || starred { 1.0 } else { 0.72 })
                                     .rounded_full()
                                     .bg(p.raised.opacity(0.84))
                                     .on_mouse_down(MouseButton::Left, |_, _, cx| {
@@ -70,68 +72,44 @@ impl NavidromeApp {
                                         FavoriteKind::Artist,
                                         &artist.id,
                                         cx,
-                                    ));
-                                if hovered && !starred {
-                                    this.child(fav_badge.with_animation(
-                                        SharedString::from(format!(
-                                            "artist-fav-hover-{}",
-                                            artist.id
-                                        )),
-                                        Animation::new(motion::FAST).with_easing(ease_out_quint()),
-                                        |el, delta| el.opacity(delta),
-                                    ))
-                                } else {
-                                    this.child(fav_badge)
-                                }
-                            })
-                            .when(hovered, |this| {
-                                this.child(
-                                    div()
-                                        .absolute()
-                                        .right_2()
-                                        .bottom_2()
-                                        .on_mouse_down(MouseButton::Left, |_, _, cx| {
-                                            cx.stop_propagation()
-                                        })
-                                        .child(
-                                            round_play_button(
-                                                SharedString::from(format!(
-                                                    "artist-play-{}",
-                                                    artist.id
-                                                )),
-                                                PlayerIcon::Play,
-                                                t!("Play all"),
-                                                tokens::HOVER_PLAY_BUTTON,
-                                                cx,
-                                            )
-                                            .on_click(
-                                                cx.listener(move |this, _, _, cx| {
-                                                    cx.stop_propagation();
-                                                    this.play_artist(artist_for_play.clone());
-                                                    cx.notify();
-                                                }),
-                                            ),
-                                        )
-                                        .with_animation(
+                                    )),
+                            )
+                            .child(
+                                div()
+                                    .absolute()
+                                    .right_2()
+                                    .bottom_2()
+                                    .opacity(if hovered { 1.0 } else { 0.86 })
+                                    .on_mouse_down(MouseButton::Left, |_, _, cx| {
+                                        cx.stop_propagation()
+                                    })
+                                    .child(
+                                        round_play_button(
                                             SharedString::from(format!(
-                                                "artist-play-hover-{}",
+                                                "artist-play-{}",
                                                 artist.id
                                             )),
-                                            Animation::new(motion::FAST)
-                                                .with_easing(ease_out_quint()),
-                                            |el, delta| {
-                                                el.bottom(px(motion::lerp(2.0, 8.0, delta)))
-                                                    .opacity(delta)
-                                            },
+                                            PlayerIcon::Play,
+                                            t!("Play all"),
+                                            tokens::HOVER_PLAY_BUTTON,
+                                            cx,
+                                        )
+                                        .on_click(
+                                            cx.listener(move |this, _, _, cx| {
+                                                cx.stop_propagation();
+                                                this.play_artist(artist_for_play.clone());
+                                                cx.notify();
+                                            }),
                                         ),
-                                )
-                            }),
+                                    ),
+                            ),
                     )
                     .child(
                         div()
                             .id(SharedString::from(format!("artist-{}", artist.id)))
                             .min_w_0()
                             .cursor_pointer()
+                            .aria_label(artist.name.clone())
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.open_artist(artist_for_click.clone());
                                 cx.notify();

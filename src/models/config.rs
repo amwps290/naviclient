@@ -166,6 +166,8 @@ pub struct Config {
     #[serde(default)]
     pub show_remaining_time: bool,
     #[serde(default)]
+    pub reduce_motion: bool,
+    #[serde(default)]
     pub mini_show_lyrics: bool,
     #[serde(default)]
     pub shortcuts: ShortcutSettings,
@@ -207,6 +209,7 @@ impl Default for Config {
             show_track_notifications: default_true(),
             close_minimizes: false,
             show_remaining_time: false,
+            reduce_motion: false,
             mini_show_lyrics: false,
             shortcuts: ShortcutSettings::default(),
             global_shortcuts: GlobalShortcutSettings::default(),

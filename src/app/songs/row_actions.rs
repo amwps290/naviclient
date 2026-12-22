@@ -1,6 +1,7 @@
 //! Resolve visible row events before applying selection or queue operations.
 
 use super::scope::SongScope;
+use crate::app::prelude::{Context, PlaylistEditOrigin, SharedString};
 use crate::app::shell::state::AppState;
 use crate::app::shell::view_helpers::SongRowClickAction;
 use crate::app::NavidromeApp;
@@ -81,6 +82,12 @@ impl SongRowTarget {
     }
 }
 
+#[derive(Clone)]
+pub(in crate::app) struct SongDrag {
+    pub(in crate::app) target: SongRowTarget,
+    pub(in crate::app) label: SharedString,
+}
+
 impl NavidromeApp {
     pub(in crate::app) fn click_song_row(
         &mut self,
@@ -104,6 +111,68 @@ impl NavidromeApp {
     pub(in crate::app) fn move_queue_row(&mut self, target: SongRowTarget, delta: isize) {
         if let Some((from, to)) = target.queue_move(&self.state, delta) {
             self.move_queue_item(from, to);
+        }
+    }
+
+    pub(in crate::app) fn drop_song_on_row(
+        &mut self,
+        drag: &SongDrag,
+        target: SongRowTarget,
+        cx: &mut Context<Self>,
+    ) {
+        let Some((from_scope, from)) = drag.target.resolve(&self.state) else {
+            return;
+        };
+        let Some((to_scope, to)) = target.resolve(&self.state) else {
+            return;
+        };
+        if from_scope != to_scope || from == to {
+            return;
+        }
+        match from_scope {
+            SongScope::Queue => {
+                self.move_queue_item(from, to);
+                cx.notify();
+            }
+            SongScope::LocalPlaylist => {
+                let Some(id) = self
+                    .state
+                    .active_local_playlist
+                    .as_ref()
+                    .map(|playlist| playlist.id.clone())
+                else {
+                    return;
+                };
+                self.move_local_playlist_song(&id, from, to);
+                cx.notify();
+            }
+            SongScope::PlaylistDetail => {
+                if self.state.playlists.search.filtered()
+                    || self.state.song_sort.is_sorted(SongScope::PlaylistDetail)
+                    || self.state.playlists.editing()
+                    || self.state.playlists.detail_loading()
+                {
+                    return;
+                }
+                let Some(playlist) = self.state.playlists.playlist().cloned() else {
+                    return;
+                };
+                if !crate::playlist::can_edit(&playlist, &self.config.username) {
+                    return;
+                }
+                let expected = crate::playlist::song_ids(self.state.playlists.songs());
+                self.start_playlist_edit(
+                    crate::playlist::PlaylistEdit::Move {
+                        id: playlist.id,
+                        expected,
+                        from,
+                        to,
+                    },
+                    PlaylistEditOrigin::Menu,
+                    cx,
+                );
+            }
+            _ => {}
         }
     }
 

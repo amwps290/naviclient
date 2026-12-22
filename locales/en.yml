@@ -980,3 +980,6 @@
 "Local libraries": "Local libraries"
 "Network sources": "Network sources"
 "%{total} starred items in your local library": "%{total} starred items in your local library"
+"Motion": "Motion"
+"Reduce motion": "Reduce motion"
+"Shorten or disable decorative animations, transitions and cover motion.": "Shorten or disable decorative animations, transitions and cover motion."

@@ -91,6 +91,7 @@ impl NavidromeApp {
                 .cursor_pointer()
                 .rounded(px(tokens::radius::COVER))
                 .hover(|style| style.bg(palette(cx).sunken))
+                .aria_label(tooltip_text.clone())
                 .tooltip(move |window, cx| Tooltip::new(tooltip_text.clone()).build(window, cx))
                 .child(self.render_song_cover_styled(
                     song,
@@ -194,7 +195,6 @@ impl NavidromeApp {
     ) -> gpui_kit::AnyElement {
         let right_controls_width = if compact_player { 180.0 } else { 260.0 };
         let queue_open = self.state.queue_drawer_open;
-        let reveal_secondary = self.overlay_lyrics_open() && self.config.lyrics.overlay.locked;
         let action_gap = if compact_player { px(4.0) } else { px(8.0) };
         h_flex()
             .group("player-bar-actions")
@@ -211,10 +211,6 @@ impl NavidromeApp {
                 h_flex()
                     .items_center()
                     .gap(action_gap)
-                    .when(!reveal_secondary, |this| {
-                        this.opacity(0.0)
-                            .group_hover("player-bar-actions", |style| style.opacity(1.0))
-                    })
                     .child(
                         toggle_icon_button(
                             "player-overlay-lyrics",

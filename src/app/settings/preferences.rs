@@ -264,6 +264,21 @@ impl NavidromeApp {
         cx.notify();
     }
 
+    pub(in crate::app) fn set_reduce_motion(&mut self, enabled: bool, cx: &mut Context<Self>) {
+        if self.config.reduce_motion == enabled {
+            return;
+        }
+        self.config.reduce_motion = enabled;
+        cx.set_reduce_motion(enabled);
+        if let Err(error) = config::save(&self.config) {
+            self.notify_error(t!(
+                "Config save failed: %{error}",
+                error = format!("{error:#}")
+            ));
+        }
+        cx.notify();
+    }
+
     pub(in crate::app) fn set_mini_show_lyrics(&mut self, enabled: bool, cx: &mut Context<Self>) {
         self.config.mini_show_lyrics = enabled;
         if let Err(error) = config::save(&self.config) {

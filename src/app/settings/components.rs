@@ -112,6 +112,7 @@ pub(in crate::app) fn settings_help_tip(
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(p.text_muted)
         .cursor_default()
+        .aria_label(tip.clone())
         .hover(|style| {
             style
                 .border_color(p.text_secondary)

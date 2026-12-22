@@ -2,6 +2,7 @@
 
 use super::components::{
     settings_card, settings_group, settings_group_header, settings_inline_picker, settings_row,
+    settings_row_with_help,
 };
 use crate::app::prelude::*;
 use gpui_kit::component::menu::PopupMenuItem;
@@ -13,6 +14,7 @@ impl NavidromeApp {
     ) -> Vec<gpui_kit::AnyElement> {
         vec![
             self.render_theme_settings(cx),
+            self.render_motion_settings(cx),
             self.render_language_settings(cx),
         ]
     }
@@ -57,6 +59,8 @@ impl NavidromeApp {
                 .when(!selected, |card| {
                     card.hover(|card| card.bg(p.sunken.opacity(0.8)))
                 })
+                .aria_label(preference.label())
+                .aria_selected(selected)
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.set_theme(preference, window, cx);
                 }))
@@ -216,6 +220,27 @@ impl NavidromeApp {
                 )
                 .into_any_element(),
         }
+    }
+
+    fn render_motion_settings(&self, cx: &Context<Self>) -> gpui_kit::AnyElement {
+        settings_group(
+            Some(t!("Motion").into()),
+            None,
+            vec![settings_row_with_help(
+                t!("Reduce motion"),
+                "help-reduce-motion",
+                t!("Shorten or disable decorative animations, transitions and cover motion."),
+                Switch::new("reduce-motion-switch")
+                    .checked(self.config.reduce_motion)
+                    .accessibility_label(t!("Reduce motion"))
+                    .on_change(cx.listener(|this, checked, _, cx| {
+                        this.set_reduce_motion(*checked, cx);
+                    }))
+                    .into_any_element(),
+                cx,
+            )],
+            cx,
+        )
     }
 
     fn render_language_settings(&self, cx: &Context<Self>) -> gpui_kit::AnyElement {

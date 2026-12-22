@@ -980,3 +980,6 @@
 "Local libraries": "本地音乐库"
 "Network sources": "网络音乐源"
 "%{total} starred items in your local library": "本地曲库中共有 %{total} 项收藏"
+"Motion": "动效"
+"Reduce motion": "减少动态效果"
+"Shorten or disable decorative animations, transitions and cover motion.": "缩短或关闭装饰性动画、过渡和封面动态效果。"

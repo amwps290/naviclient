@@ -50,6 +50,7 @@ impl NavidromeApp {
         // 界面语言：System 跟随操作系统。渲染处每次 t! 都查询当前
         // locale，因此运行时 set_locale 即时生效，无需重启。
         rust_i18n::set_locale(config.language.resolve());
+        cx.set_reduce_motion(config.reduce_motion);
         // 一次性迁移（里程碑 #17）：把旧版明文密码移入系统凭据库，
         // 迁移成功的条目在配置里只留空引用；凭据库不可用时保持明文，
         // 每轮启动重试，绝不丢密码。

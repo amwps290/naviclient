@@ -1,11 +1,32 @@
 //! Song row layout, current/selected highlights and event targets.
 
 use super::list::SongList;
-use super::row_actions::SongRowTarget;
+use super::row_actions::{SongDrag, SongRowTarget};
 use crate::app::prelude::*;
 use crate::app::shell::view_helpers::{
     item_instance_key, song_row_click_action, SongRowClickAction, SONG_ROW_HEIGHT,
 };
+use crate::playlist::can_edit;
+
+struct SongDragPreview {
+    label: SharedString,
+}
+
+impl Render for SongDragPreview {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let p = palette(cx);
+        div()
+            .px_3()
+            .py_1p5()
+            .rounded(px(tokens::radius::CONTROL))
+            .bg(p.raised.opacity(0.96))
+            .border_1()
+            .border_color(p.brand.opacity(0.55))
+            .text_size(px(tokens::CAPTION))
+            .text_color(p.text)
+            .child(self.label.clone())
+    }
+}
 
 impl NavidromeApp {
     /// Resolve the live scoped row or queue occurrence when handling an event.
@@ -91,6 +112,22 @@ impl NavidromeApp {
             p.border.opacity(0.75)
         };
         let row_group: SharedString = format!("song-row-{key}").into();
+        let reorderable = match scope {
+            SongScope::Queue | SongScope::LocalPlaylist => true,
+            SongScope::PlaylistDetail => {
+                !self.state.playlists.search.filtered()
+                    && !self.state.song_sort.is_sorted(scope)
+                    && !self.state.playlists.editing()
+                    && !self.state.playlists.detail_loading()
+                    && self
+                        .state
+                        .playlists
+                        .playlist()
+                        .is_some_and(|playlist| can_edit(playlist, &self.config.username))
+            }
+            _ => false,
+        };
+        let drag_label: SharedString = format!("{} — {}", song.title, song.artist).into();
         let row = h_flex()
             .id(SharedString::from(key.clone()))
             .group(row_group.clone())
@@ -117,7 +154,25 @@ impl NavidromeApp {
                         .bg(p.brand),
                 )
             })
-            .cursor_pointer();
+            .cursor_pointer()
+            .aria_label(drag_label.clone())
+            .aria_selected(highlighted)
+            .when(reorderable, |this| {
+                this.on_drag(
+                    SongDrag {
+                        target,
+                        label: drag_label.clone(),
+                    },
+                    |drag, _, _, cx| {
+                        cx.new(|_| SongDragPreview {
+                            label: drag.label.clone(),
+                        })
+                    },
+                )
+                .on_drop(cx.listener(move |this, drag: &SongDrag, _, cx| {
+                    this.drop_song_on_row(drag, target, cx);
+                }))
+            });
         let position_text = if scope == SongScope::AlbumDetail {
             let track = song
                 .track
@@ -435,10 +490,8 @@ impl NavidromeApp {
                 .child(
                     div()
                         .id("song-actions-trigger")
-                        .when(!queue_drawer, |this| {
-                            this.opacity(0.0)
-                                .group_hover(row_group.clone(), |style| style.opacity(1.0))
-                        })
+                        .opacity(0.6)
+                        .group_hover(row_group.clone(), |style| style.opacity(1.0))
                         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                         .on_click(|_, _, cx| cx.stop_propagation())
                         .child(

@@ -120,11 +120,8 @@ impl NavidromeApp {
                             .flex_none()
                             .items_center()
                             .gap_0p5()
-                            .when(!timing_open, |this| {
-                                this.opacity(0.0)
-                                    .group_hover("now-playing-lyrics", |style| style.opacity(0.85))
-                                    .hover(|style| style.opacity(1.0))
-                            })
+                            .opacity(0.85)
+                            .hover(|style| style.opacity(1.0))
                             .when(has_translation, |this| {
                                 this.child(
                                     icon_button(
