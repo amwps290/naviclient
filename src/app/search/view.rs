@@ -154,8 +154,7 @@ impl NavidromeApp {
                                     .label(t!("Clear"))
                                     .dense_action()
                                     .on_click(cx.listener(|this, _, _, cx| {
-                                        this.state.search.clear_recent_queries();
-                                        cx.notify();
+                                        this.clear_recent_searches(cx);
                                     })),
                             ),
                     )

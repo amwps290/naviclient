@@ -92,6 +92,7 @@ pub struct NavidromeApp {
     favorite_pop_revision: u64,
     import_ui: ImportUi,
     search_input: Entity<InputState>,
+    settings_search_input: Entity<InputState>,
     bilibili_folder_search: Entity<InputState>,
     bilibili_search_input: Entity<InputState>,
     bilibili_parts_scroll: UniformListScrollHandle,

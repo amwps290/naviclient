@@ -9,6 +9,27 @@ pub(in crate::app) struct SettingsSectionPresentation {
 }
 
 impl SettingsSection {
+    pub(in crate::app) fn matches_query(self, query: &str) -> bool {
+        let query = query.trim().to_lowercase();
+        if query.is_empty() {
+            return true;
+        }
+        let title = self.presentation().title.to_lowercase();
+        let keywords = match self {
+            Self::Sources => "music sources servers navidrome bilibili webdav local folders 音乐源 服务器 本地 文件夹",
+            Self::Proxies => "proxies proxy network route 代理 网络",
+            Self::Playback => "playback audio cache streaming output equalizer normalization volume 播放 音频 缓存 输出 均衡器 音量",
+            Self::Lyrics => "lyrics translation online lrclib kugou netease overlay 歌词 翻译 在线 桌面歌词",
+            Self::Desktop => "desktop notifications close minimizes tray backup restore 桌面 通知 托盘 备份 恢复",
+            Self::Appearance => "appearance theme language motion reduce motion 外观 主题 语言 动效",
+            Self::Shortcuts => "shortcuts keyboard global hotkeys 快捷键 键盘 全局",
+            Self::Logs => "logs diagnostics debug 日志 诊断",
+        };
+        title.contains(&query)
+            || self.presentation().navigation_id.contains(&query)
+            || keywords.contains(&query)
+    }
+
     pub(in crate::app) fn presentation(self) -> SettingsSectionPresentation {
         let (title, navigation_id, icon) = match self {
             Self::Sources => (t!("Music sources"), "settings-nav-sources", AppIcon::Server),
@@ -29,6 +50,42 @@ impl SettingsSection {
 }
 
 impl NavidromeApp {
+    pub(in crate::app) fn sync_settings_search(&mut self, cx: &mut Context<Self>) {
+        let query = self
+            .settings_search_input
+            .read(cx)
+            .value()
+            .trim()
+            .to_lowercase();
+        if query.is_empty() {
+            cx.notify();
+            return;
+        }
+        let Some(section) = SettingsSection::ALL
+            .into_iter()
+            .find(|section| section.matches_query(&query))
+        else {
+            cx.notify();
+            return;
+        };
+        if section != self.state.settings.section {
+            self.cancel_shortcut_recording();
+            if section == SettingsSection::Logs {
+                self.logs.refresh();
+            }
+            self.state.settings.section = section;
+            self.settings_scroll.scroll_to_top_of_item(0);
+        }
+        cx.notify();
+    }
+
+    fn clear_settings_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.settings_search_input.read(cx).value().is_empty() {
+            self.settings_search_input
+                .update(cx, |input, cx| input.set_value("", window, cx));
+        }
+    }
+
     fn settings_navigation_button(
         &self,
         section: SettingsSection,
@@ -72,7 +129,7 @@ impl NavidromeApp {
             .selected(selected)
             .rounded(px(tokens::radius::ROW))
             .cursor_pointer()
-            .on_click(cx.listener(move |this, _, _, cx| {
+            .on_click(cx.listener(move |this, _, window, cx| {
                 if section != this.state.settings.section {
                     this.state.settings.bilibili_login.cancel();
                 }
@@ -82,6 +139,7 @@ impl NavidromeApp {
                     this.logs.refresh();
                 }
                 this.settings_scroll.scroll_to_top_of_item(0);
+                this.clear_settings_search(window, cx);
                 cx.notify();
             }));
 
@@ -126,8 +184,29 @@ impl NavidromeApp {
         compact: bool,
         cx: &Context<Self>,
     ) -> gpui_kit::AnyElement {
+        let query = self
+            .settings_search_input
+            .read(cx)
+            .value()
+            .trim()
+            .to_lowercase();
+        let visible_sections: Vec<_> = SettingsSection::ALL
+            .into_iter()
+            .filter(|section| section.matches_query(&query))
+            .collect();
+        if visible_sections.is_empty() {
+            let p = palette(cx);
+            return div()
+                .px_4()
+                .py_3()
+                .text_xs()
+                .text_color(p.text_muted)
+                .child(t!("No settings match your search."))
+                .into_any_element();
+        }
+
         if compact {
-            let buttons = SettingsSection::ALL
+            let buttons = visible_sections
                 .into_iter()
                 .map(|section| self.settings_navigation_button(section, true, cx))
                 .collect::<Vec<_>>();
@@ -168,11 +247,21 @@ impl NavidromeApp {
         ];
 
         let mut rail = v_flex().w_full().flex_none().gap_0p5().px_3().pb_4();
-        for (index, group) in groups.into_iter().enumerate() {
-            if index > 0 {
+        let mut visible_groups = 0usize;
+        for group in groups {
+            let sections: Vec<_> = group
+                .iter()
+                .copied()
+                .filter(|section| section.matches_query(&query))
+                .collect();
+            if sections.is_empty() {
+                continue;
+            }
+            if visible_groups > 0 {
                 rail = rail.child(divider(cx));
             }
-            for &section in group {
+            visible_groups += 1;
+            for section in sections {
                 rail = rail.child(self.settings_navigation_button(section, false, cx));
             }
         }

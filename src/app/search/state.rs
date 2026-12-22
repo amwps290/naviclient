@@ -53,6 +53,25 @@ impl SearchState {
         self.recent_queries.truncate(MAX_RECENT_QUERIES);
     }
 
+    pub(in crate::app) fn restore_recent(&mut self, queries: Vec<String>) {
+        let mut restored = Vec::new();
+        for query in queries {
+            let trimmed = query.trim();
+            if trimmed.is_empty()
+                || restored
+                    .iter()
+                    .any(|item: &String| item.eq_ignore_ascii_case(trimmed))
+            {
+                continue;
+            }
+            restored.push(trimmed.to_string());
+            if restored.len() >= MAX_RECENT_QUERIES {
+                break;
+            }
+        }
+        self.recent_queries = restored;
+    }
+
     pub(in crate::app) fn clear_recent_queries(&mut self) {
         self.recent_queries.clear();
     }

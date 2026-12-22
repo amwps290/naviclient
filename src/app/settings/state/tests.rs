@@ -152,3 +152,14 @@ fn cancelling_idle_errors_does_not_request_global_shortcut_registration() {
     settings.start_recording(ShortcutRecording::Local(ShortcutAction::Next));
     assert!(settings.cancel_recording());
 }
+
+#[test]
+fn settings_search_matches_localized_titles_and_english_keywords() {
+    assert!(SettingsSection::Playback.matches_query("equalizer"));
+    assert!(SettingsSection::Lyrics.matches_query("歌词"));
+    assert!(SettingsSection::Appearance.matches_query("reduce motion"));
+    assert!(!SettingsSection::Logs.matches_query("equalizer"));
+    assert!(SettingsSection::ALL
+        .iter()
+        .all(|section| section.matches_query("  ")));
+}

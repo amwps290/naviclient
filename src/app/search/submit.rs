@@ -40,6 +40,10 @@ impl NavidromeApp {
         }
         let Some(api) = self.api.clone() else { return };
         self.state.search.record_query(&query);
+        self.config.recent_searches = self.state.search.recent_queries().to_vec();
+        if let Err(error) = config::save(&self.config) {
+            log::warn!("failed to persist recent searches: {error:#}");
+        }
         let request = self.state.search.begin(&mut self.library_requests);
         if self.offline_mode_active() {
             let results = self.offline_store.search(api.id(), &query);
@@ -51,6 +55,15 @@ impl NavidromeApp {
             let result = api.search(&query, 120, 80, 60).await.map_err(error_message);
             let _ = tx.send(Msg::Search { request, result });
         });
+    }
+
+    pub(in crate::app) fn clear_recent_searches(&mut self, cx: &mut Context<Self>) {
+        self.state.search.clear_recent_queries();
+        self.config.recent_searches.clear();
+        if let Err(error) = config::save(&self.config) {
+            log::warn!("failed to clear persisted recent searches: {error:#}");
+        }
+        cx.notify();
     }
 
     pub(in crate::app) fn finish_search(

@@ -173,6 +173,8 @@ pub struct Config {
     pub shortcuts: ShortcutSettings,
     #[serde(default)]
     pub global_shortcuts: GlobalShortcutSettings,
+    #[serde(default)]
+    pub recent_searches: Vec<String>,
 }
 
 impl Default for Config {
@@ -213,6 +215,7 @@ impl Default for Config {
             mini_show_lyrics: false,
             shortcuts: ShortcutSettings::default(),
             global_shortcuts: GlobalShortcutSettings::default(),
+            recent_searches: Vec::new(),
         }
     }
 }

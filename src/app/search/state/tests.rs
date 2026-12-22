@@ -248,3 +248,25 @@ fn only_accepted_success_clears_search_selection_and_projection_borrows_current_
     );
     assert!(app.songs_for_scope(SongScope::Search).unwrap().is_empty());
 }
+
+#[test]
+fn restoring_recent_searches_keeps_order_deduplicates_and_bounds_history() {
+    let mut state = SearchState::default();
+    state.restore_recent(vec![
+        "  first  ".into(),
+        "".into(),
+        "SECOND".into(),
+        "first".into(),
+        "third".into(),
+        "fourth".into(),
+        "fifth".into(),
+        "sixth".into(),
+        "seventh".into(),
+        "eighth".into(),
+        "ninth".into(),
+    ]);
+    assert_eq!(
+        state.recent_queries(),
+        ["first", "SECOND", "third", "fourth", "fifth", "sixth", "seventh", "eighth"]
+    );
+}

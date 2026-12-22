@@ -65,6 +65,13 @@ impl NavidromeApp {
                         .child(self.render_settings_close_button(cx)),
                 )
                 .child(
+                    h_flex().flex_none().px_4().pb_2().child(
+                        Input::new(&self.settings_search_input)
+                            .w_full()
+                            .prefix(Icon::new(KitIcon::Search).small()),
+                    ),
+                )
+                .child(
                     div()
                         .flex_none()
                         .bg(rail_bg)
@@ -103,6 +110,13 @@ impl NavidromeApp {
                                         .text_color(p.text_muted),
                                 )
                                 .child(section_title(t!("Settings"), cx)),
+                        )
+                        .child(
+                            h_flex().flex_none().px_3().pb_2().child(
+                                Input::new(&self.settings_search_input)
+                                    .w_full()
+                                    .prefix(Icon::new(KitIcon::Search).small()),
+                            ),
                         )
                         .child(
                             div()

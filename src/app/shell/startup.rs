@@ -258,6 +258,11 @@ impl NavidromeApp {
             favorite_pop_revision: 0,
             import_ui: ImportUi::default(),
             search_input: search_input.clone(),
+            settings_search_input: cx.new(|cx| {
+                InputState::new(window, cx)
+                    .placeholder(t!("Search settings"))
+                    .clean_on_escape()
+            }),
             bilibili_folder_search: cx.new(|cx| {
                 InputState::new(window, cx)
                     .placeholder(t!("Find a favorite folder…"))
@@ -329,6 +334,9 @@ impl NavidromeApp {
             ));
         }
         app.state.playback_modes = app.config.playback_modes;
+        app.state
+            .search
+            .restore_recent(app.config.recent_searches.clone());
         app.subscribe_lyrics_inputs(cx);
         app.subscribe_playlist_search(cx);
         app.subscribe_bilibili_folder_search(cx);
@@ -366,6 +374,15 @@ impl NavidromeApp {
             }));
 
         Self::install_main_window_close_handler(window, cx);
+        let settings_search_input = app.settings_search_input.clone();
+        app._subscriptions.push(cx.subscribe(
+            &settings_search_input,
+            |this, _, event: &InputEvent, cx| {
+                if matches!(event, InputEvent::Change) {
+                    this.sync_settings_search(cx);
+                }
+            },
+        ));
         app._subscriptions.push(
             cx.subscribe(&search_input, |this, _, event: &InputEvent, cx| {
                 if matches!(event, InputEvent::PressEnter { .. }) {
