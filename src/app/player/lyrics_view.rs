@@ -274,21 +274,9 @@ impl NavidromeApp {
         let enabled = self.config.lyrics.enabled;
         let source = ui.source;
         let sources = self.config.lyrics.enabled_sources();
-        let panel_bg = if dark {
-            hsla(0.0, 0.0, 1.0, 0.03)
-        } else {
-            p.sunken.opacity(0.62)
-        };
-        let panel_border = if dark {
-            hsla(0.0, 0.0, 1.0, 0.08)
-        } else {
-            p.border.opacity(0.85)
-        };
-        let hairline = if dark {
-            hsla(0.0, 0.0, 1.0, 0.07)
-        } else {
-            p.border.opacity(0.75)
-        };
+        let panel_bg = tokens::card_surface(cx);
+        let panel_border = tokens::card_border(cx);
+        let hairline = tokens::divider(cx);
         let badge_bg = if dark {
             hsla(0.0, 0.0, 1.0, 0.06)
         } else {

@@ -1,7 +1,7 @@
 //! Design tokens: page code reads colors and visual sizes from here.
 
 use gpui_kit::component::ActiveTheme;
-use gpui_kit::{rgb, App, Hsla};
+use gpui_kit::{hsla, rgb, App, Hsla};
 
 /// Theme overrides need CSS strings and pages need `Hsla`, so hex is the source.
 #[derive(Clone, Copy, Debug)]
@@ -220,6 +220,56 @@ pub(in crate::app) const LYRIC_ACTIVE: f32 = 28.0;
 pub(in crate::app) const LYRIC: f32 = 20.0;
 pub(in crate::app) const LYRIC_TIMING_STATUS_WIDTH: f32 = 112.0;
 pub(in crate::app) const LYRIC_TIMING_HINT_HEIGHT: f32 = 20.0;
+
+/// Neutral content card surface (insights cards, dialogs, empty states).
+pub(in crate::app) fn card_surface(cx: &App) -> Hsla {
+    let p = palette(cx);
+    if cx.theme().is_dark() {
+        hsla(0.0, 0.0, 1.0, 0.035)
+    } else {
+        p.sunken.opacity(0.65)
+    }
+}
+
+/// Border for neutral content cards.
+pub(in crate::app) fn card_border(cx: &App) -> Hsla {
+    let p = palette(cx);
+    if cx.theme().is_dark() {
+        hsla(0.0, 0.0, 1.0, 0.08)
+    } else {
+        p.border.opacity(0.75)
+    }
+}
+
+/// Standard hairline divider between rows or sections.
+pub(in crate::app) fn divider(cx: &App) -> Hsla {
+    let p = palette(cx);
+    if cx.theme().is_dark() {
+        hsla(0.0, 0.0, 1.0, 0.07)
+    } else {
+        p.border.opacity(0.70)
+    }
+}
+
+/// Subtle divider for nested rows and settings cards.
+pub(in crate::app) fn subtle_border(cx: &App) -> Hsla {
+    let p = palette(cx);
+    if cx.theme().is_dark() {
+        hsla(0.0, 0.0, 1.0, 0.06)
+    } else {
+        p.border.opacity(0.65)
+    }
+}
+
+/// Border for floating surfaces and overlays.
+pub(in crate::app) fn floating_border(cx: &App) -> Hsla {
+    let p = palette(cx);
+    if cx.theme().is_dark() {
+        hsla(0.0, 0.0, 1.0, 0.10)
+    } else {
+        p.border.opacity(0.85)
+    }
+}
 
 /// Fixed black dim: darkens the page behind modal overlays in both modes.
 pub(in crate::app) fn scrim(cx: &App) -> Hsla {

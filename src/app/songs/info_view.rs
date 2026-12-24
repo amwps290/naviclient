@@ -46,21 +46,9 @@ impl NavidromeApp {
         let p = palette(cx);
         let dark = cx.theme().is_dark();
         let mono = cx.theme().mono_font_family.clone();
-        let panel_bg = if dark {
-            hsla(0.0, 0.0, 1.0, 0.035)
-        } else {
-            p.sunken.opacity(0.65)
-        };
-        let panel_border = if dark {
-            hsla(0.0, 0.0, 1.0, 0.08)
-        } else {
-            p.border.opacity(0.82)
-        };
-        let hairline = if dark {
-            hsla(0.0, 0.0, 1.0, 0.06)
-        } else {
-            p.border.opacity(0.72)
-        };
+        let panel_bg = tokens::card_surface(cx);
+        let panel_border = tokens::card_border(cx);
+        let hairline = tokens::subtle_border(cx);
         let is_now_playing = self
             .state
             .now_playing

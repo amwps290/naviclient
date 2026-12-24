@@ -9,34 +9,18 @@ use gpui_kit::{Div, ElementId};
 
 /// Subtle card container grouping related settings rows.
 pub(in crate::app) fn settings_card(cx: &App) -> Div {
-    let p = palette(cx);
-    let dark = cx.theme().is_dark();
     v_flex()
         .w_full()
         .rounded(px(tokens::radius::COVER))
-        .bg(if dark {
-            p.page.opacity(0.55)
-        } else {
-            p.page.opacity(0.60)
-        })
+        .bg(tokens::card_surface(cx))
         .border_1()
-        .border_color(if dark {
-            hsla(0.0, 0.0, 1.0, 0.07)
-        } else {
-            p.border.opacity(0.75)
-        })
+        .border_color(tokens::card_border(cx))
         .overflow_hidden()
 }
 
 /// Hairline horizontal divider placed between rows inside a `settings_card`.
 pub(in crate::app) fn settings_divider(cx: &App) -> Div {
-    let p = palette(cx);
-    let dark = cx.theme().is_dark();
-    div().w_full().h(px(1.0)).bg(if dark {
-        hsla(0.0, 0.0, 1.0, 0.06)
-    } else {
-        p.border.opacity(0.65)
-    })
+    div().w_full().h(px(1.0)).bg(tokens::subtle_border(cx))
 }
 
 /// Quiet section-group header placed directly above a `settings_card`.

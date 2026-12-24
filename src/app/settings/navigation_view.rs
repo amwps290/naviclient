@@ -221,18 +221,12 @@ impl NavidromeApp {
                 .into_any_element();
         }
 
-        let p = palette(cx);
         let divider = |cx: &App| {
-            let dark = cx.theme().is_dark();
             div()
                 .w_full()
                 .my_1p5()
                 .px_2()
-                .child(div().w_full().h(px(1.0)).bg(if dark {
-                    hsla(0.0, 0.0, 1.0, 0.06)
-                } else {
-                    p.border.opacity(0.65)
-                }))
+                .child(div().w_full().h(px(1.0)).bg(tokens::subtle_border(cx)))
         };
 
         let groups: [&[SettingsSection]; 3] = [

@@ -13,11 +13,7 @@ impl NavidromeApp {
     ) -> gpui_kit::AnyElement {
         let p = palette(cx);
         let dark = cx.theme().is_dark();
-        let hairline = if dark {
-            hsla(0.0, 0.0, 1.0, 0.07)
-        } else {
-            p.border.opacity(0.70)
-        };
+        let hairline = tokens::divider(cx);
         let rail_bg = if dark {
             p.sunken.opacity(0.65)
         } else {
@@ -168,7 +164,7 @@ impl NavidromeApp {
                 }),
             )
             .child(
-                translucent_surface(
+                raised_surface(
                     v_flex()
                         .id("settings-card")
                         .relative()
@@ -178,7 +174,6 @@ impl NavidromeApp {
                         .max_h(relative(if compact { 0.96 } else { 0.92 }))
                         .overflow_hidden(),
                     tokens::radius::LARGE,
-                    self.now_playing_cover_palette().map(|(base, _)| base),
                     cx,
                 )
                 .on_mouse_down(MouseButton::Left, |_, _, cx| {

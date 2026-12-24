@@ -202,41 +202,43 @@ impl NavidromeApp {
                         tokens::radius::COVER,
                         cover_shadow(hovered, cx),
                     ))
-                    .child(
-                        div()
-                            .absolute()
-                            .top_2()
-                            .right_2()
-                            .opacity(if hovered || starred { 1.0 } else { 0.72 })
-                            .rounded_full()
-                            .bg(p.raised.opacity(0.84))
-                            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                            .child(self.favorite_button(FavoriteKind::Album, &album.id, cx)),
-                    )
-                    .child(
-                        div()
-                            .absolute()
-                            .right_2()
-                            .bottom_2()
-                            .opacity(if hovered { 1.0 } else { 0.86 })
-                            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                            .child(
-                                round_play_button(
-                                    SharedString::from(format!("album-play-{}", album.id)),
-                                    PlayerIcon::Play,
-                                    t!("Play album"),
-                                    tokens::HOVER_PLAY_BUTTON,
-                                    cx,
-                                )
-                                .on_click(cx.listener(
-                                    move |this, _, _, cx| {
-                                        cx.stop_propagation();
-                                        this.play_album(album_for_play.clone());
-                                        cx.notify();
-                                    },
-                                )),
-                            ),
-                    ),
+                    .when(hovered || starred, |this| {
+                        this.child(
+                            div()
+                                .absolute()
+                                .top_2()
+                                .right_2()
+                                .rounded_full()
+                                .bg(p.raised.opacity(0.84))
+                                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                                .child(self.favorite_button(FavoriteKind::Album, &album.id, cx)),
+                        )
+                    })
+                    .when(hovered, |this| {
+                        this.child(
+                            div()
+                                .absolute()
+                                .right_2()
+                                .bottom_2()
+                                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                                .child(
+                                    round_play_button(
+                                        SharedString::from(format!("album-play-{}", album.id)),
+                                        PlayerIcon::Play,
+                                        t!("Play album"),
+                                        tokens::HOVER_PLAY_BUTTON,
+                                        cx,
+                                    )
+                                    .on_click(cx.listener(
+                                        move |this, _, _, cx| {
+                                            cx.stop_propagation();
+                                            this.play_album(album_for_play.clone());
+                                            cx.notify();
+                                        },
+                                    )),
+                                ),
+                        )
+                    }),
             )
             .child(
                 div()

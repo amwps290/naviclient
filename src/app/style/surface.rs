@@ -62,7 +62,7 @@ pub(in crate::app) fn translucent_surface<E: Styled>(
         .border_1();
     if dark {
         element
-            .border_color(hsla(0.0, 0.0, 1.0, 0.10))
+            .border_color(super::tokens::floating_border(cx))
             .shadow(vec![box_shadow(
                 px(0.0),
                 px(10.0),
@@ -71,16 +71,18 @@ pub(in crate::app) fn translucent_surface<E: Styled>(
                 hsla(0.0, 0.0, 0.0, 0.45),
             )])
     } else {
-        element.border_color(p.border.opacity(0.85)).shadow(vec![
-            box_shadow(px(0.0), px(1.0), px(2.0), px(0.0), shadow_color(cx, 0.06)),
-            box_shadow(
-                px(0.0),
-                px(10.0),
-                px(28.0),
-                px(-2.0),
-                shadow_color(cx, 0.12),
-            ),
-        ])
+        element
+            .border_color(super::tokens::floating_border(cx))
+            .shadow(vec![
+                box_shadow(px(0.0), px(1.0), px(2.0), px(0.0), shadow_color(cx, 0.06)),
+                box_shadow(
+                    px(0.0),
+                    px(10.0),
+                    px(28.0),
+                    px(-2.0),
+                    shadow_color(cx, 0.12),
+                ),
+            ])
     }
 }
 

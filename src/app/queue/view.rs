@@ -22,7 +22,7 @@ impl NavidromeApp {
         };
         let dim = if cx.theme().is_dark() { 0.28 } else { 0.12 };
 
-        let drawer = translucent_surface(
+        let drawer = raised_surface(
             v_flex()
                 .id("queue-drawer")
                 .relative()
@@ -33,7 +33,6 @@ impl NavidromeApp {
                 .occlude()
                 .overflow_hidden(),
             tokens::radius::LARGE,
-            self.now_playing_cover_palette().map(|(base, _)| base),
             cx,
         )
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
@@ -116,12 +115,7 @@ impl NavidromeApp {
         cx: &Context<Self>,
     ) -> gpui_kit::AnyElement {
         let p = palette(cx);
-        let dark = cx.theme().is_dark();
-        let divider = if dark {
-            hsla(0.0, 0.0, 1.0, 0.07)
-        } else {
-            p.border.opacity(0.6)
-        };
+        let divider = tokens::divider(cx);
         let has_current = self
             .state
             .queue_index

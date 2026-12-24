@@ -18,16 +18,8 @@ impl NavidromeApp {
             .focus_handle(cx)
             .is_focused(window);
         let has_query = !self.search_input.read(cx).value().trim().is_empty();
-        let card_bg = if dark {
-            hsla(0.0, 0.0, 1.0, 0.03)
-        } else {
-            p.sunken.opacity(0.60)
-        };
-        let card_border = if dark {
-            hsla(0.0, 0.0, 1.0, 0.07)
-        } else {
-            p.border.opacity(0.80)
-        };
+        let card_bg = tokens::card_surface(cx);
+        let card_border = tokens::card_border(cx);
         let mut content = v_flex().gap(px(tokens::SECTION_GAP)).child(
             v_flex()
                 .gap_5()

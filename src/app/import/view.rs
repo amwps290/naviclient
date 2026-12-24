@@ -12,21 +12,9 @@ impl NavidromeApp {
     ) -> Dialog {
         let p = palette(cx);
         let dark = cx.theme().is_dark();
-        let panel_bg = if dark {
-            hsla(0.0, 0.0, 1.0, 0.035)
-        } else {
-            p.sunken.opacity(0.65)
-        };
-        let panel_border = if dark {
-            hsla(0.0, 0.0, 1.0, 0.08)
-        } else {
-            p.border.opacity(0.82)
-        };
-        let hairline = if dark {
-            hsla(0.0, 0.0, 1.0, 0.06)
-        } else {
-            p.border.opacity(0.72)
-        };
+        let panel_bg = tokens::card_surface(cx);
+        let panel_border = tokens::card_border(cx);
+        let hairline = tokens::subtle_border(cx);
         let busy = self.import_busy();
         let counts = self
             .import_ui

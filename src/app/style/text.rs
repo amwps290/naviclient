@@ -13,6 +13,10 @@ pub(in crate::app) fn serif_heading(text: impl Into<SharedString>, size: f32, cx
         .child(text.into())
 }
 
-pub(in crate::app) fn section_title(text: impl Into<SharedString>, cx: &App) -> Div {
-    serif_heading(text, super::tokens::SECTION_TITLE, cx)
+pub(in crate::app) fn section_title(text: impl Into<SharedString>, _cx: &App) -> Div {
+    div()
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_size(px(super::tokens::SECTION_TITLE))
+        .line_height(relative(1.25))
+        .child(text.into())
 }

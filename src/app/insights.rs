@@ -85,16 +85,8 @@ impl NavidromeApp {
     ) -> gpui_kit::AnyElement {
         let p = palette(cx);
         let dark = cx.theme().is_dark();
-        let card_bg = if dark {
-            hsla(0.0, 0.0, 1.0, 0.035)
-        } else {
-            p.sunken.opacity(0.65)
-        };
-        let card_border = if dark {
-            hsla(0.0, 0.0, 1.0, 0.08)
-        } else {
-            p.border.opacity(0.75)
-        };
+        let card_bg = tokens::card_surface(cx);
+        let card_border = tokens::card_border(cx);
 
         let active_range = self.state.insights.range;
         let snapshot = self.state.insights.snapshot();

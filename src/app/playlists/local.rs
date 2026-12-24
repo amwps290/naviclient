@@ -296,17 +296,8 @@ impl NavidromeApp {
 
     fn render_local_playlist_dialog(&self, dialog: Dialog, cx: &mut Context<Self>) -> Dialog {
         let p = palette(cx);
-        let dark = cx.theme().is_dark();
-        let panel_bg = if dark {
-            hsla(0.0, 0.0, 1.0, 0.035)
-        } else {
-            p.sunken.opacity(0.65)
-        };
-        let panel_border = if dark {
-            hsla(0.0, 0.0, 1.0, 0.08)
-        } else {
-            p.border.opacity(0.82)
-        };
+        let panel_bg = tokens::card_surface(cx);
+        let panel_border = tokens::card_border(cx);
         let mut content = v_flex().gap_3();
         let (title, action, destructive) = match &self.local_playlist_ui.dialog {
             Some(LocalPlaylistDialog::Name {
