@@ -22,12 +22,13 @@ impl NavidromeApp {
         let card_border = tokens::card_border(cx);
         let mut content = v_flex().w_full().gap(px(tokens::SECTION_GAP)).child(
             v_flex()
+                .w_full()
                 .gap_5()
                 .child(serif_heading(t!("Search"), tokens::PAGE_TITLE, cx))
                 .child(
                     h_flex()
                         .w_full()
-                        .max_w(px(860.0))
+                        .max_w(px(tokens::SEARCH_MAX_WIDTH))
                         .gap_2()
                         .items_center()
                         .child(
@@ -114,7 +115,14 @@ impl NavidromeApp {
                 ),
         );
         if self.state.search.loading() && self.state.search.results().is_none() {
-            content = content.child(self.render_list_skeleton(6, cx));
+            // Align the loading rows with the search column and the result
+            // lists instead of stretching them across a very wide window.
+            content = content.child(
+                div()
+                    .w_full()
+                    .max_w(px(tokens::SEARCH_MAX_WIDTH))
+                    .child(self.render_list_skeleton(6, cx)),
+            );
         }
         if self.state.search.results().is_none()
             && !self.state.search.loading()
@@ -123,7 +131,7 @@ impl NavidromeApp {
             content = content.child(
                 v_flex()
                     .w_full()
-                    .max_w(px(860.0))
+                    .max_w(px(tokens::SEARCH_MAX_WIDTH))
                     .p_4()
                     .gap_3()
                     .rounded(px(tokens::radius::COVER))

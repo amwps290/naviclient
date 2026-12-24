@@ -199,6 +199,9 @@ pub(in crate::app) const HOVER_PLAY_BUTTON: f32 = 40.0;
 
 // Search.
 pub(in crate::app) const SEARCH_CONTROL_HEIGHT: f32 = 44.0;
+/// Widest the search column grows; wider windows keep the results readable
+/// instead of stretching a single input across the whole content area.
+pub(in crate::app) const SEARCH_MAX_WIDTH: f32 = 1080.0;
 
 // Detail pages.
 pub(in crate::app) const DETAIL_TITLE: f32 = 40.0;
