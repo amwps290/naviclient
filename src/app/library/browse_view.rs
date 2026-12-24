@@ -49,31 +49,14 @@ impl NavidromeApp {
                 if total == 0 && self.state.favorites.loading() {
                     content = content.child(self.render_list_skeleton(6, cx));
                 } else if total == 0 {
-                    let p = palette(cx);
-                    content = content.child(
-                        v_flex()
-                            .w_full()
-                            .min_h(px(200.0))
-                            .items_center()
-                            .justify_center()
-                            .gap_2p5()
-                            .px_6()
-                            .text_center()
-                            .child(
-                                Icon::new(AppIcon::Heart)
-                                    .with_size(px(32.0))
-                                    .text_color(p.text_muted.opacity(0.6)),
-                            )
-                            .child(
-                                div()
-                                    .max_w(px(360.0))
-                                    .text_sm()
-                                    .text_color(p.text_secondary)
-                                    .child(t!(
-                                        "Click a heart on a song, album, or artist to add it here."
-                                    )),
-                            ),
-                    );
+                    content = content.child(empty_state(
+                        AppIcon::Heart,
+                        t!("No favorites yet"),
+                        Some(
+                            t!("Click a heart on a song, album, or artist to add it here.").into(),
+                        ),
+                        cx,
+                    ));
                 }
                 if !favorites.artists.is_empty() {
                     content = content.child(shelf_section(
@@ -205,27 +188,12 @@ impl NavidromeApp {
                         if self.state.genres.is_empty() && self.state.genres.loading() {
                             self.render_album_skeleton_grid(window, cx)
                         } else if self.state.genres.is_empty() {
-                            let p = palette(cx);
-                            v_flex()
-                                .w_full()
-                                .min_h(px(200.0))
-                                .items_center()
-                                .justify_center()
-                                .gap_2p5()
-                                .px_6()
-                                .text_center()
-                                .child(
-                                    Icon::new(AppIcon::Genres)
-                                        .with_size(px(32.0))
-                                        .text_color(p.text_muted.opacity(0.6)),
-                                )
-                                .child(
-                                    div()
-                                        .text_sm()
-                                        .text_color(p.text_secondary)
-                                        .child(t!("No genres in your library yet.")),
-                                )
-                                .into_any_element()
+                            empty_state(
+                                AppIcon::Genres,
+                                t!("No genres in your library yet."),
+                                None,
+                                cx,
+                            )
                         } else {
                             self.render_genre_grid(window, cx)
                         },

@@ -988,3 +988,4 @@
 "%{range} · %{avg}/active day": "%{range} · %{avg}/active day"
 "%{hour}:00 · avg %{avg}/day": "%{hour}:00 · avg %{avg}/day"
 "%{range} · %{total} total · %{avg}/active day": "%{range} · %{total} total · %{avg}/active day"
+"No favorites yet": "No favorites yet"

@@ -1,6 +1,7 @@
 //! Presentation components shared by several features.
 
 pub(in crate::app) mod detail_hero;
+pub(in crate::app) mod empty_state;
 pub(in crate::app) mod favorite_button;
 pub(in crate::app) mod metadata_links;
 pub(in crate::app) mod page_controls;

@@ -402,6 +402,8 @@ pub(in crate::app) fn render_empty_song_list(
     description: String,
     cx: &App,
 ) -> gpui_kit::AnyElement {
+    let p = palette(cx);
+    let _ = &p;
     v_flex()
         .id("song-empty-state")
         .debug_selector(|| "song-empty-state".into())
@@ -410,27 +412,28 @@ pub(in crate::app) fn render_empty_song_list(
         .min_h(px(180.0))
         .items_center()
         .justify_center()
-        .gap_2()
+        .gap_2p5()
         .px_6()
         .text_center()
         .child(
             Icon::new(AppIcon::Playlists)
-                .with_size(px(28.0))
-                .text_color(cx.theme().muted_foreground.opacity(0.72)),
+                .with_size(px(30.0))
+                .text_color(p.text_muted.opacity(0.6)),
         )
         .child(
             div()
                 .id("song-empty-title")
                 .debug_selector(|| "song-empty-title".into())
+                .max_w(px(380.0))
                 .text_sm()
                 .font_weight(FontWeight::SEMIBOLD)
                 .child(title),
         )
         .child(
             div()
-                .max_w(px(360.0))
-                .text_sm()
-                .text_color(cx.theme().muted_foreground)
+                .max_w(px(400.0))
+                .text_xs()
+                .text_color(p.text_muted)
                 .child(description),
         )
         .into_any_element()

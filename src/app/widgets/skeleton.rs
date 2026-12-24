@@ -44,6 +44,7 @@ impl NavidromeApp {
             columns,
             (0..columns.count * 2).map(|i| {
                 v_flex()
+                    .w_full()
                     .gap_2()
                     .child(skeleton_bar(
                         format!("skel-album-cover-{i}"),
@@ -85,6 +86,7 @@ impl NavidromeApp {
             columns,
             (0..columns.count * 2).map(|i| {
                 v_flex()
+                    .w_full()
                     .gap_2()
                     .child(skeleton_bar(
                         format!("skel-video-cover-{i}"),
@@ -134,12 +136,13 @@ impl NavidromeApp {
             columns,
             (0..columns.count * 2).map(|i| {
                 v_flex()
+                    .w_full()
                     .gap_2()
                     .child(skeleton_bar(
                         format!("skel-artist-cover-{i}"),
                         px(columns.width),
                         px(columns.width),
-                        px(9999.0),
+                        px(tokens::radius::COVER),
                         sunken,
                     ))
                     .child(skeleton_bar(
@@ -159,9 +162,11 @@ impl NavidromeApp {
 pub(in crate::app) fn render_list_skeleton(rows: usize, cx: &App) -> gpui_kit::AnyElement {
     let sunken = palette(cx).sunken;
     v_flex()
+        .w_full()
         .gap_2()
         .children((0..rows).map(|i| {
             h_flex()
+                .w_full()
                 .gap_3()
                 .items_center()
                 .child(skeleton_bar(
@@ -174,17 +179,18 @@ pub(in crate::app) fn render_list_skeleton(rows: usize, cx: &App) -> gpui_kit::A
                 .child(
                     v_flex()
                         .flex_1()
+                        .min_w_0()
                         .gap_1()
                         .child(skeleton_bar(
                             format!("skel-list-title-{i}"),
-                            px(240.0),
+                            relative(0.55),
                             px(12.0),
                             px(6.0),
                             sunken,
                         ))
                         .child(skeleton_bar(
                             format!("skel-list-meta-{i}"),
-                            px(120.0),
+                            relative(0.32),
                             px(10.0),
                             px(5.0),
                             sunken,

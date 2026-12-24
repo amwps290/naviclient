@@ -249,23 +249,12 @@ impl NavidromeApp {
                         self.render_virtual_artist_grid(ArtistGridSource::Search, cx, window),
                     ));
                 } else if filter == SearchFilter::Artists {
-                    content = content.child(
-                        v_flex()
-                            .py_12()
-                            .items_center()
-                            .gap_3()
-                            .child(
-                                Icon::new(AppIcon::Artists)
-                                    .with_size(px(48.0))
-                                    .text_color(cx.theme().muted_foreground.opacity(0.4)),
-                            )
-                            .child(
-                                div()
-                                    .text_sm()
-                                    .text_color(cx.theme().muted_foreground)
-                                    .child(t!("No artists matched your search.")),
-                            ),
-                    );
+                    content = content.child(empty_state(
+                        AppIcon::Artists,
+                        t!("No artists matched your search."),
+                        None,
+                        cx,
+                    ));
                 }
             }
             if show_albums {
@@ -275,23 +264,12 @@ impl NavidromeApp {
                         self.render_virtual_album_grid(AlbumGridSource::Search, cx, window),
                     ));
                 } else if filter == SearchFilter::Albums {
-                    content = content.child(
-                        v_flex()
-                            .py_12()
-                            .items_center()
-                            .gap_3()
-                            .child(
-                                Icon::new(AppIcon::Albums)
-                                    .with_size(px(48.0))
-                                    .text_color(cx.theme().muted_foreground.opacity(0.4)),
-                            )
-                            .child(
-                                div()
-                                    .text_sm()
-                                    .text_color(cx.theme().muted_foreground)
-                                    .child(t!("No albums matched your search.")),
-                            ),
-                    );
+                    content = content.child(empty_state(
+                        AppIcon::Albums,
+                        t!("No albums matched your search."),
+                        None,
+                        cx,
+                    ));
                 }
             }
             if show_songs {
@@ -301,23 +279,12 @@ impl NavidromeApp {
                         self.render_song_list(SongScope::Search, cx),
                     ));
                 } else if filter == SearchFilter::Songs {
-                    content = content.child(
-                        v_flex()
-                            .py_12()
-                            .items_center()
-                            .gap_3()
-                            .child(
-                                Icon::new(AppIcon::Playlists)
-                                    .with_size(px(48.0))
-                                    .text_color(cx.theme().muted_foreground.opacity(0.4)),
-                            )
-                            .child(
-                                div()
-                                    .text_sm()
-                                    .text_color(cx.theme().muted_foreground)
-                                    .child(t!("No songs matched your search.")),
-                            ),
-                    );
+                    content = content.child(empty_state(
+                        AppIcon::Playlists,
+                        t!("No songs matched your search."),
+                        None,
+                        cx,
+                    ));
                 }
             }
             if filter == SearchFilter::All
@@ -325,30 +292,12 @@ impl NavidromeApp {
                 && results.albums.is_empty()
                 && results.songs.is_empty()
             {
-                content = content.child(
-                    v_flex()
-                        .py_12()
-                        .items_center()
-                        .gap_3()
-                        .child(
-                            Icon::new(AppIcon::Albums)
-                                .with_size(px(56.0))
-                                .text_color(cx.theme().muted_foreground.opacity(0.4)),
-                        )
-                        .child(
-                            div()
-                                .text_base()
-                                .font_weight(FontWeight::MEDIUM)
-                                .text_color(cx.theme().foreground)
-                                .child(t!("No results matched your search.")),
-                        )
-                        .child(
-                            div()
-                                .text_xs()
-                                .text_color(cx.theme().muted_foreground)
-                                .child(t!("Try adjusting your search terms or check spelling.")),
-                        ),
-                );
+                content = content.child(empty_state(
+                    AppIcon::Albums,
+                    t!("No results matched your search."),
+                    Some(t!("Try adjusting your search terms or check spelling.").into()),
+                    cx,
+                ));
             }
         }
         content.into_any_element()

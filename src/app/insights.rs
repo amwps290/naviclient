@@ -152,39 +152,23 @@ impl NavidromeApp {
                 .gap_6()
                 .child(header)
                 .child(
-                    v_flex()
+                    div()
                         .w_full()
-                        .min_h(px(220.0))
-                        .items_center()
-                        .justify_center()
-                        .gap_2()
-                        .px_6()
                         .rounded(px(tokens::radius::LARGE))
                         .bg(card_bg)
                         .border_1()
                         .border_color(card_border)
-                        .text_center()
-                        .child(
-                            Icon::new(AppIcon::Insights)
-                                .with_size(px(30.0))
-                                .text_color(p.text_muted),
-                        )
-                        .child(
-                            div()
-                                .text_sm()
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .text_color(p.text)
-                                .child(t!("No listening stats for this period yet")),
-                        )
-                        .child(
-                            div()
-                                .max_w(px(420.0))
-                                .text_sm()
-                                .text_color(p.text_secondary)
-                                .child(t!(
+                        .child(empty_state(
+                            AppIcon::Insights,
+                            t!("No listening stats for this period yet"),
+                            Some(
+                                t!(
                                     "Play tracks for at least 30 seconds (or finish them) to build your local listening summary."
-                                )),
-                        ),
+                                )
+                                .into(),
+                            ),
+                            cx,
+                        )),
                 )
                 .into_any_element();
         };

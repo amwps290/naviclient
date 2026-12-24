@@ -373,31 +373,7 @@ impl NavidromeApp {
                 t!("Start playing an album or playlist to build a queue."),
             )
         };
-        v_flex()
-            .flex_1()
-            .items_center()
-            .justify_center()
-            .px_6()
-            .gap_2()
-            .text_center()
-            .child(
-                Icon::new(AppIcon::Queue)
-                    .with_size(px(28.0))
-                    .text_color(cx.theme().muted_foreground),
-            )
-            .child(
-                div()
-                    .text_sm()
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .child(title),
-            )
-            .child(
-                div()
-                    .text_sm()
-                    .text_color(cx.theme().muted_foreground)
-                    .child(description),
-            )
-            .into_any_element()
+        flexible_empty_state(AppIcon::Queue, title, Some(description.into()), cx)
     }
 
     fn queue_drawer_subtitle(&self, tab: QueueDrawerTab, visible_count: usize) -> String {

@@ -988,3 +988,4 @@
 "%{range} · %{avg}/active day": "%{range} · 日均 %{avg}"
 "%{hour}:00 · avg %{avg}/day": "%{hour}:00 · 日均 %{avg}"
 "%{range} · %{total} total · %{avg}/active day": "%{range} · 累计 %{total} · 日均 %{avg}"
+"No favorites yet": "还没有收藏"
