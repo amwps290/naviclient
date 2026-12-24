@@ -8,6 +8,9 @@ impl NavidromeApp {
         if self.api.is_none() {
             return;
         }
+        // 刷新是一次用户明确的"再试一次"：清掉失败退避，
+        // 让此前失败的封面重新排队，而不是继续沿用旧的拉黑状态。
+        self.state.covers.clear_failures();
         if self.offline_mode_active() {
             self.load_offline_library();
             return;

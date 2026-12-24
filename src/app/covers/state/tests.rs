@@ -321,3 +321,83 @@ fn lru_eviction_respects_entry_and_byte_budgets_and_protects_touched_entries() {
     assert_eq!(removed.len(), 1);
     assert_eq!(cache.stats(), (0, 0));
 }
+
+#[test]
+fn a_failed_cover_is_retried_after_its_backoff_window_instead_of_being_blacklisted() {
+    let mut cache = CoverCache::default();
+    let mut requests = LibraryRequests::default();
+    let src = source();
+    let request = cache.begin(&src, "flaky", false, &mut requests).unwrap();
+    cache.complete(&request, Err("connection reset".into()));
+
+    // 第一次失败后进入退避：暂时不再请求，避免请求风暴。
+    assert!(!cache.request_needed(&src, "flaky", false));
+    assert!(cache.begin(&src, "flaky", false, &mut requests).is_none());
+
+    // 退避窗口过去后必须重新允许请求，否则该封面本轮会话永远停在默认图。
+    let key = MediaKey::new(src.clone(), "flaky");
+    cache
+        .failed
+        .get_mut(&key)
+        .expect("failure recorded")
+        .retry_at = Instant::now();
+    assert!(cache.request_needed(&src, "flaky", false));
+    let retry = cache.begin(&src, "flaky", false, &mut requests).unwrap();
+    cache.complete(&retry, Ok(decoded(Some(image()), None)));
+    assert!(cache.image(&src, "flaky").is_some());
+    // 成功会同时清掉失败记录，后续 palette 补提不再被旧失败阻断。
+    assert!(cache.palette(&src, "flaky").is_none());
+    assert!(cache.begin(&src, "flaky", true, &mut requests).is_some());
+}
+
+#[test]
+fn failure_backoff_grows_but_is_capped_and_cleared_on_success() {
+    // 退避必须单调递增且有上限，否则持续失败的封面会变成请求风暴。
+    let mut previous = Duration::ZERO;
+    for attempts in 0..12 {
+        let window = CoverFailure::backoff(attempts);
+        assert!(window >= previous, "backoff must not shrink");
+        assert!(window <= FAILURE_RETRY_MAX);
+        previous = window;
+    }
+    assert_eq!(CoverFailure::backoff(0), FAILURE_RETRY_BASE);
+    assert_eq!(CoverFailure::backoff(12), FAILURE_RETRY_MAX);
+
+    let mut cache = CoverCache::default();
+    let mut requests = LibraryRequests::default();
+    let src = source();
+    for attempt in 0..8 {
+        let request = cache
+            .begin(&src, "flaky", false, &mut requests)
+            .expect("retry allowed once the window elapsed");
+        cache.complete(&request, Err("offline".into()));
+        let failure = *cache
+            .failed
+            .get(&MediaKey::new(src.clone(), "flaky"))
+            .expect("failure recorded");
+        assert_eq!(failure.attempts, attempt + 1);
+        cache
+            .failed
+            .get_mut(&MediaKey::new(src.clone(), "flaky"))
+            .expect("failure recorded")
+            .retry_at = Instant::now();
+    }
+    assert_eq!(cache.clear_failures(), 1);
+    assert!(cache.request_needed(&src, "flaky", false));
+    assert_eq!(cache.clear_failures(), 0);
+}
+
+#[test]
+fn forgetting_one_failure_leaves_other_covers_backing_off() {
+    let mut cache = CoverCache::default();
+    let mut requests = LibraryRequests::default();
+    let src = source();
+    for id in ["a", "b"] {
+        let request = cache.begin(&src, id, false, &mut requests).unwrap();
+        cache.complete(&request, Err("offline".into()));
+    }
+    assert!(cache.forget_failure(&src, "a"));
+    assert!(cache.request_needed(&src, "a", false));
+    assert!(!cache.request_needed(&src, "b", false));
+    assert!(!cache.forget_failure(&src, "a"));
+}

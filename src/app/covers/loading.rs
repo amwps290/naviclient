@@ -6,7 +6,9 @@ use crate::app::prelude::*;
 /// 384 px 足够覆盖当前最大 180 logical-px 的网格封面（含 2x DPI 余量），
 /// 比旧 500 px 解码纹理少约 41% 像素。
 const COVER_REQUEST_SIZE: u32 = 384;
-const MAX_COVER_PREFETCH_BATCH: usize = 80;
+/// 单次数据响应最多预取的封面数。列表/网格还会有可见范围补齐
+/// （`load_visible_song_covers` 与网格滚动回调），所以这里不是硬上限。
+const MAX_COVER_PREFETCH_BATCH: usize = 120;
 
 impl NavidromeApp {
     pub(in crate::app) fn ensure_cover(&mut self, cover_id: Option<&str>, want_palette: bool) {
@@ -31,6 +33,12 @@ impl NavidromeApp {
     ) {
         let Some(id) = cover_id else { return };
         let Some(api) = api else { return };
+        // want_palette 为 true 只出现在用户显式打开详情页/开始播放的路径上，
+        // 与网格预取（false）区分开。这代表一次明确的前台需求，
+        // 因此直接越过失败退避重试，而不是让用户对着默认封面干等 5 分钟。
+        if want_palette {
+            self.state.covers.forget_failure(api.id(), id);
+        }
         if let Some(image) = self.state.covers.image(api.id(), id).cloned() {
             self.state.covers.touch(api.id(), id);
             self.mark_cover_image_used(&image);
@@ -136,5 +144,72 @@ impl NavidromeApp {
         for id in ids.into_iter().take(MAX_COVER_PREFETCH_BATCH) {
             self.ensure_cover(Some(&id), false);
         }
+    }
+}
+
+/// 网格滚动时按可见范围补齐封面请求。
+///
+/// 虚拟列表只实例化可见行，但封面数据是按 id 独立请求的：
+/// 首批预取（`preload_covers`）之外的专辑如果不在这里补齐，
+/// 滚动到时就会一直显示默认封面 —— 打开页面第一屏正常、
+/// 往下翻逐渐变回默认图，正是用户看到的现象。
+impl NavidromeApp {
+    pub(in crate::app) fn load_visible_album_covers(
+        &mut self,
+        source: crate::app::library::album_grid::AlbumGridSource,
+        offset: f32,
+        viewport: f32,
+        row_height: f32,
+        columns: usize,
+    ) {
+        if row_height <= 0.0 || columns == 0 {
+            return;
+        }
+        let columns = columns.max(1);
+        let ids: Vec<String> = {
+            let albums = source.items(&self.state);
+            if albums.is_empty() {
+                return;
+            }
+            let first_row = (offset / row_height).floor().max(0.0) as usize;
+            let visible_rows = (viewport / row_height).ceil().max(1.0) as usize;
+            // 上下各多取一屏，滚动时不会看到"先默认图再变正常图"。
+            let start_row = first_row.saturating_sub(visible_rows);
+            let end_row = (first_row + visible_rows * 2).min(albums.len().div_ceil(columns));
+            albums[start_row * columns..(end_row * columns).min(albums.len())]
+                .iter()
+                .filter_map(|album| album.cover_art.clone())
+                .collect()
+        };
+        self.preload_covers(ids);
+    }
+
+    pub(in crate::app) fn load_visible_artist_covers(
+        &mut self,
+        source: crate::app::library::artist_grid::ArtistGridSource,
+        offset: f32,
+        viewport: f32,
+        row_height: f32,
+        columns: usize,
+    ) {
+        if row_height <= 0.0 || columns == 0 {
+            return;
+        }
+        let columns = columns.max(1);
+        let ids: Vec<String> = {
+            let artists = source.items(&self.state);
+            if artists.is_empty() {
+                return;
+            }
+            let first_row = (offset / row_height).floor().max(0.0) as usize;
+            let visible_rows = (viewport / row_height).ceil().max(1.0) as usize;
+            let start_row = first_row.saturating_sub(visible_rows);
+            let end_row = (first_row + visible_rows * 2).min(artists.len().div_ceil(columns));
+            artists[start_row * columns..(end_row * columns).min(artists.len())]
+                .iter()
+                .filter_map(|artist| artist.cover_art.clone())
+                .collect()
+        };
+        self.preload_covers(ids);
     }
 }

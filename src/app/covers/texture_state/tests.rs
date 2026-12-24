@@ -44,10 +44,13 @@ fn usage_refreshes_retention_and_evicts_the_oldest_image() {
 fn reusing_an_evicted_cover_cancels_its_pending_release() {
     let mut textures = textures(2);
     let covers = [image(), image(), image()];
-    for cover in &covers {
-        textures.mark_used(cover);
-    }
     textures.mark_used(&covers[0]);
+    textures.mark_used(&covers[1]);
+    assert!(textures.take_releases().is_empty());
+    // Within one frame every painted cover is retained, so the next scene can
+    // only evict covers that were not drawn again.
+    textures.mark_used(&covers[0]);
+    textures.mark_used(&covers[2]);
     assert_eq!(
         ids(&textures.take_releases()),
         HashSet::from([covers[1].id()])
@@ -110,8 +113,10 @@ fn evicted_handles_remain_alive_without_a_source_cache_until_the_batch_is_droppe
     let weak = Arc::downgrade(&old);
     textures.mark_used(&old);
     drop(old);
-    textures.mark_used(&image());
+    // Closing the frame while `old` is still painted must not evict it.
+    assert!(textures.take_releases().is_empty());
     assert!(weak.upgrade().is_some());
+    textures.mark_used(&image());
     let releases = textures.take_releases();
     assert_eq!(ids(&releases), HashSet::from([old_id]));
     assert!(weak.upgrade().is_some());
@@ -140,6 +145,7 @@ fn retiring_an_evicted_source_and_repeating_retirement_releases_it_once() {
     let covers = [image(), image(), image()];
     textures.mark_used(&covers[0]);
     textures.mark_used(&covers[1]);
+    assert!(textures.take_releases().is_empty());
     textures.retire(covers[0].clone());
     textures.retire(covers[0].clone());
     textures.mark_used(&covers[0]);

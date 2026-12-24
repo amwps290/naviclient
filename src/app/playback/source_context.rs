@@ -184,9 +184,29 @@ impl NavidromeApp {
         }
     }
 
+    /// Look up a song's decoded cover.
+    ///
+    /// The cover is stored under whichever source `ensure_song_cover` resolved,
+    /// which may be the browsing API or the playback source rather than
+    /// `song.source`/`session.source`. Reading only those two meant a cover
+    /// that had loaded successfully could still render as the placeholder, so
+    /// every candidate source that `ensure_song_cover` could have used is
+    /// consulted here in the same order.
     pub(in crate::app) fn song_cover_image(&self, song: &Song) -> Option<&Arc<GpuiImage>> {
-        let source = song.source.as_ref().or_else(|| self.session.source())?;
-        self.state.covers.image(source, song.cover_art.as_deref()?)
+        let cover_id = song.cover_art.as_deref()?;
+        let candidates = song
+            .source
+            .as_ref()
+            .or_else(|| self.session.source())
+            .into_iter()
+            .chain(self.api.as_ref().map(|api| api.id()))
+            .chain(self.playback_source.as_ref().map(|api| api.id()));
+        for source in candidates {
+            if let Some(image) = self.state.covers.image(source, cover_id) {
+                return Some(image);
+            }
+        }
+        None
     }
 
     pub(in crate::app) fn browsing_cover_image(&self, id: &str) -> Option<&Arc<GpuiImage>> {

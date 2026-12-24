@@ -11,6 +11,10 @@ pub(in crate::app) struct CoverTextures {
     used: VecDeque<Arc<Image>>,
     evicted: HashMap<u64, Arc<Image>>,
     retired: HashMap<u64, Arc<Image>>,
+    /// 上一帧实际绘制过的封面。淘汰只允许命中"这一帧没再用到"的图片，
+    /// 否则一屏可见封面多于容量时，每帧都会淘汰掉仍可见的封面，
+    /// 下一帧又重解码 —— 表现为封面在正常图与默认图之间来回跳。
+    active: std::collections::HashSet<u64>,
 }
 
 impl CoverTextures {
@@ -22,6 +26,7 @@ impl CoverTextures {
             used: VecDeque::new(),
             evicted: HashMap::new(),
             retired: HashMap::new(),
+            active: std::collections::HashSet::new(),
         }
     }
 
@@ -57,12 +62,9 @@ impl CoverTextures {
         }
         // Reusing an evicted image before the UI flush cancels that eviction.
         self.evicted.remove(&id);
+        self.active.insert(id);
         self.used.retain(|image| image.id() != id);
         self.used.push_front(image.clone());
-        if self.used.len() > self.capacity {
-            let oldest = self.used.pop_back().expect("nonempty retained image queue");
-            self.evicted.insert(oldest.id(), oldest);
-        }
     }
 
     /// Replaced source images must leave the retention budget immediately, while
@@ -93,6 +95,22 @@ impl CoverTextures {
     /// Each image appears once per flush. Owning the handles avoids looking up
     /// an evicted image in a source cache that may already have been replaced.
     pub(in crate::app) fn take_releases(&mut self) -> Vec<Arc<Image>> {
+        // 只淘汰上一帧没参与绘制的封面；仍在屏幕上的封面无论有多少都保留。
+        // 这样可见封面集合大于 `capacity` 时也不会产生抖动。
+        let mut index = self.used.len();
+        while index > 0 {
+            index -= 1;
+            if self.used.len() <= self.capacity {
+                break;
+            }
+            let id = self.used[index].id();
+            if self.active.contains(&id) {
+                continue;
+            }
+            let image = self.used.remove(index).expect("valid retained image index");
+            self.evicted.insert(id, image);
+        }
+        self.active.clear();
         let mut releases = std::mem::take(&mut self.retired);
         releases.extend(std::mem::take(&mut self.evicted));
         releases.into_values().collect()

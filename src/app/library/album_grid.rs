@@ -26,7 +26,7 @@ impl AlbumGridSource {
         }
     }
 
-    fn items(self, state: &AppState) -> &[Album] {
+    pub(in crate::app) fn items(self, state: &AppState) -> &[Album] {
         match self {
             Self::Albums => state.albums.items(),
             Self::Favorites => state.favorites.items().albums.as_slice(),
@@ -132,6 +132,15 @@ impl NavidromeApp {
         )
         .track_scroll(&scroll)
         .on_scroll(cx.listener(move |this, _, _, _| {
+            let (offset, viewport) = {
+                let state = scroll.0.borrow();
+                let offset = f32::from(-state.base_handle.offset().y).max(0.0);
+                let viewport = f32::from(state.base_handle.bounds().size.height).max(0.0);
+                (offset, viewport)
+            };
+            // 虚拟列表只渲染可见行，但封面请求必须由可见范围驱动：
+            // 否则超出首批预取的专辑永远拿不到封面，滚动到时显示默认图。
+            this.load_visible_album_covers(source, offset, viewport, row_height, columns_count);
             let near_bottom = {
                 let state = scroll.0.borrow();
                 let max = state.base_handle.max_offset().y;

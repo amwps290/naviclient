@@ -22,7 +22,7 @@ impl ArtistGridSource {
         }
     }
 
-    fn items(self, state: &AppState) -> &[Artist] {
+    pub(in crate::app) fn items(self, state: &AppState) -> &[Artist] {
         match self {
             Self::Artists => state.artists.visible_items(),
             Self::Favorites => state.favorites.items().artists.as_slice(),
@@ -95,6 +95,19 @@ impl NavidromeApp {
         )
         .track_scroll(&scroll)
         .on_scroll(cx.listener(move |this, _, _, cx| {
+            {
+                let state = scroll.0.borrow();
+                let offset = f32::from(-state.base_handle.offset().y).max(0.0);
+                let viewport = f32::from(state.base_handle.bounds().size.height).max(0.0);
+                drop(state);
+                this.load_visible_artist_covers(
+                    source,
+                    offset,
+                    viewport,
+                    row_height,
+                    columns_count,
+                );
+            }
             let near_bottom = {
                 let state = scroll.0.borrow();
                 let max = state.base_handle.max_offset().y;

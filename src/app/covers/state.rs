@@ -2,6 +2,7 @@
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use gpui_kit::{Hsla, Image as GpuiImage};
 
@@ -11,6 +12,12 @@ use crate::msg::DecodedCover;
 use crate::source::{MediaKey, SourceId};
 
 const MAX_FAILED_COVERS: usize = 256;
+/// 首次重试等待。失败的封面不再被永久拉黑：网络抖动、限流、服务端 5xx
+/// 都是暂时的，之前"一次失败即本轮会话内永不重试"会让网格里随机几张
+/// 封面永远停在默认图，正是用户看到的"时好时坏"。
+const FAILURE_RETRY_BASE: Duration = Duration::from_secs(5);
+/// 退避上限。持续失败的封面每 5 分钟才重试一次，避免无意义的请求风暴。
+const FAILURE_RETRY_MAX: Duration = Duration::from_secs(300);
 pub(in crate::app) const MAX_COVER_ENTRIES: usize = 256;
 pub(in crate::app) const MAX_COVER_BYTES: usize = 32 * 1024 * 1024;
 
@@ -45,13 +52,37 @@ struct PendingCover {
     want_palette: bool,
 }
 
+/// 一次封面加载失败的退避状态。
+#[derive(Clone, Copy, Debug)]
+struct CoverFailure {
+    attempts: u32,
+    /// 早于此刻不再重试；到点后自动重新允许请求。
+    retry_at: Instant,
+}
+
+impl CoverFailure {
+    /// 第 `attempts` 次失败后的等待时长：指数退避并封顶。
+    fn backoff(attempts: u32) -> Duration {
+        FAILURE_RETRY_BASE
+            .saturating_mul(1u32 << attempts.min(6))
+            .min(FAILURE_RETRY_MAX)
+    }
+
+    fn next(attempts: u32, now: Instant) -> Self {
+        Self {
+            attempts: attempts.saturating_add(1),
+            retry_at: now + Self::backoff(attempts),
+        }
+    }
+}
+
 #[derive(Default)]
 pub(in crate::app) struct CoverCache {
     entries: HashMap<MediaKey, CoverEntry>,
     order: VecDeque<MediaKey>,
     image_bytes: usize,
     pending: HashMap<MediaKey, PendingCover>,
-    failed: HashSet<MediaKey>,
+    failed: HashMap<MediaKey, CoverFailure>,
     failed_order: VecDeque<MediaKey>,
 }
 
@@ -101,7 +132,7 @@ impl CoverCache {
         self.order.retain(|key| sources.contains(&key.source));
         self.recompute_bytes();
         self.pending.retain(|key, _| sources.contains(&key.source));
-        self.failed.retain(|key| sources.contains(&key.source));
+        self.failed.retain(|key, _| sources.contains(&key.source));
         self.failed_order
             .retain(|key| sources.contains(&key.source));
         removed
@@ -198,6 +229,25 @@ impl CoverCache {
             .filter_map(|entry| entry.image.as_ref())
     }
 
+    /// 忘记某个封面的失败记录，下一次 `ensure_*` 立刻重试。
+    pub(in crate::app) fn forget_failure(&mut self, source: &SourceId, id: &str) -> bool {
+        let key = MediaKey::new(source.clone(), id);
+        let removed = self.failed.remove(&key).is_some();
+        if removed {
+            self.failed_order.retain(|existing| existing != &key);
+        }
+        removed
+    }
+
+    /// 清空全部失败记录。重连、刷新媒体库、恢复网络后调用，
+    /// 让此前失败的封面获得一次立即重试的机会。
+    pub(in crate::app) fn clear_failures(&mut self) -> usize {
+        let cleared = self.failed.len();
+        self.failed.clear();
+        self.failed_order.clear();
+        cleared
+    }
+
     pub(in crate::app) fn request_needed(
         &self,
         source: &SourceId,
@@ -205,7 +255,11 @@ impl CoverCache {
         want_palette: bool,
     ) -> bool {
         let key = MediaKey::new(source.clone(), id);
-        if self.failed.contains(&key) {
+        if self
+            .failed
+            .get(&key)
+            .is_some_and(|failure| failure.retry_at > Instant::now())
+        {
             return false;
         }
         let entry = self.entries.get(&key);
@@ -272,6 +326,11 @@ impl CoverCache {
                 return Some(CoverUpdate::default());
             }
         };
+        // 成功即清除退避记录，避免旧失败影响后续 palette 补提。
+        if self.failed.remove(&request.key).is_some() {
+            self.failed_order
+                .retain(|existing| existing != &request.key);
+        }
         let entry = self.entries.entry(request.key.clone()).or_default();
         entry.palette_attempted |= request.want_palette || decoded.palette.is_some();
         if let Some(palette) = decoded.palette {
@@ -309,7 +368,9 @@ impl CoverCache {
     }
 
     fn remember_failed(&mut self, id: MediaKey) {
-        if self.failed.insert(id.clone()) {
+        let attempts = self.failed.get(&id).map_or(0, |failure| failure.attempts);
+        let failure = CoverFailure::next(attempts, Instant::now());
+        if self.failed.insert(id.clone(), failure).is_none() {
             self.failed_order.push_back(id);
         }
         while self.failed.len() > MAX_FAILED_COVERS {

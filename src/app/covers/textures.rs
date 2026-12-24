@@ -2,8 +2,10 @@
 
 use crate::app::prelude::*;
 
-/// 48 retained cover sources keeps decoded artwork bounded while avoiding re-decode churn.
-pub(in crate::app) const MAX_DECODED_COVERS: usize = 48;
+/// 单帧可见封面（网格 6 列 × 5 行 + 播放条 + 详情页大图）通常 30–40 张，
+/// 虚拟列表还有 overscan。原来 48 张的上限几乎刚好卡在可见数量上，
+/// 淘汰与重解码每帧互相触发，正是封面闪烁的直接原因。
+pub(in crate::app) const MAX_DECODED_COVERS: usize = 96;
 
 impl NavidromeApp {
     pub(in crate::app) fn mark_cover_image_used(&self, image: &Arc<GpuiImage>) {
