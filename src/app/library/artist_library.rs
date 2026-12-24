@@ -96,10 +96,12 @@ impl NavidromeApp {
         };
         match result {
             Ok(artists) => {
+                // 不要在此按条数截断：歌手列表往往远超 40 条，被截掉的
+                // 歌手永远等不到封面请求。`preload_covers` 内部有单批上限，
+                // 滚动时再由可见范围补齐。
                 let covers = artists
                     .iter()
                     .filter_map(|artist| artist.cover_art.clone())
-                    .take(40)
                     .collect();
                 self.preload_covers(covers);
             }

@@ -42,6 +42,8 @@ impl NavidromeApp {
         }
         self.maybe_save_session();
         changed |= self.state.queue_undo.prune(std::time::Instant::now());
+        // 先发布分区保护，再处理消息里的封面完成/淘汰。
+        self.sync_cover_partitions();
         changed |= self.poll_messages(window, cx);
         changed |= self.poll_playlist_detail();
         changed |= self.poll_playlist_search(window, cx);

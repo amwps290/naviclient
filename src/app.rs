@@ -133,6 +133,8 @@ pub struct NavidromeApp {
     /// 渲染只能读缓存，没有这一层，被大列表挤出缓存的封面永远不会回来。
     /// key -> 是否需要同时提取调色板（调色板只在前台用途才补提）。
     cover_demand: RefCell<HashMap<crate::source::MediaKey, bool>>,
+    /// 本帧实际绘制出来的封面。轮询取走后转成淘汰保护集。
+    cover_visible: RefCell<HashSet<crate::source::MediaKey>>,
     /// Retention and pending texture/asset releases survive server state resets.
     cover_textures: RefCell<CoverTextures>,
     text_width_cache: RefCell<TextWidthCache>,

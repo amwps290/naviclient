@@ -174,6 +174,35 @@ impl NavidromeApp {
         *entry |= want_palette;
     }
 
+    /// 发布封面分区：常驻区（播放条/歌词页/迷你播放器）永不淘汰，
+    /// 可见区（上一帧画出来的）本轮淘汰跳过。
+    ///
+    /// 之前只有 LRU + 一个整体上限，浏览大歌单会把播放条和歌词页的封面
+    /// 一起挤掉；而这两处是用户一直在看的，重新加载又必然慢一步。
+    pub(in crate::app) fn sync_cover_partitions(&mut self) {
+        let pinned: HashSet<crate::source::MediaKey> = self
+            .state
+            .now_playing
+            .as_ref()
+            .and_then(|song| {
+                let cover_id = song.cover_art.as_deref()?;
+                Some(
+                    self.song_cover_sources(song)
+                        .map(|source| crate::source::MediaKey::new(source.clone(), cover_id))
+                        .collect::<Vec<_>>(),
+                )
+            })
+            .unwrap_or_default()
+            .into_iter()
+            .collect();
+        self.state.covers.set_pinned(pinned);
+
+        let visible: HashSet<_> = self.cover_visible.borrow_mut().drain().collect();
+        if !visible.is_empty() {
+            self.state.covers.set_visible(visible);
+        }
+    }
+
     /// 冲刷渲染期登记的封面需求。
     pub(in crate::app) fn flush_cover_demand(&mut self) {
         let demand: Vec<_> = {

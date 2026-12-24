@@ -445,3 +445,66 @@ fn awaiting_retry_tracks_palette_demand_only_while_the_palette_is_still_missing(
     assert!(cache.awaiting_retry(&src, "art", true));
     assert!(!cache.awaiting_retry(&src, "art", false));
 }
+
+fn unique_image(tag: u8) -> Arc<GpuiImage> {
+    let mut bytes = include_bytes!("../../../../assets/default-cover.png").to_vec();
+    bytes[8] = tag;
+    Arc::new(GpuiImage::from_bytes(ImageFormat::Png, bytes))
+}
+
+#[test]
+fn pinned_and_visible_covers_are_never_evicted() {
+    let mut cache = CoverCache::default();
+    let mut requests = LibraryRequests::default();
+    let src = source();
+    for (index, id) in ["playing", "on-screen", "cold"].into_iter().enumerate() {
+        let req = cache.begin(&src, id, false, &mut requests).unwrap();
+        let image = unique_image(index as u8 + 1);
+        cache.complete(&req, Ok(decoded(Some(image), None)));
+    }
+    cache.set_pinned(HashSet::from([MediaKey::new(src.clone(), "playing")]));
+    cache.set_visible(HashSet::from([MediaKey::new(src.clone(), "on-screen")]));
+
+    // 预算压到 1 条：仍只能淘汰既不在常驻区也不在可见区的那一张。
+    let protected = MediaKey::new(src.clone(), "playing");
+    let evicted = cache.evict_to(1, usize::MAX, &protected);
+    assert_eq!(evicted.len(), 1);
+    assert!(cache.image(&src, "playing").is_some());
+    assert!(cache.image(&src, "on-screen").is_some());
+    assert!(cache.image(&src, "cold").is_none());
+}
+
+#[test]
+fn visible_set_is_replaced_each_frame_and_stale_keys_stop_protecting() {
+    let mut cache = CoverCache::default();
+    let mut requests = LibraryRequests::default();
+    let src = source();
+    for (index, id) in ["a", "b"].into_iter().enumerate() {
+        let req = cache.begin(&src, id, false, &mut requests).unwrap();
+        let image = unique_image(index as u8 + 1);
+        cache.complete(&req, Ok(decoded(Some(image), None)));
+    }
+    cache.set_visible(HashSet::from([MediaKey::new(src.clone(), "a")]));
+    assert!(cache.image(&src, "a").is_some());
+    // 下一帧只画了 b：a 不再受保护，可被淘汰。
+    cache.set_visible(HashSet::from([MediaKey::new(src.clone(), "b")]));
+    let protected = MediaKey::new(src.clone(), "b");
+    let evicted = cache.evict_to(1, usize::MAX, &protected);
+    assert_eq!(evicted.len(), 1);
+    assert!(cache.image(&src, "a").is_none());
+    assert!(cache.image(&src, "b").is_some());
+}
+
+#[test]
+fn visible_protection_survives_retaining_sources_of_another_server() {
+    let mut cache = CoverCache::default();
+    let mut requests = LibraryRequests::default();
+    let src = source();
+    let other = SourceId::new(crate::source::ProviderKind::Bilibili, "other");
+    let req = cache.begin(&other, "x", false, &mut requests).unwrap();
+    cache.complete(&req, Ok(decoded(Some(image()), None)));
+    cache.set_visible(HashSet::from([MediaKey::new(other.clone(), "x")]));
+    cache.retain_sources(&HashSet::from([src.clone()]));
+    assert!(cache.visible.is_empty());
+    assert!(cache.image(&other, "x").is_none());
+}

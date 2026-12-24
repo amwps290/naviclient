@@ -211,6 +211,7 @@ impl NavidromeApp {
         let cover_id = song.cover_art.as_deref()?;
         for source in self.song_cover_sources(song) {
             if let Some(image) = self.state.covers.image(source, cover_id) {
+                self.mark_cover_visible(source, cover_id);
                 return Some(image);
             }
         }
@@ -228,10 +229,19 @@ impl NavidromeApp {
     pub(in crate::app) fn browsing_cover_image(&self, id: &str) -> Option<&Arc<GpuiImage>> {
         let source = self.api.as_ref()?.id();
         let image = self.state.covers.image(source, id);
-        if image.is_none() {
+        if image.is_some() {
+            self.mark_cover_visible(source, id);
+        } else {
             self.demand_cover(Some(source), id, false);
         }
         image
+    }
+
+    /// 记录"本帧画出来了"的封面，轮询据此保护它们不被淘汰。
+    pub(in crate::app) fn mark_cover_visible(&self, source: &SourceId, id: &str) {
+        self.cover_visible
+            .borrow_mut()
+            .insert(crate::source::MediaKey::new(source.clone(), id));
     }
 
     pub(in crate::app) fn browsing_cover_palette(&self, id: &str) -> Option<(Hsla, Hsla)> {

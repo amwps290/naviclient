@@ -18,8 +18,8 @@ const MAX_FAILED_COVERS: usize = 256;
 const FAILURE_RETRY_BASE: Duration = Duration::from_secs(5);
 /// 退避上限。持续失败的封面每 5 分钟才重试一次，避免无意义的请求风暴。
 const FAILURE_RETRY_MAX: Duration = Duration::from_secs(300);
-pub(in crate::app) const MAX_COVER_ENTRIES: usize = 256;
-pub(in crate::app) const MAX_COVER_BYTES: usize = 32 * 1024 * 1024;
+pub(in crate::app) const MAX_COVER_ENTRIES: usize = 1024;
+pub(in crate::app) const MAX_COVER_BYTES: usize = 64 * 1024 * 1024;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct CoverRequest {
@@ -84,6 +84,10 @@ pub(in crate::app) struct CoverCache {
     pending: HashMap<MediaKey, PendingCover>,
     failed: HashMap<MediaKey, CoverFailure>,
     failed_order: VecDeque<MediaKey>,
+    /// 常驻界面（播放条、歌词/全屏页、迷你窗口）用到的封面：永不淘汰。
+    pinned: HashSet<MediaKey>,
+    /// 上一帧实际绘制出来的封面：正在屏幕上，本轮淘汰不能动它们。
+    visible: HashSet<MediaKey>,
 }
 
 #[derive(Default)]
@@ -111,6 +115,22 @@ impl CoverCache {
         }
     }
 
+    /// 常驻分区：这些封面（播放条、歌词页、迷你播放器）永远不参与淘汰。
+    pub(in crate::app) fn set_pinned(&mut self, keys: HashSet<MediaKey>) {
+        self.pinned = keys;
+    }
+
+    /// 可见分区：上一帧实际绘制的封面，本轮淘汰跳过。调用方每帧整体替换。
+    pub(in crate::app) fn set_visible(&mut self, keys: HashSet<MediaKey>) {
+        for key in &keys {
+            if self.entries.contains_key(key) {
+                self.order.retain(|existing| existing != key);
+                self.order.push_front(key.clone());
+            }
+        }
+        self.visible = keys;
+    }
+
     pub(in crate::app) fn retain_sources(
         &mut self,
         sources: &HashSet<SourceId>,
@@ -135,6 +155,8 @@ impl CoverCache {
         self.failed.retain(|key, _| sources.contains(&key.source));
         self.failed_order
             .retain(|key| sources.contains(&key.source));
+        self.pinned.retain(|key| sources.contains(&key.source));
+        self.visible.retain(|key| sources.contains(&key.source));
         removed
     }
 
@@ -184,11 +206,12 @@ impl CoverCache {
     ) -> Vec<Arc<GpuiImage>> {
         let mut evicted = Vec::new();
         while self.entries.len() > max_entries || self.image_bytes > max_bytes {
-            let Some(victim_pos) = self
-                .order
-                .iter()
-                .rposition(|key| key != protected && self.entries.contains_key(key))
-            else {
+            let Some(victim_pos) = self.order.iter().rposition(|key| {
+                key != protected
+                    && !self.pinned.contains(key)
+                    && !self.visible.contains(key)
+                    && self.entries.contains_key(key)
+            }) else {
                 break;
             };
             let victim = self.order.remove(victim_pos).expect("valid victim index");
