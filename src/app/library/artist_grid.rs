@@ -154,7 +154,7 @@ impl NavidromeApp {
                     .child(self.render_cover_styled(
                         artist.cover_art.as_deref(),
                         width,
-                        tokens::radius::FULL,
+                        tokens::radius::COVER,
                         cover_shadow(hovered, cx),
                     ))
                     .when(hovered || starred, |this| {

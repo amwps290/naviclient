@@ -156,11 +156,9 @@ impl NavidromeApp {
         } else {
             (sizes.cover, sizes.cover, 44.0_f32, 44.0_f32)
         };
-        let cover_radius = if hero.round_cover {
-            tokens::radius::FULL
-        } else {
-            tokens::radius::COVER
-        };
+        // Artist covers use the same rounded-square treatment as album covers.
+        // Circular covers exposed a square shadow/backdrop behind the image.
+        let cover_radius = tokens::radius::COVER;
         let cover_image = hero
             .cover_id
             .as_deref()
@@ -184,11 +182,7 @@ impl NavidromeApp {
                     let t = progress.clamp(0.0, 1.0);
                     let w = lerp(expanded_w, collapsed_w, t);
                     let h = lerp(expanded_h, collapsed_h, t);
-                    let r = if hero.round_cover {
-                        tokens::radius::FULL
-                    } else {
-                        lerp(tokens::radius::COVER, tokens::radius::CONTROL, t)
-                    };
+                    let r = lerp(tokens::radius::COVER, tokens::radius::CONTROL, t);
                     this.w(px(w)).h(px(h)).rounded(px(r))
                 },
             );
@@ -323,11 +317,7 @@ impl NavidromeApp {
             self.render_cover_styled(
                 hero.cover_id.as_deref(),
                 sizes.cover,
-                if hero.round_cover {
-                    tokens::radius::FULL
-                } else {
-                    tokens::radius::COVER
-                },
+                tokens::radius::COVER,
                 cover_shadow(false, cx),
             )
         };
