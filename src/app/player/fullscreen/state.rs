@@ -2,7 +2,6 @@
 
 use std::time::{Duration, Instant};
 
-const IDLE_DELAY: Duration = Duration::from_millis(3200);
 const FADE_DURATION: Duration = Duration::from_millis(280);
 const NATIVE_RETRY_DELAY: Duration = Duration::from_secs(5);
 
@@ -44,7 +43,6 @@ impl NativeFullscreen {
 struct Session {
     restore_native: bool,
     native_seen: bool,
-    last_activity: Instant,
     last_fade: Instant,
     manually_hidden: bool,
     opacity: f32,
@@ -84,7 +82,6 @@ impl FullscreenState {
         self.session = Some(Session {
             restore_native: self.native.baseline(native),
             native_seen: native,
-            last_activity: now,
             last_fade: now,
             manually_hidden: false,
             opacity: 1.0,
@@ -103,7 +100,6 @@ impl FullscreenState {
         let Some(session) = &mut self.session else {
             return false;
         };
-        session.last_activity = now;
         session.last_fade = now;
         let changed = !session.manually_hidden && session.opacity != 1.0;
         if !session.manually_hidden {
@@ -127,7 +123,7 @@ impl FullscreenState {
         &mut self,
         native: bool,
         now: Instant,
-        keep_controls: bool,
+        _keep_controls: bool,
     ) -> FullscreenUpdate {
         // Native shortcuts and compositor controls can exit fullscreen without
         // going through our buttons. Respect that request once entry is observed.
@@ -142,9 +138,10 @@ impl FullscreenState {
         let mut changed = exited;
         if let Some(session) = &mut self.session {
             session.native_seen |= native;
-            let hide = session.manually_hidden
-                || !keep_controls
-                    && now.saturating_duration_since(session.last_activity) >= IDLE_DELAY;
+            // Controls stay visible by default; only the explicit hide button
+            // toggles them off. Automatic idle hiding made the top header and
+            // bottom dock disappear while listening, which felt broken.
+            let hide = session.manually_hidden;
             let step = (now
                 .saturating_duration_since(session.last_fade)
                 .as_secs_f32()

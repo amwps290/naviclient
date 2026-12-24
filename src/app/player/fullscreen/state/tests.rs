@@ -53,15 +53,13 @@ fn external_native_exit_leaves_the_player_without_requesting_fullscreen_again() 
 }
 
 #[test]
-fn controls_fade_after_idle_and_pointer_activity_restores_them() {
+fn controls_stay_visible_after_idle_and_pointer_activity_keeps_them() {
     let now = Instant::now();
     let mut state = FullscreenState::default();
     state.enter(true, now);
-    state.poll(true, now + IDLE_DELAY - Duration::from_millis(1), false);
+    state.poll(true, now + Duration::from_secs(30), false);
     assert_eq!(state.opacity(), 1.0);
-    state.poll(true, now + IDLE_DELAY + FADE_DURATION, false);
-    assert_eq!(state.opacity(), 0.0);
-    assert!(state.wake(now + IDLE_DELAY + FADE_DURATION));
+    assert!(!state.wake(now + Duration::from_secs(30)));
     assert_eq!(state.opacity(), 1.0);
 }
 

@@ -120,8 +120,6 @@ impl NavidromeApp {
                             .flex_none()
                             .items_center()
                             .gap_0p5()
-                            .opacity(0.85)
-                            .hover(|style| style.opacity(1.0))
                             .when(has_translation, |this| {
                                 this.child(
                                     icon_button(
