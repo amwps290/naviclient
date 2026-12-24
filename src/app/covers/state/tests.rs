@@ -401,3 +401,47 @@ fn forgetting_one_failure_leaves_other_covers_backing_off() {
     assert!(!cache.request_needed(&src, "b", false));
     assert!(!cache.forget_failure(&src, "a"));
 }
+
+#[test]
+fn awaiting_retry_keeps_a_backed_off_cover_queued_until_its_window_elapses() {
+    let mut cache = CoverCache::default();
+    let mut requests = LibraryRequests::default();
+    let src = source();
+    let request = cache.begin(&src, "flaky", false, &mut requests).unwrap();
+    // 退避期间既不立即请求，也仍然"欠着一次"：轮询据此保留需求。
+    cache.complete(&request, Err("offline".into()));
+    assert!(!cache.request_needed(&src, "flaky", false));
+    assert!(cache.awaiting_retry(&src, "flaky", false));
+
+    // 退避窗口过去后不再是"等待重试"，而是可以直接请求。
+    cache
+        .failed
+        .get_mut(&MediaKey::new(src.clone(), "flaky"))
+        .expect("failure recorded")
+        .retry_at = Instant::now();
+    assert!(cache.request_needed(&src, "flaky", false));
+    assert!(!cache.awaiting_retry(&src, "flaky", false));
+
+    // 成功之后不再欠任何请求。
+    let retry = cache.begin(&src, "flaky", false, &mut requests).unwrap();
+    cache.complete(&retry, Ok(decoded(Some(image()), None)));
+    assert!(!cache.awaiting_retry(&src, "flaky", false));
+}
+
+#[test]
+fn awaiting_retry_tracks_palette_demand_only_while_the_palette_is_still_missing() {
+    let mut cache = CoverCache::default();
+    let mut requests = LibraryRequests::default();
+    let src = source();
+    let request = cache.begin(&src, "art", true, &mut requests).unwrap();
+    cache.complete(&request, Ok(decoded(Some(image()), None)));
+    // 图像已在，调色板缺失 → 仍欠一次 palette 补提。
+    let entry = cache
+        .entries
+        .get_mut(&MediaKey::new(src.clone(), "art"))
+        .expect("image cached");
+    entry.palette_attempted = false;
+    cache.remember_failed(MediaKey::new(src.clone(), "art"));
+    assert!(cache.awaiting_retry(&src, "art", true));
+    assert!(!cache.awaiting_retry(&src, "art", false));
+}

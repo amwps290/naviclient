@@ -276,6 +276,33 @@ impl CoverCache {
         )
     }
 
+    /// 是否欠着一次请求（忽略失败退避窗口），用于轮询把退避中的封面留在
+    /// 待补队列里、到点后自动补拉，而不用等界面再发生一次重绘。
+    pub(in crate::app) fn awaiting_retry(
+        &self,
+        source: &SourceId,
+        id: &str,
+        want_palette: bool,
+    ) -> bool {
+        let key = MediaKey::new(source.clone(), id);
+        if self.pending.contains_key(&key) {
+            return false;
+        }
+        let Some(failure) = self.failed.get(&key) else {
+            return false;
+        };
+        // 退避窗口内才叫"等待重试"；窗口已过就该由 request_needed 放行。
+        if failure.retry_at <= Instant::now() {
+            return false;
+        }
+        let entry = self.entries.get(&key);
+        cover_request_needed(
+            entry.is_some_and(|entry| entry.image.is_some()),
+            entry.is_some_and(|entry| entry.palette.is_some()),
+            want_palette && !entry.is_some_and(|entry| entry.palette_attempted),
+        )
+    }
+
     pub(in crate::app) fn begin(
         &mut self,
         source: &SourceId,

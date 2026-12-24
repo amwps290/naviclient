@@ -131,7 +131,8 @@ pub struct NavidromeApp {
     listening_log: crate::listening_stats::ListeningLog,
     /// 渲染时发现"该显示但缓存里没有"的封面，由轮询统一补拉。
     /// 渲染只能读缓存，没有这一层，被大列表挤出缓存的封面永远不会回来。
-    cover_demand: RefCell<HashSet<crate::source::MediaKey>>,
+    /// key -> 是否需要同时提取调色板（调色板只在前台用途才补提）。
+    cover_demand: RefCell<HashMap<crate::source::MediaKey, bool>>,
     /// Retention and pending texture/asset releases survive server state resets.
     cover_textures: RefCell<CoverTextures>,
     text_width_cache: RefCell<TextWidthCache>,

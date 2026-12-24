@@ -192,16 +192,24 @@ impl NavidromeApp {
     /// that had loaded successfully could still render as the placeholder, so
     /// every candidate source that `ensure_song_cover` could have used is
     /// consulted here in the same order.
-    pub(in crate::app) fn song_cover_image(&self, song: &Song) -> Option<&Arc<GpuiImage>> {
-        let cover_id = song.cover_art.as_deref()?;
-        let candidates = song
-            .source
+    /// 同一首歌的封面可能落在下列任一 source 下（列表数据常只带
+    /// `song.source`，而加载用的是解析出的音源）。图像、调色板与需求登记
+    /// 必须使用同一组候选，否则加载成功仍会读不到。
+    pub(in crate::app) fn song_cover_sources<'a>(
+        &'a self,
+        song: &'a Song,
+    ) -> impl Iterator<Item = &'a SourceId> + 'a {
+        song.source
             .as_ref()
             .or_else(|| self.session.source())
             .into_iter()
             .chain(self.api.as_ref().map(|api| api.id()))
-            .chain(self.playback_source.as_ref().map(|api| api.id()));
-        for source in candidates {
+            .chain(self.playback_source.as_ref().map(|api| api.id()))
+    }
+
+    pub(in crate::app) fn song_cover_image(&self, song: &Song) -> Option<&Arc<GpuiImage>> {
+        let cover_id = song.cover_art.as_deref()?;
+        for source in self.song_cover_sources(song) {
             if let Some(image) = self.state.covers.image(source, cover_id) {
                 return Some(image);
             }
@@ -213,7 +221,7 @@ impl NavidromeApp {
             .source_for_song(song)
             .map(|api| api.id().clone())
             .or_else(|| song.source.clone());
-        self.demand_cover(source.as_ref(), cover_id);
+        self.demand_cover(source.as_ref(), cover_id, false);
         None
     }
 
@@ -221,13 +229,18 @@ impl NavidromeApp {
         let source = self.api.as_ref()?.id();
         let image = self.state.covers.image(source, id);
         if image.is_none() {
-            self.demand_cover(Some(source), id);
+            self.demand_cover(Some(source), id, false);
         }
         image
     }
 
     pub(in crate::app) fn browsing_cover_palette(&self, id: &str) -> Option<(Hsla, Hsla)> {
-        self.state.covers.palette(self.api.as_ref()?.id(), id)
+        let source = self.api.as_ref()?.id();
+        let palette = self.state.covers.palette(source, id);
+        if palette.is_none() {
+            self.demand_cover(Some(source), id, true);
+        }
+        palette
     }
 
     pub(in crate::app) fn playback_source_label(&self) -> String {

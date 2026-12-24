@@ -13,7 +13,8 @@ const MAX_COVER_PREFETCH_BATCH: usize = 120;
 impl NavidromeApp {
     pub(in crate::app) fn ensure_cover(&mut self, cover_id: Option<&str>, want_palette: bool) {
         let source = self.api.clone();
-        self.ensure_source_cover(source, cover_id, want_palette);
+        // 显式前台调用（打开详情页/开始播放）才越过失败退避；预取走 false。
+        self.ensure_source_cover(source, cover_id, want_palette, want_palette);
     }
 
     pub(in crate::app) fn ensure_song_cover(&mut self, song: &Song, want_palette: bool) {
@@ -22,7 +23,12 @@ impl NavidromeApp {
                 .as_ref()
                 .and_then(|id| self.available_source(id))
         });
-        self.ensure_source_cover(source, song.cover_art.as_deref(), want_palette);
+        self.ensure_source_cover(
+            source,
+            song.cover_art.as_deref(),
+            want_palette,
+            want_palette,
+        );
     }
 
     fn ensure_source_cover(
@@ -30,13 +36,14 @@ impl NavidromeApp {
         api: Option<MusicSource>,
         cover_id: Option<&str>,
         want_palette: bool,
+        retry_now: bool,
     ) {
         let Some(id) = cover_id else { return };
         let Some(api) = api else { return };
         // want_palette 为 true 只出现在用户显式打开详情页/开始播放的路径上，
         // 与网格预取（false）区分开。这代表一次明确的前台需求，
         // 因此直接越过失败退避重试，而不是让用户对着默认封面干等 5 分钟。
-        if want_palette {
+        if retry_now {
             self.state.covers.forget_failure(api.id(), id);
         }
         if let Some(image) = self.state.covers.image(api.id(), id).cloned() {
@@ -122,7 +129,7 @@ impl NavidromeApp {
         }
         if update.follow_up_palette {
             let api = self.source_by_id(request.source()).cloned();
-            self.ensure_source_cover(api, Some(request.id()), true);
+            self.ensure_source_cover(api, Some(request.id()), true, false);
         }
     }
 
@@ -143,15 +150,28 @@ impl NavidromeApp {
     /// 渲染路径只有 `&self`，无法直接发起请求；如果不在渲染时登记需求，
     /// 被更大的列表挤出缓存的封面（例如先浏览一个大歌单再返回歌单列表）
     /// 就再也没有任何代码会重新请求它们，界面永久停在默认图。
-    pub(in crate::app) fn demand_cover(&self, source: Option<&crate::source::SourceId>, id: &str) {
+    pub(in crate::app) fn demand_cover(
+        &self,
+        source: Option<&crate::source::SourceId>,
+        id: &str,
+        want_palette: bool,
+    ) {
         let Some(source) = source else { return };
-        if self.state.covers.image(source, id).is_some() || self.state.covers.is_pending(source, id)
+        // request_needed 同时覆盖了"已有图像""失败退避中""调色板已尝试过"三种
+        // 不该再请求的情况；is_pending 避免请求在途时反复登记。
+        if self.state.covers.is_pending(source, id) {
+            return;
+        }
+        if !self.state.covers.request_needed(source, id, want_palette)
+            && !self.state.covers.awaiting_retry(source, id, want_palette)
         {
             return;
         }
-        self.cover_demand
-            .borrow_mut()
-            .insert(crate::source::MediaKey::new(source.clone(), id));
+        let mut demand = self.cover_demand.borrow_mut();
+        let entry = demand
+            .entry(crate::source::MediaKey::new(source.clone(), id))
+            .or_insert(false);
+        *entry |= want_palette;
     }
 
     /// 冲刷渲染期登记的封面需求。
@@ -163,12 +183,22 @@ impl NavidromeApp {
             }
             pending.drain().collect()
         };
-        for key in demand {
+        for (key, want_palette) in demand {
             let source = self
                 .source_by_id(&key.source)
                 .cloned()
                 .or_else(|| self.available_source(&key.source));
-            self.ensure_source_cover(source, Some(&key.remote_id), false);
+            self.ensure_source_cover(source, Some(&key.remote_id), want_palette, false);
+            // 仍处于失败退避中的封面留在待补队列，退避结束后由轮询自动补拉。
+            if self
+                .state
+                .covers
+                .awaiting_retry(&key.source, &key.remote_id, want_palette)
+            {
+                let mut pending = self.cover_demand.borrow_mut();
+                let entry = pending.entry(key).or_insert(false);
+                *entry |= want_palette;
+            }
         }
     }
 

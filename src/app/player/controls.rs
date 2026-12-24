@@ -150,12 +150,21 @@ impl NavidromeApp {
     }
 
     pub(in crate::app) fn raw_now_playing_cover_palette(&self) -> Option<(Hsla, Hsla)> {
-        self.state.now_playing.as_ref().and_then(|song| {
-            let source = song.source.as_ref().or_else(|| self.session.source())?;
-            self.state
-                .covers
-                .palette(source, song.cover_art.as_deref()?)
-        })
+        let song = self.state.now_playing.as_ref()?;
+        let cover_id = song.cover_art.as_deref()?;
+        for source in self.song_cover_sources(song) {
+            if let Some(palette) = self.state.covers.palette(source, cover_id) {
+                return Some(palette);
+            }
+        }
+        // 封面被挤掉后补拉回来时，调色板要与图像一起补提，
+        // 否则播放条/环境配色会停在默认主题色直到换歌。
+        let source = self
+            .source_for_song(song)
+            .map(|api| api.id().clone())
+            .or_else(|| song.source.clone());
+        self.demand_cover(source.as_ref(), cover_id, true);
+        None
     }
 
     pub(in crate::app) fn now_playing_cover_palette(&self) -> Option<(Hsla, Hsla)> {
