@@ -229,6 +229,12 @@ impl CoverCache {
             .filter_map(|entry| entry.image.as_ref())
     }
 
+    /// 该封面当前是否有请求在途。
+    pub(in crate::app) fn is_pending(&self, source: &SourceId, id: &str) -> bool {
+        self.pending
+            .contains_key(&MediaKey::new(source.clone(), id))
+    }
+
     /// 忘记某个封面的失败记录，下一次 `ensure_*` 立刻重试。
     pub(in crate::app) fn forget_failure(&mut self, source: &SourceId, id: &str) -> bool {
         let key = MediaKey::new(source.clone(), id);

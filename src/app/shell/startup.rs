@@ -301,6 +301,7 @@ impl NavidromeApp {
             local_playlists,
             local_playlist_ui: crate::app::playlists::local::LocalPlaylistUi::default(),
             listening_log,
+            cover_demand: RefCell::new(HashSet::new()),
             cover_textures: RefCell::new(cover_textures),
             text_width_cache: RefCell::new(TextWidthCache::default()),
             tray_rx: mpsc::channel().1,

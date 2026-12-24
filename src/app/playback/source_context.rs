@@ -206,11 +206,24 @@ impl NavidromeApp {
                 return Some(image);
             }
         }
+        // 缓存里没有：按加载时会用的同一个 source 登记需求，由轮询补拉。
+        // 所有渲染入口都经过这里，因此被大列表挤出缓存的封面会自动回来，
+        // 不必在每个视图里各记一遍。
+        let source = self
+            .source_for_song(song)
+            .map(|api| api.id().clone())
+            .or_else(|| song.source.clone());
+        self.demand_cover(source.as_ref(), cover_id);
         None
     }
 
     pub(in crate::app) fn browsing_cover_image(&self, id: &str) -> Option<&Arc<GpuiImage>> {
-        self.state.covers.image(self.api.as_ref()?.id(), id)
+        let source = self.api.as_ref()?.id();
+        let image = self.state.covers.image(source, id);
+        if image.is_none() {
+            self.demand_cover(Some(source), id);
+        }
+        image
     }
 
     pub(in crate::app) fn browsing_cover_palette(&self, id: &str) -> Option<(Hsla, Hsla)> {

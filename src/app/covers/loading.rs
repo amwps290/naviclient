@@ -138,6 +138,40 @@ impl NavidromeApp {
         }
     }
 
+    /// 记录"当前画面需要但缓存里没有"的封面，稍后由轮询统一补拉。
+    ///
+    /// 渲染路径只有 `&self`，无法直接发起请求；如果不在渲染时登记需求，
+    /// 被更大的列表挤出缓存的封面（例如先浏览一个大歌单再返回歌单列表）
+    /// 就再也没有任何代码会重新请求它们，界面永久停在默认图。
+    pub(in crate::app) fn demand_cover(&self, source: Option<&crate::source::SourceId>, id: &str) {
+        let Some(source) = source else { return };
+        if self.state.covers.image(source, id).is_some() || self.state.covers.is_pending(source, id)
+        {
+            return;
+        }
+        self.cover_demand
+            .borrow_mut()
+            .insert(crate::source::MediaKey::new(source.clone(), id));
+    }
+
+    /// 冲刷渲染期登记的封面需求。
+    pub(in crate::app) fn flush_cover_demand(&mut self) {
+        let demand: Vec<_> = {
+            let mut pending = self.cover_demand.borrow_mut();
+            if pending.is_empty() {
+                return;
+            }
+            pending.drain().collect()
+        };
+        for key in demand {
+            let source = self
+                .source_by_id(&key.source)
+                .cloned()
+                .or_else(|| self.available_source(&key.source));
+            self.ensure_source_cover(source, Some(&key.remote_id), false);
+        }
+    }
+
     pub(in crate::app) fn preload_covers(&mut self, ids: Vec<String>) {
         // 网格封面只用于显示，不需要提取调色板（调色板仅播放页/详情页配色用）。
         // 单次数据响应最多预取 80 张；歌曲列表滚动时还会按可见范围继续补齐。
