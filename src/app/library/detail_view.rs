@@ -141,9 +141,11 @@ impl NavidromeApp {
             )
         };
         v_flex()
+            .w_full()
             .child(hero)
             .child(
                 v_flex()
+                    .w_full()
                     .px(px(padding))
                     .pb(px(padding + player_clearance))
                     .gap(px(tokens::SECTION_GAP))

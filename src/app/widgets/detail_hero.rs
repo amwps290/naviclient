@@ -109,6 +109,22 @@ impl NavidromeApp {
         event: &ScrollEvent,
         cx: &mut Context<Self>,
     ) {
+        // Pages that stack sections (the artist page) scroll with the window
+        // content instead of an inner song-list scroller.
+        if !self.state.view.scrolls_internally() {
+            let current = self.content_scroll_handle.offset();
+            let delta_y = event.delta.pixel_delta(px(24.0)).y;
+            let max_y = self.content_scroll_handle.max_offset().y;
+            let next_y = (current.y + delta_y).clamp(-max_y, px(0.0));
+            if next_y == current.y {
+                return;
+            }
+            self.content_scroll_handle
+                .set_offset(point(current.x, next_y));
+            self.maybe_load_more_content();
+            cx.notify();
+            return;
+        }
         let Some(handle) = self.song_list_scrolls.borrow().get(&scope).cloned() else {
             return;
         };

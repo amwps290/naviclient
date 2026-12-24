@@ -48,6 +48,16 @@ impl View {
         )
     }
 
+    /// Detail pages that lay out as a fixed-height column with their own inner
+    /// scroller (hero + virtualized song list). Other detail pages, such as the
+    /// artist page, stack several sections and scroll with the window content.
+    pub(in crate::app) fn scrolls_internally(self) -> bool {
+        matches!(
+            self,
+            Self::AlbumDetail | Self::PlaylistDetail | Self::LocalPlaylistDetail
+        )
+    }
+
     /// 侧边栏入口的稳定元素 ID 前缀。与显示文案解耦，切换界面语言时
     /// 元素 ID 不变（否则 GPUI 会把整行当作新元素、丢掉悬停/焦点状态）。
     pub(in crate::app) fn nav_id(self) -> &'static str {

@@ -168,7 +168,7 @@ impl Render for NavidromeApp {
                                     .child(
                                         div()
                                             .w_full()
-                                            .when(self.state.view.has_detail_hero(), |this| {
+                                            .when(self.state.view.scrolls_internally(), |this| {
                                                 this.h_full()
                                             })
                                             .child(self.render_content(window, cx))

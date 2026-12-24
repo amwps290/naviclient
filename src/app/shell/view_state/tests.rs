@@ -98,3 +98,17 @@ fn only_album_artist_and_playlist_details_have_a_hero() {
         assert_eq!(view.has_detail_hero(), expected, "{view:?}");
     }
 }
+
+#[test]
+fn only_fixed_height_detail_pages_scroll_internally() {
+    for view in VIEWS {
+        let expected = matches!(
+            view,
+            View::AlbumDetail | View::PlaylistDetail | View::LocalPlaylistDetail
+        );
+        assert_eq!(view.scrolls_internally(), expected, "{view:?}");
+    }
+    // The artist page stacks popular songs and albums, so the window content
+    // must scroll it instead of clamping it to the viewport height.
+    assert!(!View::ArtistDetail.scrolls_internally());
+}
