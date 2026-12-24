@@ -17,7 +17,7 @@ impl NavidromeApp {
             View::Favorites => {
                 let favorites = self.state.favorites.items();
                 let total = self.state.favorites.total();
-                let mut content = v_flex().gap(px(tokens::SECTION_GAP)).child(
+                let mut content = v_flex().w_full().gap(px(tokens::SECTION_GAP)).child(
                     h_flex()
                         .w_full()
                         .items_end()

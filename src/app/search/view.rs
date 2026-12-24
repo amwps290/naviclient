@@ -20,7 +20,7 @@ impl NavidromeApp {
         let has_query = !self.search_input.read(cx).value().trim().is_empty();
         let card_bg = tokens::card_surface(cx);
         let card_border = tokens::card_border(cx);
-        let mut content = v_flex().gap(px(tokens::SECTION_GAP)).child(
+        let mut content = v_flex().w_full().gap(px(tokens::SECTION_GAP)).child(
             v_flex()
                 .gap_5()
                 .child(serif_heading(t!("Search"), tokens::PAGE_TITLE, cx))

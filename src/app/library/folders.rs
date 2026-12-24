@@ -263,7 +263,11 @@ impl NavidromeApp {
                 |this, _cx| this.load_current_folder(),
             ));
 
-        let mut content = v_flex().gap_5().child(header).child(breadcrumb_bar);
+        let mut content = v_flex()
+            .w_full()
+            .gap_5()
+            .child(header)
+            .child(breadcrumb_bar);
 
         if error.is_some() {
             content = content.child(self.render_retry_row("retry-folder", cx, |this, cx| {
