@@ -2,10 +2,9 @@
 
 use gpui_kit::{
     div, point, px, size, transparent_black, AnyWindowHandle, Context, FocusHandle,
-    InteractiveElement, IntoElement, KeyDownEvent, MouseButton, ParentElement, Render,
-    StatefulInteractiveElement, Styled, TitlebarOptions, WeakEntity, Window,
-    WindowBackgroundAppearance, WindowBounds, WindowControlArea, WindowDecorations, WindowKind,
-    WindowOptions,
+    InteractiveElement, IntoElement, KeyDownEvent, MouseButton, ParentElement, Render, Styled,
+    TitlebarOptions, WeakEntity, Window, WindowBackgroundAppearance, WindowBounds,
+    WindowControlArea, WindowDecorations, WindowKind, WindowOptions,
 };
 
 use super::word_lyrics::WordLyrics;
@@ -206,7 +205,6 @@ impl OverlayLyricsState {
 pub(in crate::app) struct DesktopLyricsView {
     app: WeakEntity<NavidromeApp>,
     snapshot: OverlayLyricSnapshot,
-    hovered: bool,
     focus: FocusHandle,
     last_saved_origin: Option<(i32, i32)>,
     _subscriptions: Vec<Subscription>,
@@ -226,7 +224,6 @@ impl DesktopLyricsView {
         Self {
             app,
             snapshot,
-            hovered: false,
             focus: cx.focus_handle(),
             last_saved_origin: Some(initial_origin),
             _subscriptions: vec![bounds_sub],
@@ -299,10 +296,13 @@ impl DesktopLyricsView {
 }
 
 impl Render for DesktopLyricsView {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let snap = &self.snapshot;
         let locked = snap.locked;
-        let show_chrome = !locked && (self.hovered || window.is_window_hovered());
+        // Keep the overlay toolbar and card surface visible while unlocked;
+        // locked click-through mode hides them because the window cannot
+        // receive pointer input.
+        let show_chrome = !locked;
         let font_px = snap.font_size as f32;
         let secondary_px = overlay_secondary_font_px(font_px);
         let colors = palette(cx);
@@ -558,12 +558,6 @@ impl Render for DesktopLyricsView {
             .size_full()
             .p_1p5()
             .bg(transparent_black())
-            .on_hover(cx.listener(|this, hovering, _, cx| {
-                if this.hovered != *hovering {
-                    this.hovered = *hovering;
-                    cx.notify();
-                }
-            }))
             .child(
                 v_flex()
                     .size_full()
