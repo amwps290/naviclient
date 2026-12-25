@@ -100,6 +100,7 @@ impl PlaybackWorker {
                         .take_prepared(start.preload_id, &cache_key, start_position);
                 if let Some(queued) = queued {
                     queued.info.control.promote();
+                    queued.info.gain.set(gain);
                     self.preparation.complete(token);
                     ready_output = Some((token, queued));
                 } else if let Some(stream) = preloaded {
@@ -224,6 +225,9 @@ impl PlaybackWorker {
             Command::SetEqualizer(settings) => {
                 // 共享状态 + 版本号：滤波器在下一个检查点重算系数。
                 self.output.eq.set(settings);
+            }
+            Command::SetGain(new_gain) => {
+                self.current.set_gain(new_gain);
             }
             Command::Seek(position) => {
                 self.next_track.cancel();

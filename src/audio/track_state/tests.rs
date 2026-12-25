@@ -1,4 +1,5 @@
 use super::*;
+use crate::audio::loudness_meter::LoudnessAccumulator;
 
 #[test]
 fn seek_keeps_resource_headers_proxy_and_temporary_cache_policy() {
@@ -41,6 +42,7 @@ fn seek_keeps_resource_headers_proxy_and_temporary_cache_policy() {
     assert_eq!(seek.url.mime_hint(), Some("audio/mp4"));
 }
 use crate::audio::error::StreamFailure;
+use crate::audio::output_track::GainHandle;
 use crate::audio::preparation_state::PreparationKind;
 use crate::audio::stream_cache::BufferProgress;
 use crate::audio::stream_control::StreamControl;
@@ -56,7 +58,8 @@ fn info(duration: Option<Duration>) -> TrackInfo {
         error: Arc::new(Mutex::new(None)),
         buffer: Arc::new(BufferProgress::new(25, Some(100))),
         control,
-        loudness: Arc::new(Mutex::new(Some((-12.0, 0.25)))),
+        loudness: LoudnessAccumulator::with_reading(-12.0, 0.25),
+        gain: GainHandle::new(0.5),
     }
 }
 
@@ -98,6 +101,7 @@ fn transition(id: u64, boundary: Duration) -> TrackTransition {
         boundary,
         loudness_db: -12.0,
         loudness_peak: 0.25,
+        loudness_blocks: 1,
     }
 }
 
@@ -133,7 +137,7 @@ fn new_play_detaches_previous_diagnostics_loudness_and_errors() {
         Duration::from_secs(5),
     );
     *old.error.lock().unwrap() = Some(FailureError::new(StreamFailure::Timeout, "old timeout"));
-    *old.loudness.lock().unwrap() = Some((-1.0, 0.9));
+    old.loudness.lock().unwrap().push_block(-1.0, 0.9);
     old.buffer.set_cached_bytes_for_test(100);
     let now = Instant::now();
     let mut preparation = PreparationState::default();
@@ -203,8 +207,8 @@ fn gapless_handoff_uses_next_source_clock_and_diagnostics_without_old_errors() {
         StreamFailure::Output,
         "old output failure",
     ));
-    let next_info = info(Some(Duration::from_secs(60)));
-    *next_info.loudness.lock().unwrap() = Some((-6.0, 0.5));
+    let mut next_info = info(Some(Duration::from_secs(60)));
+    next_info.loudness = LoudnessAccumulator::with_reading(-6.0, 0.5);
     track.accept_gapless(
         AutoTrack {
             transition: Transition::new(7, next_info.duration),
@@ -264,7 +268,7 @@ fn seek_after_gapless_keeps_occurrence_and_gain_but_replaces_decode_progress() {
 
 fn info_without_loudness() -> TrackInfo {
     let info = info(Some(Duration::from_secs(120)));
-    *info.loudness.lock().unwrap() = None;
+    *info.loudness.lock().unwrap() = LoudnessAccumulator::default();
     info
 }
 

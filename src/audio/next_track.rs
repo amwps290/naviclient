@@ -161,7 +161,14 @@ impl NextTrack {
         let Some(stream) = self.preloader.as_mut().and_then(Preloader::take_ready) else {
             return;
         };
-        let track = OutputTrack::new(stream, request.gain, channels, sample_rate, eq.clone());
+        let track = OutputTrack::new(
+            stream,
+            request.gain,
+            channels,
+            sample_rate,
+            eq.clone(),
+            Default::default(),
+        );
         self.armed = Some(AutoTrack {
             transition: request.transition.clone(),
             url: request.url.clone(),

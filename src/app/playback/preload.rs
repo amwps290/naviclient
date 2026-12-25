@@ -40,7 +40,12 @@ impl NavidromeApp {
         let song = self.state.queue.song(next.index).cloned().unwrap();
         self.ensure_scrobble_on_end();
         self.finish_listening_event(true);
-        self.cache_measured_loudness(event.loudness_db, event.loudness_peak);
+        self.cache_measured_loudness(
+            event.loudness_db,
+            event.loudness_peak,
+            event.loudness_blocks,
+            true,
+        );
         if self.state.playback_modes.shuffle
             && self.state.shuffle_history.restore_forward().is_none()
         {

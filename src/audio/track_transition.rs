@@ -11,6 +11,7 @@ pub struct TrackTransition {
     pub id: u64,
     pub loudness_db: f32,
     pub loudness_peak: f32,
+    pub loudness_blocks: u32,
     pub(super) boundary: Duration,
 }
 
@@ -70,13 +71,20 @@ impl Transition {
         if !matches!(*phase, Phase::Pending) {
             return false;
         }
-        let (loudness_db, loudness_peak) =
-            previous.lock().ok().and_then(|v| *v).unwrap_or_default();
+        let (loudness_db, loudness_peak, loudness_blocks) = previous
+            .lock()
+            .ok()
+            .map(|acc| {
+                let (db, peak) = acc.reading();
+                (db, peak, acc.measured_blocks())
+            })
+            .unwrap_or_default();
         *phase = Phase::Started(TrackTransition {
             id: self.id,
             boundary,
             loudness_db,
             loudness_peak,
+            loudness_blocks,
         });
         true
     }

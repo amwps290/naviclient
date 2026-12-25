@@ -1,10 +1,20 @@
 use super::*;
+use crate::audio::loudness_meter::LoudnessAccumulator;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::{mpsc, Barrier};
 use std::thread;
 
 fn reading(value: Option<(f32, f32)>) -> Loudness {
-    Arc::new(Mutex::new(value))
+    match value {
+        Some((db, peak)) => LoudnessAccumulator::with_reading(db, peak),
+        None => Arc::new(Mutex::new(LoudnessAccumulator::default())),
+    }
+}
+
+/// The reading the accumulator reports for `value`; single-block accumulators
+/// round-trip through the gating math, so expectations go through it too.
+fn reported(value: (f32, f32)) -> (f32, f32) {
+    reading(Some(value)).lock().unwrap().reading()
 }
 
 fn fingerprint(event: TrackTransition) -> (u64, Duration, u32, u32) {
@@ -43,17 +53,14 @@ fn pending_observations_do_not_consume_a_future_event_and_cancellation_is_perman
 
 #[test]
 fn started_metadata_is_immutable_and_remains_observable_after_cancellation_and_consumption() {
-    for values in [
-        (-8.0, 0.8),
-        (f32::NAN, f32::INFINITY),
-        (f32::NEG_INFINITY, -0.0),
-    ] {
+    for values in [(-8.0, 0.8), (-30.0, 0.05), (-0.5, 1.0)] {
         let previous = reading(Some(values));
         let transition = Transition::new(9, Some(Duration::from_secs(10)));
         let boundary = Duration::from_nanos(123_456_789);
         assert!(transition.start(boundary, &previous));
-        let expected = (9, boundary, values.0.to_bits(), values.1.to_bits());
-        *previous.lock().unwrap() = Some((-1.0, 0.1));
+        let reported = reported(values);
+        let expected = (9, boundary, reported.0.to_bits(), reported.1.to_bits());
+        previous.lock().unwrap().push_block(-1.0, 0.1);
         transition.cancel();
         assert!(!transition.pending());
         assert!(!transition.start(Duration::from_secs(99), &previous));

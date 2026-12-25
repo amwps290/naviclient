@@ -694,6 +694,7 @@ pub(super) fn infer_metadata_from_path(
         replay_gain_track_peak: None,
         replay_gain_album_gain: None,
         replay_gain_album_peak: None,
+        replay_gain: None,
     };
 
     WebDavTrack {

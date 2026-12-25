@@ -244,6 +244,43 @@ fn song_parses_replay_gain_fields_tolerantly() {
 }
 
 #[test]
+fn song_parses_nested_opensubsonic_replay_gain_object() {
+    let nested: Song = serde_json::from_str(
+        r#"{
+            "id": "s2", "title": "Nested",
+            "replayGain": {
+                "trackGain": -8.64,
+                "albumGain": -6.2,
+                "trackPeak": 1,
+                "albumPeak": "0.95"
+            }
+        }"#,
+    )
+    .expect("nested replayGain should deserialize");
+    assert_eq!(nested.track_gain_db(), Some(-8.64));
+    assert_eq!(nested.track_peak(), Some(1.0));
+    assert_eq!(nested.album_gain_db(), Some(-6.2));
+    assert_eq!(nested.album_peak(), Some(0.95));
+
+    let empty: Song = serde_json::from_str(r#"{"id": "s3", "title": "Empty", "replayGain": {}}"#)
+        .expect("empty replayGain object should deserialize");
+    assert_eq!(empty.track_gain_db(), None);
+    assert_eq!(empty.album_gain_db(), None);
+
+    // 扁平字段与嵌套对象同时存在时，扁平字段优先。
+    let both: Song = serde_json::from_str(
+        r#"{
+            "id": "s4", "title": "Both",
+            "replayGainTrackGain": -3.0,
+            "replayGain": { "trackGain": -8.0, "albumGain": -5.0 }
+        }"#,
+    )
+    .expect("mixed replayGain should deserialize");
+    assert_eq!(both.track_gain_db(), Some(-3.0));
+    assert_eq!(both.album_gain_db(), Some(-5.0));
+}
+
+#[test]
 fn volume_normalization_round_trips_through_config_json() {
     let config = Config {
         volume_normalization: VolumeNormalization::Album,

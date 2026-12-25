@@ -57,6 +57,8 @@ pub(super) enum Command {
     SetOutputDevice(Option<String>),
     /// 更新均衡器设置。
     SetEqualizer(EqSettings),
+    /// 热更新当前曲目的响度补偿增益。
+    SetGain(f32),
     Seek(Duration),
 }
 

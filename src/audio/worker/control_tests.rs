@@ -464,3 +464,41 @@ fn dropping_the_worker_releases_undelivered_preparation_and_the_published_handof
     assert!(handoff_control.check().is_err());
     assert!(handoff.lock().unwrap().is_none());
 }
+
+#[test]
+fn set_gain_updates_live_output_and_seek_preserves_gain_and_loudness_accumulator() {
+    let cache = TestCache::new();
+    let (mut worker, _tx, _source) = worker(&cache);
+    let token = begin(&mut worker, PreparationKind::Play);
+    worker.preparation.deliver(token, Ok(stream()));
+    let mut ready = None;
+    worker.poll_preparation(&mut ready);
+    let (ready_token, track) = ready.unwrap();
+    let original_loudness = track.info.loudness.clone();
+    let original_gain = track.info.gain.clone();
+    original_loudness.lock().unwrap().push_block(-14.0, 0.8);
+    worker.attach_output((ready_token, track));
+
+    // 热更新增益：正在播放的 GainHandle 与 TrackState.gain 同时更新。
+    worker.handle_command(Command::SetGain(0.5).into());
+    assert_eq!(worker.current.gain(), 0.5);
+    assert_eq!(original_gain.get(), 0.5);
+
+    // seek 重建流：沿用新增益，并且复用同一个响度累加器，避免只剩 seek 后半段。
+    let (seek_pos, _) = worker
+        .current
+        .prepare_seek(Duration::from_millis(250), worker.cache_dir.clone())
+        .unwrap();
+    let seek_token = worker
+        .preparation
+        .begin(PreparationKind::Seek, seek_pos, Instant::now());
+    worker.preparation.deliver(seek_token, Ok(stream()));
+    let mut seek_ready = None;
+    worker.poll_preparation(&mut seek_ready);
+    let (_, rebuilt) = seek_ready.unwrap();
+    assert_eq!(rebuilt.info.gain.get(), 0.5);
+    assert!(Arc::ptr_eq(&rebuilt.info.loudness, &original_loudness));
+    let (db, peak) = rebuilt.info.loudness.lock().unwrap().reading();
+    assert!((db - -14.0).abs() < 0.01);
+    assert_eq!(peak, 0.8);
+}

@@ -163,6 +163,8 @@ pub struct NavidromeApp {
     equalizer: EqualizerState,
     /// Consecutive 404/not-found skips in the current queue pass.
     consecutive_missing_skips: u8,
+    /// 最近一次中途落库响度时的 `(occurrence_id, measured_blocks)`，用于节流写盘。
+    loudness_checkpoint: Option<(crate::models::PlaybackId, u32)>,
     /// 专辑与流派分页请求编号；切服务器时保留以隔离迟到响应。
     album_page_requests: PageRequests,
     /// 媒体库请求编号；切服务器时保留以隔离迟到响应。

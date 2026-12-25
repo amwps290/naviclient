@@ -311,6 +311,7 @@ fn parse_audio_file(
         replay_gain_track_peak: rg_track_peak,
         replay_gain_album_gain: rg_album_gain,
         replay_gain_album_peak: rg_album_peak,
+        replay_gain: None,
     };
 
     Some(IndexedTrack {

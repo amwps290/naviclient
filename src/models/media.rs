@@ -111,7 +111,7 @@ pub struct Song {
     pub size: Option<i64>,
     #[serde(default)]
     pub path: Option<String>,
-    /// ReplayGain 曲目增益（dB）；Navidrome/Subsonic 可选字段，缺失时安全回退。
+    /// ReplayGain 曲目增益（dB）；扁平字段，兼容只发扁平键的服务器。
     #[serde(
         default,
         alias = "replayGainTrack",
@@ -128,6 +128,50 @@ pub struct Song {
     pub replay_gain_album_gain: Option<f32>,
     #[serde(default, deserialize_with = "deserialize_optional_f32")]
     pub replay_gain_album_peak: Option<f32>,
+    /// Navidrome 0.64+/OpenSubsonic 把响度作为嵌套对象下发：
+    /// `"replayGain": {"trackGain": -8.64, "albumGain": -8.64, ...}`。
+    /// 只认扁平键会让这份数据整个丢掉，回退成"没有任何标签"。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub replay_gain: Option<ReplayGainTags>,
+}
+
+/// OpenSubsonic 嵌套形式的 ReplayGain 元数据。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReplayGainTags {
+    #[serde(default, deserialize_with = "deserialize_optional_f32")]
+    pub track_gain: Option<f32>,
+    #[serde(default, deserialize_with = "deserialize_optional_f32")]
+    pub track_peak: Option<f32>,
+    #[serde(default, deserialize_with = "deserialize_optional_f32")]
+    pub album_gain: Option<f32>,
+    #[serde(default, deserialize_with = "deserialize_optional_f32")]
+    pub album_peak: Option<f32>,
+}
+
+impl Song {
+    /// 曲目增益：扁平键优先，其次嵌套对象。
+    pub fn track_gain_db(&self) -> Option<f32> {
+        self.replay_gain_track_gain
+            .or_else(|| self.replay_gain.and_then(|tags| tags.track_gain))
+            .filter(|gain| gain.is_finite())
+    }
+
+    pub fn track_peak(&self) -> Option<f32> {
+        self.replay_gain_track_peak
+            .or_else(|| self.replay_gain.and_then(|tags| tags.track_peak))
+    }
+
+    pub fn album_gain_db(&self) -> Option<f32> {
+        self.replay_gain_album_gain
+            .or_else(|| self.replay_gain.and_then(|tags| tags.album_gain))
+            .filter(|gain| gain.is_finite())
+    }
+
+    pub fn album_peak(&self) -> Option<f32> {
+        self.replay_gain_album_peak
+            .or_else(|| self.replay_gain.and_then(|tags| tags.album_peak))
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

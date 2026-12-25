@@ -101,6 +101,7 @@ impl NavidromeApp {
     }
 
     pub fn stop_playback(&mut self) {
+        self.cache_current_loudness();
         self.start_resolution.cancel();
         self.lyrics_ui.cancel();
         self.reconnect.cancel();

@@ -27,7 +27,12 @@ impl NavidromeApp {
                 self.freeze_next_preload();
                 self.ensure_scrobble_on_end();
                 self.finish_listening_event(true);
-                self.cache_measured_loudness(playback.loudness_db, playback.loudness_peak);
+                self.cache_measured_loudness(
+                    playback.loudness_db,
+                    playback.loudness_peak,
+                    playback.loudness_blocks,
+                    true,
+                );
             }
             if self.state.occurrence.claim_advance(resolving) && !self.play_next(true) {
                 self.maybe_start_auto_continue();

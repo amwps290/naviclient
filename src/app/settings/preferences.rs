@@ -224,6 +224,11 @@ impl NavidromeApp {
     ) {
         self.cancel_next_preload();
         self.config.volume_normalization = mode;
+        // 立即应用到正在播放的曲目，不再要求等下一首歌才能听到变化。
+        if let Some(song) = self.state.now_playing.as_ref() {
+            let gain = self.song_gain(song);
+            self.audio.set_gain(gain);
+        }
         if let Err(error) = config::save(&self.config) {
             self.notify_error(t!(
                 "Volume normalization save failed: %{error}",

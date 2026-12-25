@@ -133,6 +133,9 @@ impl NavidromeApp {
 
     pub(in crate::app) fn commit_playback_start(&mut self, mut start: PreparedStart) -> bool {
         self.freeze_next_preload();
+        if start.new_occurrence() {
+            self.cache_current_loudness();
+        }
         let source = start.source().clone();
         let changing_source = self
             .playback_source

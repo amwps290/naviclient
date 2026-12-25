@@ -2,6 +2,7 @@ use super::*;
 use crate::audio::decoder::PreparedStream;
 use crate::audio::device_output::{AudioOutput, DevicePlayback};
 use crate::audio::error::{FailureError, StreamFailure};
+use crate::audio::loudness_meter::LoudnessAccumulator;
 use crate::audio::preload::tests::{client, wait_for, wav, TestCache};
 use crate::audio::stream_cache::cache_paths;
 use crate::audio::stream_cache::BufferProgress;
@@ -47,6 +48,7 @@ pub(in crate::audio) fn track(
         stereo(),
         rate(48_000),
         crate::audio::eq::new_eq_handle(crate::models::EqSettings::default()),
+        Default::default(),
     )
 }
 
@@ -220,7 +222,7 @@ fn boundary_notification_masks_old_worker_snapshot_and_is_consumed_once() {
     };
     assert!(next.start(
         Duration::from_secs(180),
-        &Arc::new(Mutex::new(Some((-8.0, 0.8))))
+        &LoudnessAccumulator::with_reading(-8.0, 0.8)
     ));
     let snapshot = audio.state();
     assert!(snapshot.active && !snapshot.ended);
@@ -360,7 +362,8 @@ fn stopping_clears_the_previous_tracks_loudness_and_progress() {
     let mut engine = Engine::new();
     let output = engine.output.as_mut().unwrap();
     assert_eq!(output.find(|sample| *sample != 0.0), Some(0.25));
-    assert!(output.by_ref().take(8192).all(|sample| sample == 0.25));
+    // 48 kHz 立体声下一个分析块是 9600 样本，先喂满一整块才会发布读数。
+    assert!(output.by_ref().take(10_000).all(|sample| sample == 0.25));
     wait_for(|| engine.audio().state().loudness_peak > 0.0);
     engine.audio().stop();
     engine.pump_until(|state| !state.active);

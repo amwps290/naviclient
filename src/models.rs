@@ -15,6 +15,8 @@ pub(crate) mod source;
 pub use config::{Config, ServerProfile};
 pub use equalizer::{CustomEqPreset, EqSettings};
 pub use listening::{ListeningEvent, ListeningHistory};
+#[cfg(test)]
+pub use media::ReplayGainTags;
 pub use media::{
     Album, Artist, BilibiliPart, FavoriteKey, FavoriteKind, Favorites, FolderItem, FolderListing,
     Genre, LyricLine, LyricSegment, Lyrics, Playlist, SearchResults, Song, WordTimedLine,

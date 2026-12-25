@@ -116,6 +116,7 @@ impl PlaybackWorker {
                             self.output.device.channels,
                             self.output.device.sample_rate,
                             self.output.eq.clone(),
+                            self.current.loudness_handle().unwrap_or_default(),
                         ),
                     ));
                 }

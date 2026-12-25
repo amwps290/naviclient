@@ -69,6 +69,7 @@ impl NavidromeApp {
         self.maybe_preload_next();
         self.maybe_scrobble_current();
         self.poll_listening_history();
+        self.poll_loudness();
         self.maybe_notify_track_started();
         self.sync_tray_paused();
         changed |= self.poll_fullscreen(window, cx);

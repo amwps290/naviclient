@@ -70,10 +70,12 @@ pub struct PlaybackState {
     pub stall: Option<Duration>,
     /// Incremented after a seek completes, for system media-session notifications.
     pub seek_serial: u64,
-    /// 当前歌曲已测响度（RMS，dB），未测时为 0.0。
+    /// 当前歌曲已测响度（门限后 RMS，dB），未测时为 0.0。
     pub loudness_db: f32,
     /// 当前歌曲已测峰值（0..=1），未测时为 0.0。
     pub loudness_peak: f32,
+    /// 当前歌曲已分析的 100 ms 响度块数，用于判断读数覆盖度。
+    pub loudness_blocks: u32,
     /// 当前音频输出设备名；None 表示跟随系统默认。
     pub output_name: Option<String>,
     /// 输出设备实际采样率（诊断展示用）。
@@ -259,6 +261,13 @@ impl AudioHandle {
     pub fn set_equalizer(&self, settings: EqSettings) {
         if self.send(Command::SetEqualizer(settings)).is_err() {
             log::error!("failed to update equalizer: audio worker is unavailable");
+        }
+    }
+
+    /// 热更新当前曲目的响度补偿增益，切换标准化模式时立即生效。
+    pub fn set_gain(&self, gain: f32) {
+        if self.send(Command::SetGain(gain)).is_err() {
+            log::error!("failed to update track gain: audio worker is unavailable");
         }
     }
 

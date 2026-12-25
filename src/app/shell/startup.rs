@@ -324,6 +324,7 @@ impl NavidromeApp {
             eq_preset_name_input,
             equalizer: EqualizerState::default(),
             consecutive_missing_skips: 0,
+            loudness_checkpoint: None,
             album_page_requests: PageRequests::default(),
             library_requests: LibraryRequests::default(),
             server_removal: ServerRemovalState::default(),

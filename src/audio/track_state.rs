@@ -96,6 +96,30 @@ impl TrackState {
         Some((position, request))
     }
 
+    /// 当前曲目的响度累加器。
+    ///
+    /// seek 会重建输出源；把同一个累加器传下去，整首的读数才不会被
+    /// 截成 seek 之后的那一段（安静尾奏曾把整首算成 -34 dB）。
+    pub(super) fn loudness_handle(&self) -> Option<Loudness> {
+        self.loudness.clone()
+    }
+
+    /// 响度归一模式变化时立即更新当前曲目增益（同时写入 `source.gain`
+    /// 供后续 seek 沿用，并热更新正在出声的输出源）。
+    pub(super) fn set_gain(&mut self, gain: f32) {
+        let clamped = if gain.is_finite() {
+            gain.clamp(0.1, 4.0)
+        } else {
+            1.0
+        };
+        if let Some(source) = self.source.as_mut() {
+            source.gain = clamped;
+        }
+        if let Some(info) = &self.info {
+            info.gain.set(clamped);
+        }
+    }
+
     pub(super) fn accept_ready(&mut self, info: TrackInfo) {
         self.duration = info.duration;
         self.loudness = Some(info.loudness.clone());
@@ -200,11 +224,16 @@ impl TrackState {
             paused,
             self.info.as_ref().map(|info| info.control.idle()),
         );
-        let (loudness_db, loudness_peak) = self
+        let (loudness_db, loudness_peak, loudness_blocks) = self
             .loudness
             .as_ref()
-            .and_then(|loudness| *loudness.lock().ok()?)
-            .unwrap_or((0.0, 0.0));
+            .and_then(|loudness| {
+                loudness.lock().ok().map(|acc| {
+                    let (db, peak) = acc.reading();
+                    (db, peak, acc.measured_blocks())
+                })
+            })
+            .unwrap_or((0.0, 0.0, 0));
         TrackSnapshot {
             playback: PlaybackState {
                 position: self.duration.map_or(position, |limit| position.min(limit)),
@@ -222,6 +251,7 @@ impl TrackState {
                 stall,
                 loudness_db,
                 loudness_peak,
+                loudness_blocks,
                 ..Default::default()
             },
         }
@@ -258,6 +288,7 @@ impl TrackSnapshot {
         state.stall = snapshot.stall;
         state.loudness_db = snapshot.loudness_db;
         state.loudness_peak = snapshot.loudness_peak;
+        state.loudness_blocks = snapshot.loudness_blocks;
     }
 }
 

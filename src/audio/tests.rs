@@ -11,7 +11,7 @@ use rodio::{ChannelCount, Player, SampleRate, Source};
 use super::decoder::stream_ended_too_early;
 use super::error::{classify_anyhow, classify_io, failure_io, FailureError};
 use super::http_stream::{logical_playback_position, near_estimated_end, seek_target};
-use super::loudness_meter::LoudnessMeter;
+use super::loudness_meter::{Loudness, LoudnessMeter};
 use super::output::normalize_for_output;
 use super::stream_control::StreamControl;
 use super::transport::{Transport, WorkerCommand};
@@ -347,7 +347,7 @@ fn loudness_meter_reports_rms_and_peak() {
         }
     }
 
-    let shared = Arc::new(Mutex::new(None::<(f32, f32)>));
+    let shared = Loudness::default();
     // 振幅 0.5 的恒信号：RMS = 0.5 → ≈ -6.02 dB，峰值 = 0.5。
     let meter = LoudnessMeter::new(
         Constant {
@@ -359,7 +359,7 @@ fn loudness_meter_reports_rms_and_peak() {
     );
     // 排空迭代器，触发共享读数更新。
     let _: Vec<f32> = meter.collect();
-    let (rms_db, peak) = shared.lock().unwrap().expect("meter should have reported");
+    let (rms_db, peak) = shared.lock().unwrap().reading();
     assert!((rms_db - 20.0 * 0.5f32.log10()).abs() < 0.1);
     assert!((peak - 0.5).abs() < 0.001);
 }
