@@ -15,4 +15,5 @@ pub(in crate::app) mod mini_window_state;
 pub(in crate::app) mod now_playing;
 pub(in crate::app) mod overlay_lyrics;
 pub(in crate::app) mod progress;
+pub(in crate::app) mod seek;
 pub(in crate::app) mod word_lyrics;

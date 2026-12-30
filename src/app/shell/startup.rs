@@ -286,6 +286,7 @@ impl NavidromeApp {
             password_input,
             name_input,
             playback_slider: playback_slider.clone(),
+            seek_preview: Default::default(),
             volume_slider: volume_slider.clone(),
             volume: VolumeState::new(initial_volume),
             lyrics_scroll_handle: ScrollHandle::new(),
@@ -406,15 +407,7 @@ impl NavidromeApp {
         app._subscriptions.push(cx.subscribe(
             &playback_slider,
             |this, _, event: &SliderEvent, cx| {
-                let SliderEvent::Change(SliderValue::Single(value)) = event else {
-                    return;
-                };
-                this.cancel_next_preload();
-                let duration = this.playback_for_display().duration.unwrap_or_default();
-                if !duration.is_zero() {
-                    this.seek_playback(duration.mul_f32((*value / 100.0).clamp(0.0, 1.0)));
-                }
-                cx.notify();
+                this.handle_seek_slider(event, cx);
             },
         ));
         app._subscriptions.push(cx.subscribe(

@@ -41,21 +41,7 @@ impl Render for NavidromeApp {
             self.raw_now_playing_cover_palette(),
             std::time::Instant::now(),
         );
-        let progress = playback
-            .duration
-            .filter(|duration| !duration.is_zero())
-            .map(|duration| {
-                (playback.position.as_secs_f32() / duration.as_secs_f32() * 100.0).clamp(0.0, 100.0)
-            })
-            .unwrap_or_default();
-        self.playback_slider.update(cx, |slider, cx| {
-            let SliderValue::Single(current) = slider.value() else {
-                return;
-            };
-            if (current - progress).abs() > 0.5 {
-                slider.set_value(progress, window, cx);
-            }
-        });
+        self.sync_seek_slider(&playback, window, cx);
 
         if self.fullscreen.is_active() {
             return self.render_fullscreen_player(window, cx);

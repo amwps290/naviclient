@@ -101,6 +101,10 @@ JavaScript runtime.
   history, track notifications, Scrobble thresholds and retry confirmation wait
   for connected output and observed progress. Failed startup buffering creates
   no listening event or track notification.
+- Drag the progress bar to preview a time in the main, fullscreen or mini
+  player. Releasing seeks once; changing tracks during a drag cancels that
+  seek. Progress updates use elapsed time as well as a percentage threshold so
+  long recordings no longer wait tens of seconds between thumb movements.
 - Stall detection and recovery: when audio stops arriving (bad Wi-Fi, overloaded
   server, idle-timeout proxy) the player bar and mini player switch to a
   "Buffering Ns" state instead of looking frozen, and playback resumes from the

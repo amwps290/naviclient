@@ -27,16 +27,17 @@ impl NavidromeApp {
         cx: &Context<Self>,
     ) -> gpui_kit::AnyElement {
         let duration = playback.duration.unwrap_or_default();
+        let preview = self
+            .seek_preview
+            .position(self.state.occurrence.id(), duration);
+        let position = preview.unwrap_or(playback.position);
         let buffered_percent = if duration.is_zero() {
             0.0
         } else {
             (playback.buffered.as_secs_f32() / duration.as_secs_f32() * 100.0).clamp(0.0, 100.0)
         };
-        let duration_label = format_duration_or_remaining(
-            playback.position,
-            duration,
-            self.config.show_remaining_time,
-        );
+        let duration_label =
+            format_duration_or_remaining(position, duration, self.config.show_remaining_time);
         let duration_tooltip: SharedString = if self.config.show_remaining_time {
             t!("Show total duration")
         } else {
@@ -63,7 +64,8 @@ impl NavidromeApp {
                     .flex_none()
                     .min_w(px(40.0))
                     .text_right()
-                    .child(format_playback(playback.position)),
+                    .when(preview.is_some(), |this| this.text_color(accent))
+                    .child(format_playback(position)),
             )
             .child(
                 div()
@@ -84,6 +86,8 @@ impl NavidromeApp {
                     )
                     .child(
                         Slider::new(&self.playback_slider)
+                            .disabled(duration.is_zero() || self.state.occurrence.id().is_none())
+                            .accessibility_label(t!("Playback position"))
                             .w_full()
                             .bg(accent)
                             .text_color(accent)

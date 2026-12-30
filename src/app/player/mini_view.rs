@@ -31,10 +31,14 @@ impl NavidromeApp {
         let playback = self.playback_for_display();
         let is_playing = playback.active && !playback.paused;
         let duration = playback.duration.unwrap_or_default();
+        let preview = self
+            .seek_preview
+            .position(self.state.occurrence.id(), duration);
+        let position = preview.unwrap_or(playback.position);
         let progress = if duration.is_zero() {
             0.0
         } else {
-            (playback.position.as_secs_f32() / duration.as_secs_f32()).clamp(0.0, 1.0)
+            (position.as_secs_f32() / duration.as_secs_f32()).clamp(0.0, 1.0)
         };
 
         let cover = song
@@ -149,12 +153,13 @@ impl NavidromeApp {
         };
 
         // Wheel changes briefly replace both time and progress with volume.
-        let volume_flash = self.volume.mini_flash_visible(std::time::Instant::now());
+        let volume_flash =
+            preview.is_none() && self.volume.mini_flash_visible(std::time::Instant::now());
         let volume = self.volume.output_volume(self.config.volume);
         let time = if volume_flash {
             format!("{}%", (volume * 100.0).round() as u32)
         } else {
-            format_playback(playback.position)
+            format_playback(position)
         };
         let time_width = (time.len() as f32 * 5.6).max(26.0);
         let paddings = window_paddings(window);
@@ -302,7 +307,8 @@ impl NavidromeApp {
         // The shared slider's transport subscription handles seeking. A 14px
         // hit track tucked along the capsule's flat bottom owns clicks/drags
         // without overlapping the disc or inline transport buttons.
-        let seek_disabled = !has_track || duration.is_zero();
+        let seek_disabled =
+            !has_track || duration.is_zero() || self.state.occurrence.id().is_none();
         let bar_fraction = if volume_flash { volume } else { progress };
         let progress_line = mini_seek_control(
             &self.playback_slider,
@@ -496,6 +502,7 @@ fn mini_seek_control(
         .occlude()
         .child(
             BaseSlider::new(slider)
+                .accessibility_label(t!("Playback position"))
                 .disabled(disabled)
                 .size_full()
                 .child(

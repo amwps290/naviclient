@@ -351,7 +351,13 @@ impl NavidromeApp {
         }
         self.start_resolution.cancel();
         self.reconnect.cancel();
+        let occurrence = self.state.occurrence.id();
         self.cancel_next_preload();
+        // Cancelling a preload can itself accept a gapless handoff. The seek
+        // was calculated for the old track, never apply it to the new one.
+        if self.state.occurrence.id() != occurrence {
+            return;
+        }
         if playback.active {
             self.audio.seek(timeline.position);
         } else {

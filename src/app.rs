@@ -104,6 +104,7 @@ pub struct NavidromeApp {
     /// 当前服务器的显示名输入框（可选）。
     name_input: Entity<InputState>,
     playback_slider: Entity<SliderState>,
+    seek_preview: player::seek::SeekPreview,
     volume_slider: Entity<SliderState>,
     /// Volume interactions survive library/server state resets.
     volume: VolumeState,
