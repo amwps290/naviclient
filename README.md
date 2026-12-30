@@ -23,6 +23,9 @@ JavaScript runtime.
   address and account. Switching the browsing source keeps the current music
   and queue playing. Starting music from another source saves the outgoing
   session and commits the new queue after the audio command is accepted.
+  To favorite the playing track, browse its source first. The heart button and
+  the favorite shortcut (`Ctrl+L` by default) are available only when that
+  source supports song favorites. A delayed click cannot write to another source.
   Server state is fully isolated per entry:
   play queue and position, measured loudness, genre cache, and cover cache each
   get their own namespace, so two servers with colliding song/cover ids can
@@ -233,6 +236,9 @@ JavaScript runtime.
 - Create, rename, and delete Navidrome playlists; add songs or whole albums,
   save the current queue as a playlist, and move or remove individual entries.
   Duplicate tracks keep their order; shared playlists owned by others are read-only.
+- Local playlists can be reordered by dragging rows or using Move up/down in
+  the row menu. Clear column sorting first: click the sorted column until its
+  arrow disappears to return to the saved order.
 - Local search within playlist details and Bilibili favorite folders: type a
   title, artist or album, or an uploader/video/part/collection name for Bilibili.
   Search runs locally after the entire list has loaded, preserves original
@@ -518,7 +524,9 @@ names), log messages, or MPRIS protocol values such as `Playing`/`Paused`.
 Product positioning, capability boundaries, information architecture, and the
 ordered discovery roadmap are defined in [`PRODUCT_PLAN.md`](PRODUCT_PLAN.md).
 The checkbox-based engineering backlog and completion record remain in
-[`DEVELOPMENT_PLAN.md`](DEVELOPMENT_PLAN.md). Update the latter with the
+[`DEVELOPMENT_PLAN.md`](DEVELOPMENT_PLAN.md). See the [interaction and reliability
+tracker](docs/plans/optimization-tracker.md) for individual OPT tasks, acceptance
+criteria, and verification results. Update the development plan with the
 completion commit whenever a milestone is finished; product scope changes must
 be reflected in the former before implementation starts.
 
