@@ -390,7 +390,7 @@ impl NavidromeApp {
         {
             let total = songs.len();
             let index = *index;
-            let sorted = self.state.song_sort.is_sorted(SongScope::LocalPlaylist);
+            let can_move = self.state.reorderable_local_playlist_id() == Some(local_id.as_str());
             let up_id = local_id.clone();
             let down_id = local_id.clone();
             let rm_id = local_id.clone();
@@ -398,7 +398,7 @@ impl NavidromeApp {
                 .separator()
                 .item(
                     PopupMenuItem::new(t!("Move up"))
-                        .disabled(index == 0 || sorted)
+                        .disabled(index == 0 || !can_move)
                         .on_click(cx.listener(move |this, _, _, cx| {
                             if let Some(to) = index.checked_sub(1) {
                                 this.move_local_playlist_song(&up_id, index, to);
@@ -408,7 +408,7 @@ impl NavidromeApp {
                 )
                 .item(
                     PopupMenuItem::new(t!("Move down"))
-                        .disabled(index + 1 >= total || sorted)
+                        .disabled(index + 1 >= total || !can_move)
                         .on_click(cx.listener(move |this, _, _, cx| {
                             if index + 1 < total {
                                 this.move_local_playlist_song(&down_id, index, index + 1);

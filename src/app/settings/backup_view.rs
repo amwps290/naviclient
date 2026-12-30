@@ -806,8 +806,8 @@ impl NavidromeApp {
                     .as_ref()
                     .map(|p| p.id.clone())
                 {
-                    self.state.active_local_playlist =
-                        self.local_playlists.get(&active_id).cloned();
+                    self.state
+                        .set_active_local_playlist(self.local_playlists.get(&active_id).cloned());
                 }
             }
         }

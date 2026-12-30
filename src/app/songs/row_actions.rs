@@ -86,6 +86,7 @@ impl SongRowTarget {
 pub(in crate::app) struct SongDrag {
     pub(in crate::app) target: SongRowTarget,
     pub(in crate::app) label: SharedString,
+    pub(in crate::app) local_playlist_id: Option<String>,
 }
 
 impl NavidromeApp {
@@ -135,15 +136,10 @@ impl NavidromeApp {
                 cx.notify();
             }
             SongScope::LocalPlaylist => {
-                let Some(id) = self
-                    .state
-                    .active_local_playlist
-                    .as_ref()
-                    .map(|playlist| playlist.id.clone())
-                else {
+                let Some(id) = drag.local_playlist_id.as_deref() else {
                     return;
                 };
-                self.move_local_playlist_song(&id, from, to);
+                self.move_local_playlist_song(id, from, to);
                 cx.notify();
             }
             SongScope::PlaylistDetail => {

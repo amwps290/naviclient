@@ -113,7 +113,8 @@ impl NavidromeApp {
         };
         let row_group: SharedString = format!("song-row-{key}").into();
         let reorderable = match scope {
-            SongScope::Queue | SongScope::LocalPlaylist => true,
+            SongScope::Queue => true,
+            SongScope::LocalPlaylist => self.state.reorderable_local_playlist_id().is_some(),
             SongScope::PlaylistDetail => {
                 !self.state.playlists.search.filtered()
                     && !self.state.song_sort.is_sorted(scope)
@@ -161,6 +162,13 @@ impl NavidromeApp {
                 this.on_drag(
                     SongDrag {
                         target,
+                        local_playlist_id: if scope == SongScope::LocalPlaylist {
+                            self.state
+                                .reorderable_local_playlist_id()
+                                .map(str::to_owned)
+                        } else {
+                            None
+                        },
                         label: drag_label.clone(),
                     },
                     |drag, _, _, cx| {
@@ -354,9 +362,7 @@ impl NavidromeApp {
                                         })
                                         .when(!show_artist, |this| {
                                             this.child(self.song_album_link(
-                                                SharedString::from(format!(
-                                                    "song-row-album-{key}"
-                                                )),
+                                                SharedString::from(format!("song-row-album-{key}")),
                                                 album,
                                                 song,
                                                 cx,

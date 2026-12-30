@@ -8,7 +8,7 @@ use gpui_kit::component::menu::PopupMenuItem;
 use crate::app::prelude::*;
 use crate::app::widgets::detail_hero::DetailHero;
 use crate::app::widgets::shelf::cover_grid;
-use crate::local_playlists::LocalPlaylist;
+use crate::local_playlists::{LocalPlaylist, LocalPlaylistStore};
 
 #[derive(Default)]
 pub(in crate::app) struct LocalPlaylistUi {
@@ -41,6 +41,36 @@ pub(in crate::app) enum LocalPlaylistDialog {
     },
 }
 
+impl AppState {
+    // Visible indices are safe to persist as positions only in the original order.
+    pub(in crate::app) fn reorderable_local_playlist_id(&self) -> Option<&str> {
+        if self.song_sort.is_sorted(SongScope::LocalPlaylist) {
+            return None;
+        }
+        Some(&self.active_local_playlist.as_ref()?.id)
+    }
+
+    fn reorder_local_playlist(
+        &mut self,
+        store: &mut LocalPlaylistStore,
+        id: &str,
+        from: usize,
+        to: usize,
+    ) -> anyhow::Result<()> {
+        // Recheck both delayed menu commands and drops after sorting or switching lists.
+        if self.reorderable_local_playlist_id() == Some(id) {
+            self.set_active_local_playlist(Some(store.move_song(id, from, to)?));
+        }
+        Ok(())
+    }
+
+    pub(in crate::app) fn set_active_local_playlist(&mut self, playlist: Option<LocalPlaylist>) {
+        self.active_local_playlist = playlist;
+        // Rebuild any sorted projection against the new data, not the previous list.
+        self.clear_song_selection_for_scope(SongScope::LocalPlaylist);
+    }
+}
+
 impl NavidromeApp {
     pub(in crate::app) fn open_local_playlist(&mut self, id: &str) {
         self.record_nav_location(crate::app::shell::history::NavLocation::local_playlist(id));
@@ -49,8 +79,6 @@ impl NavidromeApp {
 
     pub(in crate::app) fn open_local_playlist_without_history(&mut self, id: &str) {
         self.clear_song_multi();
-        self.state
-            .clear_song_selection_for_scope(SongScope::LocalPlaylist);
         if let Some(playlist) = self.local_playlists.get(id).cloned() {
             for song in playlist.songs.iter().take(40) {
                 self.ensure_song_cover(song, false);
@@ -58,10 +86,10 @@ impl NavidromeApp {
             if let Some(cover_song) = playlist.cover_song() {
                 self.ensure_song_cover(cover_song, true);
             }
-            self.state.active_local_playlist = Some(playlist);
+            self.state.set_active_local_playlist(Some(playlist));
             self.state.navigate_to(View::LocalPlaylistDetail);
         } else {
-            self.state.active_local_playlist = None;
+            self.state.set_active_local_playlist(None);
             self.state.navigate_to(View::Playlists);
         }
     }
@@ -73,7 +101,8 @@ impl NavidromeApp {
             .as_ref()
             .is_some_and(|active| active.id == id)
         {
-            self.state.active_local_playlist = self.local_playlists.get(id).cloned();
+            self.state
+                .set_active_local_playlist(self.local_playlists.get(id).cloned());
             if self.state.active_local_playlist.is_none()
                 && self.state.view == View::LocalPlaylistDetail
             {
@@ -97,24 +126,20 @@ impl NavidromeApp {
     }
 
     pub(in crate::app) fn move_local_playlist_song(&mut self, id: &str, from: usize, to: usize) {
-        match self.local_playlists.move_song(id, from, to) {
-            Ok(_) => {
-                self.sync_active_local_playlist(id);
-            }
-            Err(error) => {
-                self.notify_error(t!(
-                    "Failed to update local playlist: %{error}",
-                    error = format!("{error:#}")
-                ));
-            }
+        if let Err(error) =
+            self.state
+                .reorder_local_playlist(&mut self.local_playlists, id, from, to)
+        {
+            self.notify_error(t!(
+                "Failed to update local playlist: %{error}",
+                error = format!("{error:#}")
+            ));
         }
     }
 
     pub(in crate::app) fn remove_local_playlist_song(&mut self, id: &str, index: usize) {
         match self.local_playlists.remove_song(id, index) {
             Ok(_) => {
-                self.state
-                    .clear_song_selection_for_scope(SongScope::LocalPlaylist);
                 self.sync_active_local_playlist(id);
             }
             Err(error) => {
@@ -1076,3 +1101,6 @@ fn sanitize_filename(name: &str) -> String {
         trimmed.to_string()
     }
 }
+
+#[cfg(test)]
+mod tests;
