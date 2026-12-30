@@ -246,20 +246,21 @@ impl NavidromeApp {
         cx: &Context<Self>,
     ) -> gpui_kit::AnyElement {
         let summary = self.state.selection_summary(scope);
-        let favorite_icon = if summary.all_favorited {
-            AppIcon::HeartFilled
-        } else {
-            AppIcon::Heart
-        };
-        let favorite_label = if summary.all_favorited {
-            t!("Unfavorite selected")
-        } else {
-            t!("Favorite selected")
-        };
         let selected_owner = self
             .state
             .selected_song_iter(scope)
             .all(|song| self.browsing_owns_song(song));
+        let all_favorited = selected_owner && summary.all_favorited;
+        let favorite_icon = if all_favorited {
+            AppIcon::HeartFilled
+        } else {
+            AppIcon::Heart
+        };
+        let favorite_label = if all_favorited {
+            t!("Unfavorite selected")
+        } else {
+            t!("Favorite selected")
+        };
         let capabilities = self
             .api
             .as_ref()

@@ -116,12 +116,7 @@ impl NavidromeApp {
         let serif = crate::typography::serif_font_family(cx);
         let radio_seed = song.clone();
         let radio_loading = self.song_radio_loading(&song.id);
-        let can_favorite = self.api.as_ref().is_some_and(|api| {
-            api.capabilities().favorite_write
-                && self
-                    .source_for_song(song)
-                    .is_some_and(|source| source.id() == api.id())
-        });
+        let can_favorite = self.favoritable_now_playing().is_some();
         let accent_color = self
             .now_playing_cover_palette()
             .map(|(_, accent)| {

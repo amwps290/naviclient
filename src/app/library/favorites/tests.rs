@@ -228,3 +228,48 @@ fn read_failures_preserve_snapshot_and_pending_changes() {
     state.complete_change(&change, Ok(()));
     assert!(state.is_starred(&key("new")));
 }
+
+#[test]
+fn player_favorites_never_use_another_sources_same_song_id() {
+    use crate::source::ProviderKind;
+    let a = SourceId::new(ProviderKind::OpenSubsonic, "a");
+    let b = SourceId::new(ProviderKind::OpenSubsonic, "b");
+    let mut state = AppState {
+        now_playing: Some(Song {
+            id: "shared".into(),
+            source: Some(a.clone()),
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    let captured = state
+        .favoritable_song(Some(&a))
+        .unwrap()
+        .media_key()
+        .unwrap();
+    state.reset_browsing();
+    load(
+        &mut state.favorites,
+        &mut LibraryRequests::default(),
+        favorites(&["shared"]),
+    );
+    assert!(state.favorites.is_starred(&key("shared")));
+    assert!(state.favoritable_song(Some(&b)).is_none());
+    assert!(!favorite_write_allowed(Some(&b), Some(&captured.source)));
+    assert!(favorite_write_allowed(Some(&a), Some(&captured.source)));
+    assert!(state.favoritable_song(None).is_none());
+    state.now_playing.as_mut().unwrap().source = None;
+    assert!(state.favoritable_song(Some(&b)).is_none());
+}
+
+#[test]
+fn favorite_writes_require_a_matching_provider_and_write_capability() {
+    use crate::source::ProviderKind;
+    let local = SourceId::new(ProviderKind::LocalFolder, "shared");
+    let dav = SourceId::new(ProviderKind::WebDav, "shared");
+    let video = SourceId::new(ProviderKind::Bilibili, "shared");
+    assert!(favorite_write_allowed(Some(&local), Some(&local)));
+    assert!(!favorite_write_allowed(Some(&local), Some(&dav)));
+    assert!(!favorite_write_allowed(Some(&video), Some(&video)));
+    assert!(!favorite_write_allowed(None, None));
+}

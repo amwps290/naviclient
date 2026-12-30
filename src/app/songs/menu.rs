@@ -300,30 +300,10 @@ impl NavidromeApp {
                         }
                     })),
             );
-            let key = FavoriteKey::new(FavoriteKind::Song, &song.id);
-            let label = if self.state.favorites.is_starred(&key) {
-                t!("Remove from favorites")
-            } else {
-                t!("Add to favorites")
-            };
-            let favorite_song = song.clone();
-            menu = menu.item(
-                PopupMenuItem::new(label)
-                    .disabled(
-                        self.state.favorites.is_pending(&key)
-                            || !browsing_owner
-                            || !capabilities.favorite_write,
-                    )
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        if this.browsing_owns_song(&favorite_song) {
-                            this.toggle_favorite(FavoriteKey::new(
-                                FavoriteKind::Song,
-                                &favorite_song.id,
-                            ));
-                        }
-                        cx.notify();
-                    })),
-            );
+            if browsing_owner && capabilities.favorite_write {
+                let key = FavoriteKey::new(FavoriteKind::Song, &song.id);
+                menu = menu.item(self.favorite_menu_item(key, cx));
+            }
             // 与行内可点击的艺术家/专辑名一致：菜单也提供导航入口，
             // 缺少服务器 id（如整理过的杂项曲库）时禁用。
             let song_for_artist = song.clone();

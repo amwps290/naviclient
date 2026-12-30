@@ -176,11 +176,12 @@ impl NavidromeApp {
                 self.execute_playback_shortcut(shortcut, window, cx);
             }
             ShortcutAction::ToggleFavorite => {
-                if let Some(song) = self.state.now_playing.clone() {
-                    if song.bilibili_part.is_none() {
-                        self.toggle_favorite(FavoriteKey::new(FavoriteKind::Song, song.id));
-                        cx.notify();
-                    }
+                if let Some(target) = self.favoritable_now_playing().and_then(Song::media_key) {
+                    self.toggle_favorite(
+                        Some(&target.source),
+                        FavoriteKey::new(FavoriteKind::Song, target.remote_id),
+                    );
+                    cx.notify();
                 }
             }
             ShortcutAction::ToggleShuffle => {

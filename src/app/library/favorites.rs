@@ -2,6 +2,13 @@
 
 use super::requests::{LibraryLoad, LibraryRequest, LibraryRequests};
 use crate::app::prelude::*;
+use crate::source::SourceId;
+
+// Favorite keys and the optimistic index belong to the browsing source only.
+// Never infer a playback owner from a bare song id, even for a delayed click.
+fn favorite_write_allowed(browsing: Option<&SourceId>, owner: Option<&SourceId>) -> bool {
+    browsing.is_some_and(|id| Some(id) == owner && id.provider.capabilities().favorite_write)
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct FavoriteChange {
@@ -121,6 +128,14 @@ impl FavoritesState {
     }
 }
 
+impl AppState {
+    fn favoritable_song(&self, browsing: Option<&SourceId>) -> Option<&Song> {
+        self.now_playing.as_ref().filter(|song| {
+            song.bilibili_part.is_none() && favorite_write_allowed(browsing, song.source.as_ref())
+        })
+    }
+}
+
 impl NavidromeApp {
     pub(in crate::app) fn load_favorites(&mut self) {
         let Some(api) = self
@@ -138,11 +153,17 @@ impl NavidromeApp {
         });
     }
 
-    pub(in crate::app) fn toggle_favorite(&mut self, key: FavoriteKey) {
+    pub(in crate::app) fn favoritable_now_playing(&self) -> Option<&Song> {
+        self.state
+            .favoritable_song(self.api.as_ref().map(MusicSource::id))
+    }
+
+    pub(in crate::app) fn toggle_favorite(&mut self, owner: Option<&SourceId>, key: FavoriteKey) {
         let Some(api) = self
             .api
-            .clone()
-            .filter(|api| api.capabilities().favorite_write)
+            .as_ref()
+            .filter(|api| favorite_write_allowed(Some(api.id()), owner))
+            .cloned()
         else {
             return;
         };

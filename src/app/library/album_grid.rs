@@ -299,12 +299,6 @@ impl NavidromeApp {
                         let next = album.clone();
                         let append = album.clone();
                         let key = FavoriteKey::new(FavoriteKind::Album, &album.id);
-                        let fav_label = if this.state.favorites.is_starred(&key) {
-                            t!("Remove from favorites")
-                        } else {
-                            t!("Add to favorites")
-                        };
-                        let fav_id = album.id.clone();
                         let mut menu = menu
                             .item(PopupMenuItem::new(t!("Play album")).on_click(cx.listener(
                                 move |this, _, _, cx| {
@@ -328,17 +322,7 @@ impl NavidromeApp {
                                 },
                             )))
                             .separator()
-                            .item(
-                                PopupMenuItem::new(fav_label)
-                                    .disabled(this.state.favorites.is_pending(&key))
-                                    .on_click(cx.listener(move |this, _, _, cx| {
-                                        this.toggle_favorite(FavoriteKey::new(
-                                            FavoriteKind::Album,
-                                            &fav_id,
-                                        ));
-                                        cx.notify();
-                                    })),
-                            );
+                            .item(this.favorite_menu_item(key, cx));
                         if let Some(artist_id) = album.artist_id.clone().filter(|id| !id.is_empty())
                         {
                             let artist = Artist {

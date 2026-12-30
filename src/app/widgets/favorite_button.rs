@@ -1,8 +1,28 @@
 //! Shared favorite toggle button for songs, artists and albums.
 
 use crate::app::prelude::*;
+use gpui_kit::component::menu::PopupMenuItem;
 
 impl NavidromeApp {
+    pub(in crate::app) fn favorite_menu_item(
+        &self,
+        key: FavoriteKey,
+        cx: &Context<Self>,
+    ) -> PopupMenuItem {
+        let owner = self.api.as_ref().map(|api| api.id().clone());
+        let label = if self.state.favorites.is_starred(&key) {
+            t!("Remove from favorites")
+        } else {
+            t!("Add to favorites")
+        };
+        PopupMenuItem::new(label)
+            .disabled(self.state.favorites.is_pending(&key))
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.toggle_favorite(owner.as_ref(), key.clone());
+                cx.notify();
+            }))
+    }
+
     pub(in crate::app) fn favorite_button(
         &self,
         kind: FavoriteKind,
@@ -19,6 +39,7 @@ impl NavidromeApp {
         size: f32,
         cx: &Context<Self>,
     ) -> Button {
+        let owner = self.api.as_ref().map(|api| api.id().clone());
         let key = FavoriteKey::new(kind, id);
         let starred = self.state.favorites.is_starred(&key);
         let pending = self.state.favorites.is_pending(&key);
@@ -85,7 +106,7 @@ impl NavidromeApp {
                 palette(cx).text_secondary
             })
             .on_click(cx.listener(move |this, _, _, cx| {
-                this.toggle_favorite(key.clone());
+                this.toggle_favorite(owner.as_ref(), key.clone());
                 cx.notify();
             }))
     }

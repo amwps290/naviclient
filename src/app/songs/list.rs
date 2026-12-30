@@ -411,10 +411,11 @@ impl NavidromeApp {
             .filter(|song| self.browsing_owns_song(song))
             .map(|song| FavoriteKey::new(FavoriteKind::Song, &song.id))
             .collect();
+        let owner = self.api.as_ref().map(|api| api.id().clone());
         let remove = keys.iter().all(|key| self.state.favorites.is_starred(key));
         for key in keys {
             if self.state.favorites.is_starred(&key) == remove {
-                self.toggle_favorite(key);
+                self.toggle_favorite(owner.as_ref(), key);
             }
         }
     }

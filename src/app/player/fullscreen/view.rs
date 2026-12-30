@@ -268,14 +268,7 @@ impl NavidromeApp {
             .map(|song| song.artist.clone())
             .unwrap_or_else(|| t!("Choose a song from your library.").to_string());
         let serif = crate::typography::serif_font_family(cx);
-        let can_favorite = song.is_some_and(|song| {
-            self.api.as_ref().is_some_and(|api| {
-                api.capabilities().favorite_write
-                    && self
-                        .source_for_song(song)
-                        .is_some_and(|source| source.id() == api.id())
-            })
-        });
+        let can_favorite = self.favoritable_now_playing().is_some();
         let halo_color = self
             .now_playing_cover_palette()
             .map(|(_, accent)| hsla(accent.h, accent.s.min(0.45), 0.55, 0.16))

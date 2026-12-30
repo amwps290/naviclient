@@ -250,12 +250,6 @@ impl NavidromeApp {
                         let play = artist.clone();
                         let open = artist.clone();
                         let key = FavoriteKey::new(FavoriteKind::Artist, &artist.id);
-                        let fav_label = if this.state.favorites.is_starred(&key) {
-                            t!("Remove from favorites")
-                        } else {
-                            t!("Add to favorites")
-                        };
-                        let fav_id = artist.id.clone();
                         menu.item(PopupMenuItem::new(t!("Play all")).on_click(cx.listener(
                             move |this, _, _, cx| {
                                 this.play_artist(play.clone());
@@ -269,17 +263,7 @@ impl NavidromeApp {
                             },
                         )))
                         .separator()
-                        .item(
-                            PopupMenuItem::new(fav_label)
-                                .disabled(this.state.favorites.is_pending(&key))
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    this.toggle_favorite(FavoriteKey::new(
-                                        FavoriteKind::Artist,
-                                        &fav_id,
-                                    ));
-                                    cx.notify();
-                                })),
-                        )
+                        .item(this.favorite_menu_item(key, cx))
                     })
                     .expect("app owns artist menu")
             })

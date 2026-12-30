@@ -377,31 +377,9 @@ impl NavidromeApp {
                                     this.cycle_repeat(cx);
                                 },
                             )));
-                        if let Some(song) = this.state.now_playing.clone() {
-                            let can_fav = this.browsing_owns_song(&song)
-                                && this
-                                    .api
-                                    .as_ref()
-                                    .is_some_and(|api| api.capabilities().favorite_write);
-                            if can_fav {
-                                let key = FavoriteKey::new(FavoriteKind::Song, &song.id);
-                                let label = if this.state.favorites.is_starred(&key) {
-                                    t!("Remove from favorites")
-                                } else {
-                                    t!("Add to favorites")
-                                };
-                                menu = menu.separator().item(
-                                    PopupMenuItem::new(label)
-                                        .disabled(this.state.favorites.is_pending(&key))
-                                        .on_click(cx.listener(move |this, _, _, cx| {
-                                            this.toggle_favorite(FavoriteKey::new(
-                                                FavoriteKind::Song,
-                                                &song.id,
-                                            ));
-                                            cx.notify();
-                                        })),
-                                );
-                            }
+                        if let Some(song) = this.favoritable_now_playing() {
+                            let key = FavoriteKey::new(FavoriteKind::Song, &song.id);
+                            menu = menu.separator().item(this.favorite_menu_item(key, cx));
                         }
                         menu.separator()
                             .item(

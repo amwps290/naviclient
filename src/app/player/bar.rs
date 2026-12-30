@@ -238,7 +238,7 @@ impl NavidromeApp {
                     )
                     .child(self.render_eq_popover(cx)),
             )
-            .when_some(self.state.now_playing.as_ref(), |this, song| {
+            .when_some(self.favoritable_now_playing(), |this, song| {
                 this.child(self.favorite_button_sized(
                     FavoriteKind::Song,
                     &song.id,
@@ -325,30 +325,10 @@ impl NavidromeApp {
                         }
                     })),
             );
-            let key = FavoriteKey::new(FavoriteKind::Song, &song.id);
-            let fav_label = if self.state.favorites.is_starred(&key) {
-                t!("Remove from favorites")
-            } else {
-                t!("Add to favorites")
-            };
-            let fav_song = song.clone();
-            menu = menu.item(
-                PopupMenuItem::new(fav_label)
-                    .disabled(
-                        self.state.favorites.is_pending(&key)
-                            || !browsing_owner
-                            || !capabilities.favorite_write,
-                    )
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        if this.browsing_owns_song(&fav_song) {
-                            this.toggle_favorite(FavoriteKey::new(
-                                FavoriteKind::Song,
-                                &fav_song.id,
-                            ));
-                        }
-                        cx.notify();
-                    })),
-            );
+            if let Some(current) = self.favoritable_now_playing() {
+                let key = FavoriteKey::new(FavoriteKind::Song, &current.id);
+                menu = menu.item(self.favorite_menu_item(key, cx));
+            }
             let song_for_artist = song.clone();
             let artist_available =
                 browsing_owner && capabilities.library && artist_for_song(&song).is_some();
