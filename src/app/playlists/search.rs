@@ -172,7 +172,7 @@ impl NavidromeApp {
         cx: &mut Context<Self>,
     ) {
         self.state.playlists.search.expanded = true;
-        self.state.queue_drawer_open = false;
+        self.state.close_queue_drawer();
         self.playlist_search_input
             .update(cx, |input, cx| input.focus(window, cx));
         cx.notify();

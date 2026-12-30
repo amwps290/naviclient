@@ -17,9 +17,12 @@ pub(in crate::app) struct SongMenuContext {
 enum SongMenuSource {
     Queue(QueueEntryId),
     Library {
+        // Playback uses the visible row, edits use the original playlist index.
+        scope: SongScope,
+        visible_index: usize,
         songs: Arc<Vec<Song>>,
         index: usize,
-        playlist: Option<Playlist>,
+        playlist: Option<Box<Playlist>>,
         playlist_target: Option<PlaylistMenuTarget>,
         local_playlist_id: Option<String>,
     },
@@ -58,11 +61,46 @@ impl SongMenuSource {
     }
 
     fn can_play(&self, state: &AppState) -> bool {
+        self.playback_row(state).is_some()
+    }
+
+    /// Validate a delayed click against the live projection before handing it
+    /// to the same playback planner as a row click or Enter. Never turn a
+    /// preview into a complete playlist, or retarget a duplicate after sorting.
+    fn playback_row(&self, state: &AppState) -> Option<(SongScope, usize)> {
         match self {
-            Self::Queue(entry) => queue_menu_index(&state.queue, *entry).is_some(),
+            Self::Queue(entry) => Some((SongScope::Queue, queue_menu_index(&state.queue, *entry)?)),
             Self::Library {
-                playlist_target, ..
-            } => playlist_target.is_none_or(|target| target.can_play(state)),
+                scope,
+                visible_index,
+                songs,
+                index,
+                playlist_target,
+                local_playlist_id,
+                ..
+            } => {
+                if !state.song_scope_ready(*scope)
+                    || playlist_target.is_some_and(|target| !target.can_play(state))
+                    || local_playlist_id.as_ref().is_some_and(|id| {
+                        state
+                            .active_local_playlist
+                            .as_ref()
+                            .is_none_or(|playlist| &playlist.id != id)
+                    })
+                {
+                    return None;
+                }
+                let rows = state.songs_for_scope(*scope)?;
+                if matches!(scope, SongScope::PlaylistDetail | SongScope::LocalPlaylist)
+                    && rows.original_index(*visible_index)? != *index
+                {
+                    return None;
+                }
+                let before = songs.get(*index)?;
+                let now = rows.get(*visible_index)?;
+                (before.source == now.source && before.id == now.id && before.title == now.title)
+                    .then_some((*scope, *visible_index))
+            }
         }
     }
 }
@@ -82,6 +120,8 @@ impl SongMenuContext {
             SongMenuSource::Queue(state.queue.entry_id(index)?)
         } else {
             SongMenuSource::Library {
+                scope,
+                visible_index: index,
                 // Preview menus can operate on the captured song, but never
                 // freeze a partial list into a future "play all" action.
                 songs: Arc::new(if !complete {
@@ -102,7 +142,7 @@ impl SongMenuContext {
                     index
                 },
                 playlist: (scope == SongScope::PlaylistDetail)
-                    .then(|| state.playlists.playlist().cloned())
+                    .then(|| state.playlists.playlist().cloned().map(Box::new))
                     .flatten(),
                 playlist_target: (scope == SongScope::PlaylistDetail).then_some(
                     PlaylistMenuTarget {
@@ -156,37 +196,8 @@ impl NavidromeApp {
             PopupMenuItem::new(t!("Play now"))
                 .disabled(!playback_allowed)
                 .on_click(cx.listener(move |this, _, _, cx| {
-                    if !play.can_play(&this.state) {
-                        return;
-                    }
-                    match &play {
-                        SongMenuSource::Queue(entry) => {
-                            if let Some(index) = queue_menu_index(&this.state.queue, *entry) {
-                                this.play_song_at_scope(SongScope::Queue, index);
-                            }
-                        }
-                        SongMenuSource::Library {
-                            songs,
-                            index,
-                            playlist,
-                            local_playlist_id,
-                            ..
-                        } => {
-                            let origin = if playlist.is_some() || local_playlist_id.is_some() {
-                                QueueOrigin::Playlist
-                            } else {
-                                QueueOrigin::Manual
-                            };
-                            if local_playlist_id.is_some() {
-                                this.replace_queue_and_play_mixed(
-                                    songs.as_ref().clone(),
-                                    *index,
-                                    origin,
-                                );
-                            } else {
-                                this.replace_queue_and_play(songs.as_ref().clone(), *index, origin);
-                            }
-                        }
+                    if let Some((scope, index)) = play.playback_row(&this.state) {
+                        this.activate_song_row(scope, index);
                     }
                     cx.notify();
                 })),

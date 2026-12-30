@@ -5,6 +5,7 @@ pub(in crate::app) mod history;
 pub(in crate::app) mod layout;
 pub(in crate::app) mod messages;
 pub(in crate::app) mod navigation;
+pub(in crate::app) mod overlays;
 pub(in crate::app) mod polling;
 pub(in crate::app) mod redraw;
 pub(in crate::app) mod render;

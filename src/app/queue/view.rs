@@ -26,6 +26,7 @@ impl NavidromeApp {
         let drawer = raised_surface(
             v_flex()
                 .id("queue-drawer")
+                .track_focus(&self.drawer_focus.handle)
                 .relative()
                 .w(px(width))
                 .h_full()
@@ -95,8 +96,7 @@ impl NavidromeApp {
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, _, _, cx| {
-                    this.state.queue_drawer_open = false;
-                    this.clear_song_multi();
+                    this.state.close_queue_drawer();
                     cx.notify();
                 }),
             )
@@ -151,8 +151,7 @@ impl NavidromeApp {
                             .into_iter()
                             .map(|choice| {
                                 let handler = cx.listener(move |this, _, _, cx| {
-                                    this.state.queue_drawer_tab = choice;
-                                    this.clear_song_multi();
+                                    this.state.select_drawer_tab(choice);
                                     cx.notify();
                                 });
                                 SegmentedItem {
@@ -207,8 +206,7 @@ impl NavidromeApp {
                                 )
                                 .on_click(cx.listener(
                                     |this, _, _, cx| {
-                                        this.state.queue_drawer_open = false;
-                                        this.clear_song_multi();
+                                        this.state.close_queue_drawer();
                                         cx.notify();
                                     },
                                 )),

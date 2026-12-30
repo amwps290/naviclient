@@ -65,7 +65,8 @@ impl NavidromeApp {
             self.exit_mini_mode(window, cx);
         }
         self.state.settings.close();
-        self.state.queue_drawer_open = false;
+        self.state.close_queue_drawer();
+        self.sync_shell_overlays(window, cx);
         self.lyrics_ui.cancel();
         self.fullscreen.previous_focus = window.focused(cx);
         self.fullscreen.translated = self.config.show_lyrics_translation;

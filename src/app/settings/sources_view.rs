@@ -555,10 +555,11 @@ impl NavidromeApp {
             );
         }
         menu.separator().item(
-            PopupMenuItem::new(t!("Manage proxies…")).on_click(cx.listener(|this, _, _, cx| {
-                this.state.settings.section = SettingsSection::Proxies;
-                cx.notify();
-            })),
+            PopupMenuItem::new(t!("Manage proxies…")).on_click(cx.listener(
+                |this, _, window, cx| {
+                    this.select_settings_section(SettingsSection::Proxies, window, cx);
+                },
+            )),
         )
     }
 

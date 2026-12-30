@@ -3,7 +3,42 @@
 use super::history::{NavEntry, NavLocation};
 use crate::app::prelude::*;
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(in crate::app) enum BackIntent {
+    Back,
+    Escape,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum SearchTarget {
+    Settings,
+    Playlist,
+    FavoriteFolders,
+    Global,
+}
+
 impl AppState {
+    fn shortcut_search_target(&self, bilibili: bool) -> SearchTarget {
+        match (self.settings.open, self.view) {
+            (true, _) => SearchTarget::Settings,
+            (_, View::PlaylistDetail) => SearchTarget::Playlist,
+            (_, View::Playlists) if bilibili => SearchTarget::FavoriteFolders,
+            _ => SearchTarget::Global,
+        }
+    }
+
+    /// A fresh visit records the previous offset; a restored history entry
+    /// already owns its position and must not clear the forward stack.
+    fn enter_top_level(&mut self, view: View, previous_scroll: Option<f32>) {
+        if let (Some(y), Some(location)) = (previous_scroll, top_level_nav_location(view)) {
+            self.nav_history.push(location, y);
+        }
+        if view == View::Search {
+            self.close_queue_drawer();
+        }
+        self.navigate_to(view);
+    }
+
     /// Change the browsing page without dismissing the queue or its selection.
     pub(in crate::app) fn navigate_to(&mut self, view: View) {
         self.settings.close();
@@ -23,21 +58,52 @@ impl AppState {
         self.lyrics.reset_follow();
     }
 
-    /// Called only after shortcut recording and input/dialog/menu focus guards.
-    /// Escape dismisses one layer, keeping the underlying browsing context.
-    pub(in crate::app) fn close_top_overlay(&mut self) {
-        if self.song_selection.multi().is_some() {
+    pub(in crate::app) fn can_go_back(&self) -> bool {
+        self.settings.open
+            || self.queue_drawer_open
+            || self.view == View::NowPlaying
+            || self.nav_history.can_go_back()
+            || self.view.detail_parent().is_some()
+    }
+
+    pub(in crate::app) fn can_go_forward(&self) -> bool {
+        !self.settings.open
+            && !self.queue_drawer_open
+            && self.view != View::NowPlaying
+            && self.nav_history.can_go_forward()
+    }
+
+    /// Back and Escape unwind one layer. Only Escape clears a selection first,
+    /// and it never walks history on an ordinary top-level page. A returned
+    /// entry needs the app's loader and scroll restoration, not another push.
+    pub(in crate::app) fn step_back(
+        &mut self,
+        intent: BackIntent,
+        scroll_y: f32,
+    ) -> Option<NavEntry> {
+        if intent == BackIntent::Escape && self.song_selection.multi().is_some() {
             self.song_selection.clear_multi();
         } else if self.settings.open {
             self.settings.close();
         } else if self.queue_drawer_open {
-            self.queue_drawer_open = false;
-            self.song_selection.clear_multi();
+            self.close_queue_drawer();
         } else if self.view == View::NowPlaying {
             self.leave_now_playing();
-        } else if let Some(parent) = self.view.detail_parent() {
+        } else if intent == BackIntent::Back || self.view.detail_parent().is_some() {
+            if let Some(entry) = self.nav_history.go_back(scroll_y) {
+                return Some(entry);
+            }
+            // Directly opened details have no recorded caller.
+            let parent = self.view.detail_parent()?;
+            let location = top_level_nav_location(parent)?;
+            self.nav_history.push(location.clone(), scroll_y);
             self.view = parent;
+            return Some(NavEntry {
+                location,
+                scroll_y: 0.0,
+            });
         }
+        None
     }
 }
 
@@ -67,17 +133,11 @@ impl NavidromeApp {
         } else {
             view
         };
-        if let Some(location) = top_level_nav_location(view) {
-            self.record_nav_location(location);
-        }
-        self.enter_top_level_view(view);
+        self.enter_top_level_view(view, Some(self.current_scroll_y()));
     }
 
-    fn enter_top_level_view(&mut self, view: View) {
-        if self.browsing_bilibili() && view == View::Search {
-            self.state.queue_drawer_open = false;
-        }
-        self.state.navigate_to(view);
+    fn enter_top_level_view(&mut self, view: View, previous_scroll: Option<f32>) {
+        self.state.enter_top_level(view, previous_scroll);
         match view {
             View::Artists if self.state.artists.is_empty() => self.load_artists(),
             View::Albums if self.state.albums.is_empty() => self.load_albums(),
@@ -100,35 +160,86 @@ impl NavidromeApp {
         }
     }
 
-    pub(in crate::app) fn navigate_back(&mut self) -> bool {
-        let scroll_y = self.current_scroll_y();
-        let Some(entry) = self.state.nav_history.go_back(scroll_y) else {
-            return false;
-        };
-        self.restore_nav_entry(entry);
-        true
+    pub(in crate::app) fn navigate_back(
+        &mut self,
+        intent: BackIntent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(entry) = self.state.step_back(intent, self.current_scroll_y()) {
+            if window.has_focused_input(cx) {
+                window.blur(cx);
+            }
+            self.restore_nav_entry(entry);
+        }
+        cx.notify();
     }
 
-    pub(in crate::app) fn navigate_forward(&mut self) -> bool {
-        let scroll_y = self.current_scroll_y();
-        let Some(entry) = self.state.nav_history.go_forward(scroll_y) else {
-            return false;
-        };
-        self.restore_nav_entry(entry);
-        true
+    pub(in crate::app) fn navigate_forward(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.state.can_go_forward() {
+            return;
+        }
+        if let Some(entry) = self.state.nav_history.go_forward(self.current_scroll_y()) {
+            if window.has_focused_input(cx) {
+                window.blur(cx);
+            }
+            self.restore_nav_entry(entry);
+            cx.notify();
+        }
+    }
+
+    /// Both sidebar densities and the global search shortcut record history
+    /// before focusing the correct provider's search field.
+    pub(super) fn activate_sidebar(
+        &mut self,
+        view: View,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.navigate_to(view);
+        if view == View::Search {
+            self.content_scroll_handle.set_offset(point(px(0.), px(0.)));
+            let input = if self.browsing_bilibili() {
+                &self.bilibili_search_input
+            } else {
+                &self.search_input
+            };
+            input.update(cx, |input, cx| input.focus(window, cx));
+        } else if window.has_focused_input(cx) {
+            window.blur(cx);
+        }
+        cx.notify();
+    }
+
+    pub(in crate::app) fn focus_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.exit_fullscreen_player(window, cx);
+        self.exit_mini_mode(window, cx);
+        match self.state.shortcut_search_target(self.browsing_bilibili()) {
+            SearchTarget::Settings => self
+                .settings_search_input
+                .update(cx, |input, cx| input.focus(window, cx)),
+            SearchTarget::Playlist => self.focus_playlist_search(window, cx),
+            SearchTarget::FavoriteFolders => {
+                self.state.close_queue_drawer();
+                self.bilibili_folder_search
+                    .update(cx, |input, cx| input.focus(window, cx));
+                cx.notify();
+            }
+            SearchTarget::Global => self.activate_sidebar(View::Search, window, cx),
+        }
     }
 
     fn restore_nav_entry(&mut self, entry: NavEntry) {
         match entry.location {
-            NavLocation::Home => self.enter_top_level_view(View::Home),
-            NavLocation::Favorites => self.enter_top_level_view(View::Favorites),
-            NavLocation::Artists => self.enter_top_level_view(View::Artists),
-            NavLocation::Albums => self.enter_top_level_view(View::Albums),
-            NavLocation::Genres => self.enter_top_level_view(View::Genres),
-            NavLocation::Folders => self.enter_top_level_view(View::Folders),
-            NavLocation::Playlists => self.enter_top_level_view(View::Playlists),
-            NavLocation::Insights => self.enter_top_level_view(View::Insights),
-            NavLocation::Search => self.enter_top_level_view(View::Search),
+            NavLocation::Home => self.enter_top_level_view(View::Home, None),
+            NavLocation::Favorites => self.enter_top_level_view(View::Favorites, None),
+            NavLocation::Artists => self.enter_top_level_view(View::Artists, None),
+            NavLocation::Albums => self.enter_top_level_view(View::Albums, None),
+            NavLocation::Genres => self.enter_top_level_view(View::Genres, None),
+            NavLocation::Folders => self.enter_top_level_view(View::Folders, None),
+            NavLocation::Playlists => self.enter_top_level_view(View::Playlists, None),
+            NavLocation::Insights => self.enter_top_level_view(View::Insights, None),
+            NavLocation::Search => self.enter_top_level_view(View::Search, None),
             NavLocation::ArtistDetail { artist, .. } => {
                 if self
                     .state

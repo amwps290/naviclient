@@ -121,7 +121,7 @@ impl NavidromeApp {
         let playback = self.playback_for_display();
         let accent = palette(cx).brand;
         let tint = self.now_playing_cover_palette().map(|(base, _)| base);
-        let queue_open = self.state.queue_drawer_open;
+        let queue_open = self.state.queue_drawer_open && !self.state.settings.open;
         let lyrics = toggle_icon_button(
             "player-overlay-lyrics",
             AppIcon::Translation,
@@ -157,14 +157,7 @@ impl NavidromeApp {
             tokens::ICON_BUTTON_MD,
             cx,
         )
-        .on_click(cx.listener(|this, _, _, cx| {
-            this.state.settings.close();
-            this.state.queue_drawer_open = !this.state.queue_drawer_open;
-            if !this.state.queue_drawer_open {
-                this.clear_song_multi();
-            }
-            cx.notify();
-        }));
+        .on_click(cx.listener(|this, _, window, cx| this.toggle_queue_drawer(window, cx)));
         DockContent {
             track: self.render_player_track(layout, &playback, cx),
             transport: self.player_transport_buttons(

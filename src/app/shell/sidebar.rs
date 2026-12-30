@@ -216,10 +216,9 @@ impl NavidromeApp {
             // 折叠态：图标按钮居中、拉高加大点击区，标签退化为 tooltip。
             let button = Button::new(SharedString::from(format!("nav-{nav_id}")))
                 .icon(icon)
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.navigate_to(view);
-                    cx.notify();
-                }));
+                .on_click(
+                    cx.listener(move |this, _, window, cx| this.activate_sidebar(view, window, cx)),
+                );
             div()
                 .w_full()
                 .flex()
@@ -292,9 +291,8 @@ impl NavidromeApp {
                                     .child(count.to_string()),
                             )
                         })
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.navigate_to(view);
-                            cx.notify();
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            this.activate_sidebar(view, window, cx)
                         })),
                 )
                 .into_any_element()
@@ -396,12 +394,11 @@ impl NavidromeApp {
                         .cursor_pointer()
                         .w_full()
                         .h(px(34.0))
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.state.settings.open = true;
-                            this.state.settings.section = SettingsSection::Sources;
-                            this.refresh_output_devices(cx);
-                            cx.notify();
-                        })),
+                        .on_click(
+                            cx.listener(|this, _, window, cx| {
+                                this.open_source_settings(window, cx)
+                            }),
+                        ),
                 )
                 .when(!auto_collapsed, |this| {
                     this.child(self.sidebar_collapse_toggle(true, cx))
@@ -527,11 +524,8 @@ impl NavidromeApp {
                                     .truncate()
                                     .child(label),
                             )
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.state.settings.open = true;
-                                this.state.settings.section = SettingsSection::Sources;
-                                this.refresh_output_devices(cx);
-                                cx.notify();
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.open_source_settings(window, cx)
                             })),
                     )
                     .child(self.sidebar_collapse_toggle(false, cx)),

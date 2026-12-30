@@ -94,6 +94,8 @@ pub struct NavidromeApp {
     search_input: Entity<InputState>,
     reset_search_input: bool,
     settings_search_input: Entity<InputState>,
+    settings_focus: shell::overlays::OverlayFocus,
+    drawer_focus: shell::overlays::OverlayFocus,
     bilibili_folder_search: Entity<InputState>,
     bilibili_search_input: Entity<InputState>,
     bilibili_parts_scroll: UniformListScrollHandle,

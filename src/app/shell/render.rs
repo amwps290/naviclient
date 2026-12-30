@@ -21,6 +21,7 @@ impl Render for NavidromeApp {
             self.search_input
                 .update(cx, |input, cx| input.set_value("", window, cx));
         }
+        self.sync_shell_overlays(window, cx);
         self.sync_lyrics_dialog(window, cx);
         self.sync_fullscreen_viewport(window);
         let playback = self.playback_for_display();

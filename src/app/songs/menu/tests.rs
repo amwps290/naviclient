@@ -256,3 +256,86 @@ fn missing_lists_and_out_of_bounds_rows_cannot_create_menu_actions() {
         assert!(SongMenuContext::for_scope(&state, scope, index).is_none());
     }
 }
+
+fn menu_plan(
+    state: &AppState,
+    menu: &SongMenuContext,
+) -> Option<crate::app::songs::playback::SongPlayback> {
+    let (scope, index) = menu.source.playback_row(state)?;
+    state.song_playback_at(scope, index)
+}
+
+#[test]
+fn playing_from_history_menu_replays_only_the_requested_event() {
+    use crate::app::songs::playback::SongPlayback;
+    let mut history = crate::models::ListeningHistory::default();
+    history.record_started(song("first"), 1);
+    history.record_started(song("second"), 2);
+    let mut state = AppState::default();
+    state.listening.restore(None, history);
+    let menu = SongMenuContext::for_scope(&state, SongScope::History, 1).unwrap();
+    let Some(SongPlayback::Replace {
+        songs,
+        index,
+        origin,
+    }) = menu_plan(&state, &menu)
+    else {
+        panic!("expected a replacement")
+    };
+    assert_eq!((songs.len(), index, origin), (1, 0, QueueOrigin::Manual));
+    assert_eq!(songs[0].title, "first");
+}
+
+#[test]
+fn sorted_local_playlist_menu_plays_visible_order_but_edits_original_occurrences() {
+    use crate::app::songs::{playback::SongPlayback, sort::SongSortColumn};
+    let scope = SongScope::LocalPlaylist;
+    let mut state = AppState::default();
+    state.set_active_local_playlist(Some(crate::local_playlists::LocalPlaylist {
+        id: "local".into(),
+        songs: vec![song("C"), song("A"), song("B")],
+        ..Default::default()
+    }));
+    state.toggle_song_sort(scope, SongSortColumn::Title);
+    let menu = SongMenuContext::for_scope(&state, scope, 0).unwrap();
+    assert!(matches!(
+        &menu.source,
+        SongMenuSource::Library { index: 1, .. }
+    ));
+    let Some(SongPlayback::Replace {
+        songs,
+        index,
+        origin,
+    }) = menu_plan(&state, &menu)
+    else {
+        panic!("expected a replacement")
+    };
+    assert_eq!((index, origin), (0, QueueOrigin::Playlist));
+    assert_eq!(
+        songs.iter().map(|s| s.title.as_str()).collect::<Vec<_>>(),
+        ["A", "B", "C"]
+    );
+    state.toggle_song_sort(scope, SongSortColumn::Title);
+    assert!(menu_plan(&state, &menu).is_none());
+    state.toggle_song_sort(scope, SongSortColumn::Title);
+    state.set_active_local_playlist(Some(crate::local_playlists::LocalPlaylist {
+        id: "other".into(),
+        songs,
+        ..Default::default()
+    }));
+    assert!(menu_plan(&state, &menu).is_none());
+}
+
+#[test]
+fn menu_playback_resolves_moved_queue_occurrences_and_rejects_removed_ones() {
+    use crate::app::songs::playback::SongPlayback;
+    let mut state = queue_state();
+    let menu = SongMenuContext::for_scope(&state, SongScope::Queue, 1).unwrap();
+    state.edit_queue().move_entry(1, 2);
+    assert!(matches!(
+        menu_plan(&state, &menu),
+        Some(SongPlayback::QueueIndex(2))
+    ));
+    state.edit_queue().remove(2);
+    assert!(menu_plan(&state, &menu).is_none());
+}

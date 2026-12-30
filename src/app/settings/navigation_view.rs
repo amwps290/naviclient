@@ -69,17 +69,39 @@ impl NavidromeApp {
             return;
         };
         if section != self.state.settings.section {
-            self.cancel_shortcut_recording();
-            if section == SettingsSection::Logs {
-                self.logs.refresh();
-            }
-            self.state.settings.section = section;
-            self.settings_scroll.scroll_to_top_of_item(0);
+            self.activate_settings_section(section);
         }
         cx.notify();
     }
 
-    fn clear_settings_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(in crate::app) fn select_settings_section(
+        &mut self,
+        section: SettingsSection,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.activate_settings_section(section);
+        self.clear_settings_search(window, cx);
+        cx.notify();
+    }
+
+    fn activate_settings_section(&mut self, section: SettingsSection) {
+        if section != self.state.settings.section {
+            self.state.settings.bilibili_login.cancel();
+        }
+        self.cancel_shortcut_recording();
+        self.state.settings.section = section;
+        if section == SettingsSection::Logs {
+            self.logs.refresh();
+        }
+        self.settings_scroll.scroll_to_top_of_item(0);
+    }
+
+    pub(in crate::app) fn clear_settings_search(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if !self.settings_search_input.read(cx).value().is_empty() {
             self.settings_search_input
                 .update(cx, |input, cx| input.set_value("", window, cx));
@@ -130,17 +152,7 @@ impl NavidromeApp {
             .rounded(px(tokens::radius::ROW))
             .cursor_pointer()
             .on_click(cx.listener(move |this, _, window, cx| {
-                if section != this.state.settings.section {
-                    this.state.settings.bilibili_login.cancel();
-                }
-                this.cancel_shortcut_recording();
-                this.state.settings.section = section;
-                if section == SettingsSection::Logs {
-                    this.logs.refresh();
-                }
-                this.settings_scroll.scroll_to_top_of_item(0);
-                this.clear_settings_search(window, cx);
-                cx.notify();
+                this.select_settings_section(section, window, cx);
             }));
 
         if compact {

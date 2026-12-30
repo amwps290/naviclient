@@ -158,15 +158,14 @@ impl NavidromeApp {
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, _, _, cx| {
-                    this.state.settings.close();
-                    this.cancel_shortcut_recording();
-                    cx.notify();
+                    this.close_settings(cx);
                 }),
             )
             .child(
                 raised_surface(
                     v_flex()
                         .id("settings-card")
+                        .track_focus(&self.settings_focus.handle)
                         .relative()
                         .w(px(960.0))
                         .h(px(660.0))
@@ -206,9 +205,7 @@ impl NavidromeApp {
             tokens::ICON_BUTTON_SM,
         )
         .on_click(cx.listener(|this, _, _, cx| {
-            this.state.settings.close();
-            this.cancel_shortcut_recording();
-            cx.notify();
+            this.close_settings(cx);
         }))
         .into_any_element()
     }

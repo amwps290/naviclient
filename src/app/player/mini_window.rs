@@ -12,6 +12,8 @@ impl NavidromeApp {
             return;
         };
         self.state.settings.close();
+        self.state.close_queue_drawer();
+        self.sync_shell_overlays(window, cx);
         set_mini_window_surface(window, true, cx);
         self.mini_window.frame.set_mini(window, true, cx);
         window.resize(target);

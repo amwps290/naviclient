@@ -2,6 +2,8 @@
 
 use super::bindings::match_shortcut;
 use crate::app::prelude::*;
+use crate::app::shell::navigation::BackIntent;
+use gpui_kit::Focusable;
 
 impl NavidromeApp {
     pub(in crate::app) fn poll_global_shortcuts(
@@ -78,13 +80,48 @@ impl NavidromeApp {
             return;
         }
         if window.has_active_dialog(cx)
-            || window.has_focused_input(cx)
             || self
                 .playlist_ui
                 .menu_focus
                 .as_ref()
                 .is_some_and(|focus| focus.contains_focused(window, cx))
         {
+            return;
+        }
+        // Global search auto-focuses. Its history keys must still work, but
+        // ordinary typing and all other editors retain their input boundary.
+        let input_focused = window.has_focused_input(cx);
+        if !self.fullscreen.is_active()
+            && !self.mini_window.is_mini()
+            && keystroke.modifiers.alt
+            && !keystroke.modifiers.control
+            && !keystroke.modifiers.shift
+            && !keystroke.modifiers.platform
+            && (!input_focused
+                || self
+                    .search_input
+                    .read(cx)
+                    .focus_handle(cx)
+                    .is_focused(window)
+                || self
+                    .bilibili_search_input
+                    .read(cx)
+                    .focus_handle(cx)
+                    .is_focused(window))
+        {
+            match keystroke.key.as_str() {
+                "left" if self.state.can_go_back() => {
+                    self.navigate_back(BackIntent::Back, window, cx);
+                    return;
+                }
+                "right" if self.state.can_go_forward() => {
+                    self.navigate_forward(window, cx);
+                    return;
+                }
+                _ => {}
+            }
+        }
+        if input_focused {
             return;
         }
         if self.handle_fullscreen_key(keystroke, window, cx) {
@@ -114,28 +151,10 @@ impl NavidromeApp {
                 return;
             }
         }
-        if !self.state.settings.open
-            && keystroke.modifiers.alt
-            && !keystroke.modifiers.control
-            && !keystroke.modifiers.shift
-            && !keystroke.modifiers.platform
-        {
-            match keystroke.key.as_str() {
-                "left" if self.navigate_back() => {
-                    cx.notify();
-                    return;
-                }
-                "right" if self.navigate_forward() => {
-                    cx.notify();
-                    return;
-                }
-                _ => {}
-            }
-        }
         let Some(shortcut) = match_shortcut(&self.config.shortcuts, keystroke) else {
             return;
         };
-        if self.fullscreen.is_active()
+        if (self.fullscreen.is_active() || self.mini_window.is_mini())
             && matches!(
                 shortcut,
                 ShortcutAction::SelectPrevious
@@ -204,6 +223,7 @@ impl NavidromeApp {
                 self.cycle_repeat(cx);
             }
             ShortcutAction::ToggleNowPlaying => {
+                self.exit_mini_mode(window, cx);
                 if self.fullscreen.is_active() {
                     self.exit_fullscreen_player(window, cx);
                     self.open_now_playing();
@@ -219,58 +239,17 @@ impl NavidromeApp {
                 self.exit_fullscreen_player(window, cx);
                 self.toggle_mini_mode(window, cx);
             }
-            ShortcutAction::ToggleQueue => {
-                self.exit_fullscreen_player(window, cx);
-                self.state.queue_drawer_open = !self.state.queue_drawer_open;
-                cx.notify();
-            }
-            ShortcutAction::OpenSettings => {
-                self.exit_fullscreen_player(window, cx);
-                if self.state.settings.open {
-                    self.state.settings.close();
-                } else {
-                    self.state.settings.open = true;
-                }
-                cx.notify();
-            }
+            ShortcutAction::ToggleQueue => self.toggle_queue_drawer(window, cx),
+            ShortcutAction::OpenSettings => self.toggle_settings(window, cx),
             ShortcutAction::CloseOverlays => {
                 if self.fullscreen.is_active() {
                     self.exit_fullscreen_player(window, cx);
-                } else {
-                    self.state.close_top_overlay();
+                } else if !self.mini_window.is_mini() {
+                    self.navigate_back(BackIntent::Escape, window, cx);
                 }
-                cx.notify();
             }
-            ShortcutAction::FocusSearch => {
-                self.exit_fullscreen_player(window, cx);
-                self.focus_search(window, cx);
-            }
+            ShortcutAction::FocusSearch => self.focus_search(window, cx),
         }
-    }
-
-    pub(in crate::app) fn focus_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.state.view == View::PlaylistDetail && !self.state.settings.open {
-            self.focus_playlist_search(window, cx);
-            return;
-        }
-        if self.browsing_bilibili() {
-            if self.state.view == View::Playlists && !self.state.settings.open {
-                self.bilibili_folder_search
-                    .update(cx, |input, cx| input.focus(window, cx));
-            } else {
-                self.navigate_to(View::Search);
-                self.bilibili_search_input
-                    .update(cx, |input, cx| input.focus(window, cx));
-            }
-            cx.notify();
-            return;
-        }
-        self.state.navigate_to(View::Search);
-        cx.notify();
-        let mut async_cx = window.to_async(cx);
-        let _ = self
-            .search_input
-            .update_in(&mut async_cx, |input, window, cx| input.focus(window, cx));
     }
 
     pub(in crate::app) fn execute_playback_shortcut(

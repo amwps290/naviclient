@@ -172,7 +172,7 @@ fn escape_closes_exactly_one_layer_for_every_view_scope_and_overlay_combination(
                 }
                 set_follow(&mut state);
 
-                state.close_top_overlay();
+                state.step_back(BackIntent::Escape, 0.0);
 
                 let navigating = !selected && !settings && !drawer;
                 let expected_view = if navigating {
@@ -220,7 +220,7 @@ fn successive_escape_events_unwind_selection_settings_drawer_player_and_detail_p
         (View::Albums, false, false, true),
         (View::Albums, false, false, true),
     ] {
-        state.close_top_overlay();
+        state.step_back(BackIntent::Escape, 0.0);
         assert_eq!(state.view, view);
         assert_eq!(state.settings.open, settings);
         assert_eq!(state.queue_drawer_open, drawer);
@@ -265,7 +265,7 @@ fn now_playing_transitions_reset_follow_without_discarding_cached_lyrics_or_erro
                 _ => {
                     state.open_now_playing();
                     set_follow(&mut state);
-                    state.close_top_overlay();
+                    state.step_back(BackIntent::Escape, 0.0);
                 }
             }
             assert_follow(&state, true);
@@ -278,5 +278,99 @@ fn now_playing_transitions_reset_follow_without_discarding_cached_lyrics_or_erro
                 assert_eq!(state.lyrics.error(), Some("offline"));
             }
         }
+    }
+}
+
+#[test]
+fn back_and_escape_from_a_detail_return_to_the_recorded_search_with_forward_history() {
+    for intent in [BackIntent::Back, BackIntent::Escape] {
+        let mut state = AppState::default();
+        state.enter_top_level(View::Search, Some(-32.0));
+        state.nav_history.push(
+            NavLocation::album(Album {
+                id: "album".into(),
+                ..Default::default()
+            }),
+            -172.0,
+        );
+        state.navigate_to(View::AlbumDetail);
+        let target = state.step_back(intent, -51.0).unwrap();
+        assert_eq!(target.location, NavLocation::Search);
+        assert_eq!(target.scroll_y, -172.0);
+        state.enter_top_level(View::Search, None);
+        assert!(state.can_go_forward());
+        assert!(state.step_back(BackIntent::Escape, 0.).is_none());
+        let forward = state.nav_history.go_forward(-91.0).unwrap();
+        assert!(matches!(forward.location, NavLocation::AlbumDetail { id, .. } if id == "album"));
+        assert_eq!(forward.scroll_y, -51.0);
+    }
+}
+
+#[test]
+fn back_unwinds_settings_drawer_and_now_playing_before_using_page_history() {
+    let mut state = AppState::default();
+    state.nav_history.push(NavLocation::Search, -44.0);
+    state.navigate_to(View::Search);
+    state.open_now_playing();
+    state.queue_drawer_open = true;
+    state.settings.open = true;
+    for (drawer, view) in [
+        (true, View::NowPlaying),
+        (false, View::NowPlaying),
+        (false, View::Search),
+    ] {
+        assert!(state.can_go_back());
+        assert!(state.step_back(BackIntent::Back, -999.).is_none());
+        assert!(!state.settings.open);
+        assert_eq!(state.queue_drawer_open, drawer);
+        assert_eq!(state.view, view);
+        assert!(state.nav_history.can_go_back());
+    }
+    let target = state.step_back(BackIntent::Back, -32.).unwrap();
+    assert_eq!(target.location, NavLocation::Home);
+    assert_eq!(target.scroll_y, -44.0);
+    assert!(state.can_go_forward());
+    state.settings.open = true;
+    assert!(!state.can_go_forward());
+}
+
+#[test]
+fn global_search_dismisses_the_drawer_and_records_exactly_one_return_target() {
+    let mut state = AppState::default();
+    state.enter_top_level(View::Artists, Some(0.));
+    state.queue_drawer_open = true;
+    state.song_selection.toggle(SongScope::Queue, 0, 1);
+    assert_eq!(state.shortcut_search_target(false), SearchTarget::Global);
+    state.enter_top_level(View::Search, Some(-87.));
+    assert!(!state.queue_drawer_open);
+    assert!(state.song_selection.multi().is_none());
+    state.enter_top_level(View::Search, Some(-12.));
+    let entry = state.step_back(BackIntent::Back, -16.).unwrap();
+    assert_eq!(entry.location, NavLocation::Artists);
+    assert_eq!(entry.scroll_y, -87.);
+    state.enter_top_level(View::Artists, None);
+    let forward = state.nav_history.go_forward(0.).unwrap();
+    assert_eq!(forward.location, NavLocation::Search);
+    assert_eq!(forward.scroll_y, -16.);
+}
+
+#[test]
+fn search_shortcut_respects_settings_playlists_and_bilibili_folder_context() {
+    let mut state = AppState::default();
+    for (view, bilibili, expected) in [
+        (View::Playlists, true, SearchTarget::FavoriteFolders),
+        (View::Playlists, false, SearchTarget::Global),
+        (View::PlaylistDetail, false, SearchTarget::Playlist),
+        (View::PlaylistDetail, true, SearchTarget::Playlist),
+        (View::Home, true, SearchTarget::Global),
+    ] {
+        state.view = view;
+        state.settings.open = false;
+        assert_eq!(state.shortcut_search_target(bilibili), expected);
+        state.settings.open = true;
+        assert_eq!(
+            state.shortcut_search_target(bilibili),
+            SearchTarget::Settings
+        );
     }
 }

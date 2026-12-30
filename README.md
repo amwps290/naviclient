@@ -172,7 +172,15 @@ JavaScript runtime.
   guessing from queue indexes, so shuffle order, loops and duplicate tracks are
   preserved; reconnects do not create duplicate events. Up to 200 recent plays
   are shown newest-first and can be replayed by double-click, Enter or the row
-  menu. Browsing and scroll position stay intact while the drawer is inspected
+  menu. Playing a single history row replays only that event. Closing the
+  drawer clears its multi-selection without disturbing a library selection.
+  Opening the drawer while Settings covers it reveals the existing tab.
+- The sidebar Search button and global `Ctrl+F` both focus the search field
+  and record one history entry. `Ctrl+F` instead searches within Settings,
+  a server playlist or the Bilibili favorite folder browser when applicable.
+  The title bar and `Alt+Left` close one overlay before leaving Now Playing
+  or stepping back through browsing history. `Alt+Right` restores a forward
+  entry when no overlay is in the way.
 - Import playlists from NetEase Cloud Music or QQ Music: paste a direct link,
   mobile share link, official short link, or full share message. Public playlist
   metadata is fetched without a third-party login or audio streams, with source
@@ -654,6 +662,7 @@ acquire/release ordering for completion and relaxed ordering for byte progress.
 - `src/app/widgets/metadata_links.rs` and `src/app/library/navigation.rs` - artist and album links sharing small navigation projections with song menus
 - `src/app/sound/equalizer_view.rs` - player equalizer popover, presets and band controls
 - `src/app/widgets/scrolling_text.rs` and `src/app/widgets/scrolling_text_state.rs` - scrolling labels, bounded font-aware measurement cache and animation timing
+- `src/app/shell/overlays.rs` - shared queue and settings transitions, device refresh on open and focus restoration on close
 - `src/app/settings/view.rs`, `src/app/settings/overlay.rs` and `src/app/settings/navigation_view.rs` - settings composition, overlay and shared section presentation
 - `src/app/settings/playback_view.rs`, `src/app/settings/desktop_view.rs` and `src/app/settings/appearance_view.rs` - section-specific preference controls
 - `src/app/shortcuts/dispatch.rs`, `src/app/shortcuts/edit.rs` and `src/app/shortcuts/config.rs` - key dispatch, recording/conflict workflows and shortcut-only save-failure rollback
@@ -823,12 +832,14 @@ servers open their forms through the row's edit button.
 
 Sidebar entries and page headings share section titles and icons. Expanded and
 collapsed sidebar entries use the same navigation action and library-loading
-rules; detail pages keep their library section selected, and both the back button
-and Escape use the same parent mapping. Home album sections build their grids
+rules; detail pages keep their library section selected. Back and Escape on a
+detail page return to its recorded caller and restore the scroll offset, falling
+back to the parent section when there is no history. Home album sections build their grids
 only when expanded, preserving the six-album preview limit and the default
 collapsed Random section. Navigation state is tested without a window: Escape
 clears multi-selection before closing settings, then the queue drawer, then
-returning from Now Playing or a detail page. Repeated Now Playing entry keeps
+returning from Now Playing or a detail page. Escape does not traverse history
+on top-level pages. Repeated Now Playing entry keeps
 the original return page; entry and exit reset lyric following without
 discarding cached lyrics or pending requests.
 

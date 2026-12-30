@@ -102,10 +102,7 @@ impl NavidromeApp {
             SongRowClickAction::Select => self.select_song_row(scope, index),
             SongRowClickAction::ToggleMulti => self.toggle_song_multi(scope, index),
             SongRowClickAction::RangeMulti => self.range_song_multi(scope, index),
-            SongRowClickAction::Play => {
-                self.select_song_row(scope, index);
-                self.play_song_at_scope(scope, index);
-            }
+            SongRowClickAction::Play => self.activate_song_row(scope, index),
         }
     }
 

@@ -262,6 +262,8 @@ impl NavidromeApp {
             import_ui: ImportUi::default(),
             search_input: search_input.clone(),
             reset_search_input: false,
+            settings_focus: super::overlays::OverlayFocus::new(cx),
+            drawer_focus: super::overlays::OverlayFocus::new(cx),
             settings_search_input: cx.new(|cx| {
                 InputState::new(window, cx)
                     .placeholder(t!("Search settings"))

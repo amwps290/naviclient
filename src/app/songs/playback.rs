@@ -141,6 +141,15 @@ impl NavidromeApp {
         self.append_all(songs);
     }
 
+    /// Explicit single-row actions share readiness, selection and queue semantics.
+    /// A page's Play all button, in contrast, must not change its row cursor.
+    pub(super) fn activate_song_row(&mut self, scope: SongScope, index: usize) {
+        if let Some(playback) = self.state.song_playback_at(scope, index) {
+            self.select_song_row(scope, index);
+            self.apply_song_playback(playback);
+        }
+    }
+
     /// Ordinary lists replace the queue; History row playback uses just that
     /// event's song. Queue rows only select the existing occurrence.
     pub(in crate::app) fn play_song_at_scope(&mut self, scope: SongScope, index: usize) {

@@ -131,7 +131,7 @@ async fn navigation_and_escape_cancel_login_without_changing_the_queue() {
     assert!(!state.settings.bilibili_login.accepts(request));
     state.settings.open = true;
     let request = state.settings.bilibili_login.begin(target());
-    state.close_top_overlay();
+    state.step_back(crate::app::shell::navigation::BackIntent::Escape, 0.0);
     assert!(!state.settings.bilibili_login.accepts(request));
     assert!(state.queue.is_empty());
 }

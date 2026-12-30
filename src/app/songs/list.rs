@@ -328,10 +328,7 @@ impl NavidromeApp {
         if self.state.active_song_list_scope() != Some(scope) {
             return;
         }
-        let len = self.state.songs_for_scope(scope).map_or(0, SongList::len);
-        if index < len {
-            self.play_song_at_scope(scope, index);
-        }
+        self.activate_song_row(scope, index);
         cx.notify();
     }
 

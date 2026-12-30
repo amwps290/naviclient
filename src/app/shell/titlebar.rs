@@ -1,5 +1,6 @@
 //! Main-window and now-playing titlebars and window actions.
 
+use super::navigation::BackIntent;
 use crate::app::prelude::*;
 use crate::app::shortcuts::bindings::shortcut_display;
 
@@ -54,30 +55,13 @@ impl NavidromeApp {
                     tokens::ICON_BUTTON_XS,
                     cx,
                 )
-                .on_click(cx.listener(|this, _, _, cx| {
-                    if this.state.settings.open {
-                        this.state.settings.close();
-                    } else {
-                        this.state.settings.open = true;
-                    }
-                    if this.state.settings.open {
-                        this.refresh_output_devices(cx);
-                    } else {
-                        this.cancel_shortcut_recording();
-                    }
-                    cx.notify();
-                })),
+                .on_click(cx.listener(|this, _, window, cx| this.toggle_settings(window, cx))),
             )
             .into_any_element()
     }
 
     /// 主窗口标题栏：左侧为浏览历史后退/前进按钮，右侧为窗口级工具。
     pub(in crate::app) fn render_main_titlebar(&self, cx: &Context<Self>) -> gpui_kit::AnyElement {
-        let can_back =
-            self.state.nav_history.can_go_back() || self.state.view.detail_parent().is_some();
-        let can_forward = self.state.nav_history.can_go_forward();
-        let detail_parent = self.state.view.detail_parent();
-
         h_flex()
             .h_full()
             .w_full()
@@ -97,14 +81,9 @@ impl NavidromeApp {
                             t!("Back (Alt+Left)"),
                             tokens::ICON_BUTTON_XS,
                         )
-                        .disabled(!can_back)
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            if !this.navigate_back() {
-                                if let Some(parent) = detail_parent {
-                                    this.navigate_to(parent);
-                                }
-                            }
-                            cx.notify();
+                        .disabled(!self.state.can_go_back())
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.navigate_back(BackIntent::Back, window, cx)
                         })),
                     )
                     .child(
@@ -114,11 +93,10 @@ impl NavidromeApp {
                             t!("Forward (Alt+Right)"),
                             tokens::ICON_BUTTON_XS,
                         )
-                        .disabled(!can_forward)
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.navigate_forward();
-                            cx.notify();
-                        })),
+                        .disabled(!self.state.can_go_forward())
+                        .on_click(
+                            cx.listener(|this, _, window, cx| this.navigate_forward(window, cx)),
+                        ),
                     ),
             )
             .child(self.render_titlebar_actions("toggle-mini-player", "title-settings", cx))
@@ -162,9 +140,8 @@ impl NavidromeApp {
                             t!("Back to library"),
                             tokens::ICON_BUTTON_XS,
                         )
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.leave_now_playing();
-                            cx.notify();
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.navigate_back(BackIntent::Back, window, cx)
                         })),
                     )
                     .child(

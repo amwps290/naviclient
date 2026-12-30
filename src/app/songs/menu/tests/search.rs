@@ -104,3 +104,23 @@ fn query_edits_invalidate_open_menus_and_pending_results_have_no_menu() {
         "B"
     );
 }
+
+#[test]
+fn menu_play_uses_the_same_full_filtered_playlist_plan_as_enter() {
+    use crate::app::songs::playback::SongPlayback;
+    let state = filtered();
+    let menu = SongMenuContext::for_scope(&state, SongScope::PlaylistDetail, 1).unwrap();
+    let Some(SongPlayback::Replace {
+        songs,
+        index,
+        origin,
+    }) = menu_plan(&state, &menu)
+    else {
+        panic!("expected full playlist")
+    };
+    assert_eq!((index, origin), (2, QueueOrigin::Playlist));
+    assert_eq!(
+        songs.iter().map(|s| s.title.as_str()).collect::<Vec<_>>(),
+        ["A", "B", "A", "C"]
+    );
+}
