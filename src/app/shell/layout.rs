@@ -2,6 +2,7 @@
 //! size so grids never lag behind a resize or a drawer toggle.
 
 use super::view_helpers::compact_window_layout;
+use crate::app::player::bar::PlayerBarLayout;
 use crate::app::prelude::*;
 use crate::app::style::grid::{grid_columns, video_grid_columns, GridColumns};
 
@@ -19,7 +20,7 @@ pub(in crate::app) struct ShellLayout {
     pub(in crate::app) auto_collapsed: bool,
     pub(in crate::app) sidebar_width: f32,
     pub(in crate::app) queue_drawer_width: f32,
-    pub(in crate::app) player_margin: f32,
+    pub(in crate::app) player: PlayerBarLayout,
     pub(in crate::app) page_padding: f32,
     pub(in crate::app) content_width: f32,
 }
@@ -27,12 +28,7 @@ pub(in crate::app) struct ShellLayout {
 impl ShellLayout {
     /// Bottom clearance reserved for the floating translucent player dock.
     pub(in crate::app) fn player_clearance(&self) -> f32 {
-        let height = if self.compact {
-            tokens::PLAYER_COMPACT_HEIGHT
-        } else {
-            tokens::PLAYER_HEIGHT
-        };
-        height + self.player_margin * 2.0
+        self.player.height() + self.player.margin() * 2.0
     }
 }
 
@@ -62,11 +58,7 @@ fn shell_layout(input: ShellInput) -> ShellLayout {
         auto_collapsed: compact,
         sidebar_width,
         queue_drawer_width,
-        player_margin: if compact {
-            tokens::PLAYER_COMPACT_MARGIN
-        } else {
-            tokens::PLAYER_MARGIN
-        },
+        player: PlayerBarLayout::for_width(input.viewport_width - input.window_padding),
         page_padding,
         content_width,
     }

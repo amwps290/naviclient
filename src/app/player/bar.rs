@@ -5,59 +5,190 @@ use crate::app::prelude::*;
 use crate::app::shortcuts::bindings::shortcut_display;
 use gpui_kit::component::menu::{PopupMenu, PopupMenuItem};
 
+mod layout;
+#[cfg(test)]
+mod tests;
+
+use layout::DockContent;
+pub(in crate::app) use layout::PlayerBarLayout;
+
+/// The title and subtitle share the same shrinking column in all dock sizes.
+fn track_content(
+    cover: Option<gpui_kit::AnyElement>,
+    title: SharedString,
+    subtitle: gpui_kit::AnyElement,
+    animation_id: Option<SharedString>,
+) -> gpui_kit::Div {
+    let text = v_flex()
+        .relative()
+        .flex_1()
+        .min_w_0()
+        .gap(px(2.0))
+        .child(
+            div()
+                .debug_selector(|| "dock-title".into())
+                .text_size(px(tokens::BODY))
+                .font_weight(FontWeight::SEMIBOLD)
+                .truncate()
+                .child(title),
+        )
+        .child(div().w_full().min_w_0().text_xs().child(subtitle));
+    let text = if let Some(id) = animation_id {
+        text.with_animation(
+            id,
+            Animation::new(motion::FAST).with_easing(ease_out_quint()),
+            |this, delta| {
+                this.top(px(motion::lerp(4.0, 0.0, delta)))
+                    .opacity(motion::lerp(0.45, 1.0, delta))
+            },
+        )
+        .into_any_element()
+    } else {
+        text.into_any_element()
+    };
+    h_flex()
+        .w_full()
+        .min_w_0()
+        .overflow_hidden()
+        .gap(px(8.0))
+        .p_1()
+        .children(cover)
+        .child(text)
+}
+
 impl NavidromeApp {
     pub(in crate::app) fn render_player(
         &self,
-        window: &mut Window,
+        layout: PlayerBarLayout,
         cx: &Context<Self>,
     ) -> gpui_kit::AnyElement {
         let playback = self.playback_for_display();
-        let brand = palette(cx).brand;
-        let layout = self.shell_layout(window);
-        let compact_player = layout.compact;
-        let cover_tint = self.now_playing_cover_palette().map(|(base, _)| base);
-        translucent_surface(
-            h_flex()
-                .flex_none()
-                .h(px(if compact_player {
-                    tokens::PLAYER_COMPACT_HEIGHT
+        let accent = palette(cx).brand;
+        let tint = self.now_playing_cover_palette().map(|(base, _)| base);
+        let queue_open = self.state.queue_drawer_open;
+        let lyrics = toggle_icon_button(
+            "player-overlay-lyrics",
+            AppIcon::Translation,
+            if self.overlay_lyrics_open() {
+                if self.config.lyrics.overlay.locked {
+                    t!("Unlock desktop lyrics")
                 } else {
-                    tokens::PLAYER_HEIGHT
-                }))
-                .mx(px(layout.player_margin))
-                .mb(px(layout.player_margin))
-                .when(compact_player, |this| this.px_2())
-                .when(!compact_player, |this| this.px_3())
-                .gap(if compact_player { px(8.0) } else { px(16.0) })
-                .items_center()
-                .justify_between()
-                .occlude(),
-            tokens::radius::LARGE,
-            cover_tint,
+                    t!("Close desktop lyrics")
+                }
+            } else {
+                t!("Desktop lyrics")
+            },
+            self.overlay_lyrics_open(),
+            tokens::ICON_BUTTON_MD,
             cx,
         )
-        .child(self.render_player_track(compact_player, cx))
-        .child(
-            v_flex()
-                .flex_1()
-                .min_w_0()
-                .overflow_hidden()
-                .items_center()
-                .child(self.render_player_transport(&playback, compact_player, cx))
-                .child(self.render_player_progress(&playback, brand, cx)),
+        .on_click(cx.listener(|this, _, _, cx| {
+            if this.overlay_lyrics_open() && this.config.lyrics.overlay.locked {
+                this.set_overlay_lyrics_locked(false, cx);
+            } else {
+                this.toggle_overlay_lyrics(cx);
+            }
+        }));
+        let queue = toggle_icon_button(
+            "player-queue",
+            AppIcon::Queue,
+            t!(
+                "Queue (%{shortcut})",
+                shortcut =
+                    shortcut_display(self.config.shortcuts.binding(ShortcutAction::ToggleQueue))
+            ),
+            queue_open,
+            tokens::ICON_BUTTON_MD,
+            cx,
         )
-        .child(self.render_player_actions(compact_player, brand, cx))
-        .into_any_element()
+        .on_click(cx.listener(|this, _, _, cx| {
+            this.state.settings.close();
+            this.state.queue_drawer_open = !this.state.queue_drawer_open;
+            if !this.state.queue_drawer_open {
+                this.clear_song_multi();
+            }
+            cx.notify();
+        }));
+        DockContent {
+            track: self.render_player_track(layout, &playback, cx),
+            transport: self.player_transport_buttons(
+                &playback,
+                layout != PlayerBarLayout::Wide,
+                cx,
+            ),
+            shuffle: self.shuffle_button(cx),
+            repeat: self.repeat_button(cx),
+            lyrics,
+            equalizer: self.render_eq_popover(cx),
+            favorite: self.favoritable_now_playing().map(|song| {
+                self.favorite_button_sized(FavoriteKind::Song, &song.id, tokens::ICON_BUTTON_MD, cx)
+            }),
+            queue,
+            volume: self.render_volume_control(accent, cx),
+            progress: self.render_player_progress(
+                &playback,
+                accent,
+                cx.theme().muted_foreground,
+                None,
+                cx,
+            ),
+        }
+        .render(layout, tint, cx)
     }
 
     fn render_player_track(
         &self,
-        compact_player: bool,
+        layout: PlayerBarLayout,
+        playback: &PlaybackState,
         cx: &Context<Self>,
     ) -> gpui_kit::AnyElement {
-        let song_info_width = if compact_player { 188.0 } else { 260.0 };
-        let player_cover_size = if compact_player { 40.0 } else { 48.0 };
-        if let Some(song) = &self.state.now_playing {
+        let song = self.state.now_playing.as_ref();
+        let cover = layout.cover_size().map(|size| match song {
+            Some(song) => self.render_song_cover_styled(
+                song,
+                size,
+                tokens::radius::CONTROL,
+                cover_shadow(false, cx),
+            ),
+            None => self.render_cover(None, size, cx),
+        });
+        let title = song
+            .map(|song| song.title.clone().into())
+            .unwrap_or_else(|| t!("No track playing").into());
+        let subtitle = self
+            .player_feedback(
+                playback,
+                palette(cx).brand,
+                layout == PlayerBarLayout::Narrow,
+                cx,
+            )
+            .unwrap_or_else(|| {
+                let metadata = match song {
+                    Some(song) => match song.bilibili_subtitle() {
+                        Some(subtitle) => div().truncate().child(subtitle).into_any_element(),
+                        None => self.song_artist_link(
+                            format!("player-bar-artist-{}", song.id),
+                            song,
+                            cx,
+                        ),
+                    },
+                    None => div()
+                        .truncate()
+                        .child(t!("Choose a song from your library."))
+                        .into_any_element(),
+                };
+                div()
+                    .text_color(cx.theme().muted_foreground)
+                    .child(metadata)
+                    .into_any_element()
+            });
+        let track = track_content(
+            cover,
+            title,
+            subtitle,
+            song.map(|s| format!("player-bar-track-{}", s.id).into()),
+        );
+        if let Some(song) = song {
             // 悬停提示显示完整标题/艺人（长标题被截断时也能看全文），
             // 并说明点击可打开正在播放页。
             let tooltip_title = song
@@ -79,68 +210,13 @@ impl NavidromeApp {
                 )
                 .to_string()
             };
-            h_flex()
+            track
                 .id("now-playing-info")
-                .w(px(song_info_width))
-                .flex_shrink_0()
-                .min_w_0()
-                .overflow_hidden()
-                .gap(if compact_player { px(8.0) } else { px(12.0) })
-                .p_1()
-                .items_center()
                 .cursor_pointer()
                 .rounded(px(tokens::radius::COVER))
                 .hover(|style| style.bg(palette(cx).ghost_hover))
                 .aria_label(tooltip_text.clone())
                 .tooltip(move |window, cx| Tooltip::new(tooltip_text.clone()).build(window, cx))
-                .child(self.render_song_cover_styled(
-                    song,
-                    player_cover_size,
-                    tokens::radius::CONTROL,
-                    cover_shadow(false, cx),
-                ))
-                .child(
-                    v_flex()
-                        .relative()
-                        .flex_1()
-                        .min_w_0()
-                        .gap_1()
-                        .child(
-                            div()
-                                .text_size(px(tokens::BODY))
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .truncate()
-                                .child(song.title.clone()),
-                        )
-                        .child(
-                            div()
-                                .w_full()
-                                .min_w_0()
-                                .text_xs()
-                                .text_color(cx.theme().muted_foreground)
-                                .child(match song.bilibili_subtitle() {
-                                    Some(subtitle) => {
-                                        div().truncate().child(subtitle).into_any_element()
-                                    }
-                                    None => self.song_artist_link(
-                                        SharedString::from(format!(
-                                            "player-bar-artist-{}",
-                                            song.id
-                                        )),
-                                        song,
-                                        cx,
-                                    ),
-                                }),
-                        )
-                        .with_animation(
-                            SharedString::from(format!("player-bar-track-{}", song.id)),
-                            Animation::new(motion::FAST).with_easing(ease_out_quint()),
-                            |this, delta| {
-                                this.top(px(motion::lerp(4.0, 0.0, delta)))
-                                    .opacity(motion::lerp(0.45, 1.0, delta))
-                            },
-                        ),
-                )
                 .on_click(cx.listener(|this, _, _, cx| {
                     this.open_now_playing();
                     cx.notify();
@@ -154,123 +230,8 @@ impl NavidromeApp {
                 })
                 .into_any_element()
         } else {
-            h_flex()
-                .w(px(song_info_width))
-                .flex_shrink_0()
-                .min_w_0()
-                .overflow_hidden()
-                .gap(if compact_player { px(8.0) } else { px(12.0) })
-                .p_1()
-                .items_center()
-                .child(self.render_cover(None, player_cover_size, cx))
-                .child(
-                    v_flex()
-                        .flex_1()
-                        .min_w_0()
-                        .gap_1()
-                        .child(
-                            div()
-                                .text_size(px(tokens::BODY))
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .truncate()
-                                .child(t!("No track playing")),
-                        )
-                        .child(
-                            div()
-                                .text_xs()
-                                .text_color(cx.theme().muted_foreground)
-                                .truncate()
-                                .child(t!("Choose a song from your library.")),
-                        ),
-                )
-                .into_any_element()
+            track.into_any_element()
         }
-    }
-
-    fn render_player_actions(
-        &self,
-        compact_player: bool,
-        accent: Hsla,
-        cx: &Context<Self>,
-    ) -> gpui_kit::AnyElement {
-        let right_controls_width = if compact_player { 188.0 } else { 260.0 };
-        let queue_open = self.state.queue_drawer_open;
-        let action_gap = if compact_player { px(4.0) } else { px(8.0) };
-        h_flex()
-            .group("player-bar-actions")
-            .w(px(right_controls_width))
-            .h(px(40.0))
-            .min_w_0()
-            .flex_shrink_0()
-            .justify_end()
-            .items_center()
-            .gap(action_gap)
-            .when(compact_player, |this| this.pl_2())
-            .when(!compact_player, |this| this.pl_3())
-            .child(
-                h_flex()
-                    .items_center()
-                    .gap(action_gap)
-                    .child(
-                        toggle_icon_button(
-                            "player-overlay-lyrics",
-                            AppIcon::Translation,
-                            if self.overlay_lyrics_open() {
-                                if self.config.lyrics.overlay.locked {
-                                    t!("Unlock desktop lyrics")
-                                } else {
-                                    t!("Close desktop lyrics")
-                                }
-                            } else {
-                                t!("Desktop lyrics")
-                            },
-                            self.overlay_lyrics_open(),
-                            tokens::ICON_BUTTON_MD,
-                            cx,
-                        )
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            if this.overlay_lyrics_open() && this.config.lyrics.overlay.locked {
-                                this.set_overlay_lyrics_locked(false, cx);
-                            } else {
-                                this.toggle_overlay_lyrics(cx);
-                            }
-                        })),
-                    )
-                    .child(self.render_eq_popover(cx)),
-            )
-            .when_some(self.favoritable_now_playing(), |this, song| {
-                this.child(self.favorite_button_sized(
-                    FavoriteKind::Song,
-                    &song.id,
-                    tokens::ICON_BUTTON_MD,
-                    cx,
-                ))
-            })
-            .child(
-                toggle_icon_button(
-                    "player-queue",
-                    AppIcon::Queue,
-                    t!(
-                        "Queue (%{shortcut})",
-                        shortcut = shortcut_display(
-                            self.config.shortcuts.binding(ShortcutAction::ToggleQueue)
-                        )
-                    ),
-                    queue_open,
-                    tokens::ICON_BUTTON_MD,
-                    cx,
-                )
-                .on_click(cx.listener(|this, _, _, cx| {
-                    this.state.settings.close();
-                    this.state.queue_drawer_open = !this.state.queue_drawer_open;
-                    if !this.state.queue_drawer_open {
-                        this.clear_song_multi();
-                    }
-                    cx.notify();
-                })),
-            )
-            .child(self.render_volume_control(accent, cx))
-            .into_any_element()
     }
 
     pub(in crate::app) fn now_playing_context_menu(

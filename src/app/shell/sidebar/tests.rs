@@ -13,7 +13,7 @@ fn layout(collapsed: bool, automatic: bool) -> ShellLayout {
             tokens::SIDEBAR_WIDTH
         },
         queue_drawer_width: tokens::QUEUE_DRAWER_WIDTH,
-        player_margin: tokens::PLAYER_MARGIN,
+        player: crate::app::player::bar::PlayerBarLayout::Wide,
         page_padding: tokens::PAGE_PADDING,
         content_width: 800.0,
     }

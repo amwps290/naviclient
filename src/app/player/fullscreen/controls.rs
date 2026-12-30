@@ -114,9 +114,13 @@ impl NavidromeApp {
                     )])
                     .text_color(p.secondary)
                     .track_focus(&self.fullscreen.footer_focus)
-                    .child(
-                        self.render_player_progress_styled(&playback, p.accent, p.muted, None, cx),
-                    )
+                    .child(self.render_player_progress(
+                        &playback,
+                        p.accent,
+                        p.muted,
+                        self.player_feedback(&playback, p.accent, false, cx),
+                        cx,
+                    ))
                     .child(
                         h_flex()
                             .w_full()

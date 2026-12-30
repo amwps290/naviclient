@@ -101,6 +101,12 @@ JavaScript runtime.
   history, track notifications, Scrobble thresholds and retry confirmation wait
   for connected output and observed progress. Failed startup buffering creates
   no listening event or track notification.
+- The floating player keeps previous, play/pause, next, queue and volume
+  directly accessible. Below 960 px of usable width, **More actions** holds
+  desktop lyrics and the equalizer. Below 760 px, the seek bar gets its own
+  row and shuffle/repeat move into More; below 480 px, the cover is hidden
+  and the favorite button also moves into More. Buffering and retry feedback
+  replace the track subtitle instead of shortening the seek bar.
 - Drag the progress bar to preview a time in the main, fullscreen or mini
   player. Releasing seeks once; changing tracks during a drag cancels that
   seek. Progress updates use elapsed time as well as a percentage threshold so

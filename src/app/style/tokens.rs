@@ -179,6 +179,7 @@ pub(in crate::app) const QUEUE_DRAWER_COMPACT_WIDTH: f32 = 320.0;
 pub(in crate::app) const QUEUE_DRAWER_MARGIN: f32 = 12.0;
 pub(in crate::app) const PLAYER_HEIGHT: f32 = 72.0;
 pub(in crate::app) const PLAYER_COMPACT_HEIGHT: f32 = 64.0;
+pub(in crate::app) const PLAYER_STACKED_HEIGHT: f32 = 84.0;
 pub(in crate::app) const PLAYER_MARGIN: f32 = 12.0;
 pub(in crate::app) const PLAYER_COMPACT_MARGIN: f32 = 8.0;
 pub(in crate::app) const PLAY_BUTTON: f32 = 40.0;

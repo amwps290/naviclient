@@ -6,6 +6,26 @@ use crate::app::widgets::segmented_pill::{
 };
 use gpui_kit::component::popover::Popover;
 
+/// Leave room for the popup frame and, on small windows, the dock and its
+/// overflow row. Presets can wrap and scroll; only the faders need a wide track.
+pub(in crate::app) fn eq_viewport(
+    window: &Window,
+    content: impl IntoElement,
+) -> gpui_kit::AnyElement {
+    let size = window.viewport_size();
+    let edges = window_paddings(window);
+    let width = (size.width - edges.left - edges.right - px(48.0)).clamp(px(1.0), px(468.0));
+    let height = (size.height - edges.top - edges.bottom - px(176.0)).max(px(96.0));
+    div()
+        .id("eq-viewport")
+        .debug_selector(|| "eq-viewport".into())
+        .w(width)
+        .max_h(height)
+        .overflow_y_scroll()
+        .child(content)
+        .into_any_element()
+}
+
 impl NavidromeApp {
     /// 底部播放条的均衡器弹出面板：锚定 EQ 按钮的 Popover，
     /// 点击外部自动关闭；面板内开关/预设/10 段滑杆与配置实时同步。
@@ -22,6 +42,7 @@ impl NavidromeApp {
         let presets: Vec<(&'static str, [f32; 10])> = EqSettings::PRESETS.to_vec();
 
         Popover::new("eq-popover")
+            .anchor(gpui_kit::Anchor::BottomRight)
             .trigger(toggle_icon_button(
                 "player-eq",
                 AppIcon::Eq,
@@ -30,7 +51,7 @@ impl NavidromeApp {
                 tokens::ICON_BUTTON_MD,
                 cx,
             ))
-            .content(move |_, _, popover_cx| {
+            .content(move |_, window, popover_cx| {
                 let p = palette(popover_cx);
                 let dark = popover_cx.theme().is_dark();
                 let emphasis = p.brand;
@@ -52,13 +73,14 @@ impl NavidromeApp {
                 };
                 let mono = popover_cx.theme().mono_font_family.clone();
 
-                v_flex()
-                    .w(px(468.0))
+                let content = v_flex()
+                    .w_full()
                     .gap_3()
                     .p_3p5()
                     // Header: title + status dot + Flat reset + segmented On/Off
                     .child(
                         h_flex()
+                            .flex_wrap()
                             .items_center()
                             .justify_between()
                             .gap_2()
@@ -229,6 +251,8 @@ impl NavidromeApp {
                     // Preamp + 10-band fader stage inside a recessed panel with 0 dB center guide
                     .child(
                         div()
+                            .id("eq-faders-scroll")
+                            .overflow_x_scroll()
                             .relative()
                             .w_full()
                             .px_2p5()
@@ -249,6 +273,7 @@ impl NavidromeApp {
                             .child(
                                 h_flex()
                                     .relative()
+                                    .min_w(px(384.0))
                                     .justify_between()
                                     .child(
                                         v_flex()
@@ -359,8 +384,8 @@ impl NavidromeApp {
                                         });
                                     })
                             }),
-                    )
-                    .into_any_element()
+                    );
+                eq_viewport(window, content)
             })
             .into_any_element()
     }

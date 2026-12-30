@@ -5,95 +5,83 @@ use crate::app::shortcuts::bindings::shortcut_display;
 use crate::app::style::cover_tint::{cover_tint, TintSurface};
 
 impl NavidromeApp {
-    pub(in crate::app) fn render_player_transport(
+    pub(super) fn player_transport_buttons(
         &self,
         playback: &PlaybackState,
         compact: bool,
         cx: &Context<Self>,
-    ) -> gpui_kit::AnyElement {
+    ) -> [Button; 3] {
         let has_track = self.state.now_playing.is_some() || !self.state.queue.is_empty();
-        h_flex()
-            .when(compact, |this| this.gap_1p5())
-            .when(!compact, |this| this.gap_3())
-            .items_center()
-            .child(self.shuffle_button(cx))
-            .child(
-                icon_button(
-                    "previous",
-                    PlayerIcon::Previous,
+        [
+            icon_button(
+                "previous",
+                PlayerIcon::Previous,
+                t!(
+                    "Previous track (%{shortcut})",
+                    shortcut =
+                        shortcut_display(self.config.shortcuts.binding(ShortcutAction::Previous))
+                ),
+                tokens::ICON_BUTTON_MD,
+            )
+            .disabled(!has_track)
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.skip(-1);
+                cx.notify();
+            })),
+            round_play_button(
+                "play-pause",
+                if playback.active && !playback.paused {
+                    PlayerIcon::Pause
+                } else {
+                    PlayerIcon::Play
+                },
+                if playback.active && !playback.paused {
                     t!(
-                        "Previous track (%{shortcut})",
+                        "Pause (%{shortcut})",
                         shortcut = shortcut_display(
-                            self.config.shortcuts.binding(ShortcutAction::Previous)
+                            self.config
+                                .shortcuts
+                                .binding(ShortcutAction::TogglePlayback)
                         )
-                    ),
-                    tokens::ICON_BUTTON_MD,
-                )
-                .disabled(!has_track)
-                .on_click(cx.listener(|this, _, _, cx| {
-                    this.skip(-1);
-                    cx.notify();
-                })),
-            )
-            .child(
-                round_play_button(
-                    "play-pause",
-                    if playback.active && !playback.paused {
-                        PlayerIcon::Pause
-                    } else {
-                        PlayerIcon::Play
-                    },
-                    if playback.active && !playback.paused {
-                        t!(
-                            "Pause (%{shortcut})",
-                            shortcut = shortcut_display(
-                                self.config
-                                    .shortcuts
-                                    .binding(ShortcutAction::TogglePlayback)
-                            )
-                        )
-                    } else {
-                        t!(
-                            "Play (%{shortcut})",
-                            shortcut = shortcut_display(
-                                self.config
-                                    .shortcuts
-                                    .binding(ShortcutAction::TogglePlayback)
-                            )
-                        )
-                    },
-                    if compact {
-                        tokens::PLAY_BUTTON_COMPACT
-                    } else {
-                        tokens::PLAY_BUTTON
-                    },
-                    cx,
-                )
-                .disabled(!has_track)
-                .on_click(cx.listener(|this, _, _, cx| {
-                    this.toggle_playback();
-                    cx.notify();
-                })),
-            )
-            .child(
-                icon_button(
-                    "next",
-                    PlayerIcon::Next,
+                    )
+                } else {
                     t!(
-                        "Next track (%{shortcut})",
-                        shortcut =
-                            shortcut_display(self.config.shortcuts.binding(ShortcutAction::Next))
-                    ),
-                    tokens::ICON_BUTTON_MD,
-                )
-                .disabled(!has_track)
-                .on_click(cx.listener(|this, _, _, cx| {
-                    this.skip(1);
-                    cx.notify();
-                })),
+                        "Play (%{shortcut})",
+                        shortcut = shortcut_display(
+                            self.config
+                                .shortcuts
+                                .binding(ShortcutAction::TogglePlayback)
+                        )
+                    )
+                },
+                if compact {
+                    tokens::PLAY_BUTTON_COMPACT
+                } else {
+                    tokens::PLAY_BUTTON
+                },
+                cx,
             )
-            .child(self.repeat_button(cx))
-            .into_any_element()
+            .disabled(!has_track)
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.toggle_playback();
+                cx.notify();
+            })),
+            icon_button(
+                "next",
+                PlayerIcon::Next,
+                t!(
+                    "Next track (%{shortcut})",
+                    shortcut =
+                        shortcut_display(self.config.shortcuts.binding(ShortcutAction::Next))
+                ),
+                tokens::ICON_BUTTON_MD,
+            )
+            .disabled(!has_track)
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.skip(1);
+                cx.notify();
+            })),
+        ]
     }
 
     /// 随机开关按钮：开启时高亮；与循环模式相互独立。

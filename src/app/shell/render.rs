@@ -114,7 +114,7 @@ impl Render for NavidromeApp {
                                 .left_0()
                                 .right_0()
                                 .bottom_0()
-                                .child(self.render_player(window, cx)),
+                                .child(self.render_player(layout.player, cx)),
                         ),
                 )
                 .into_any_element();
@@ -208,7 +208,7 @@ impl Render for NavidromeApp {
                             .left_0()
                             .right_0()
                             .bottom_0()
-                            .child(self.render_player(window, cx)),
+                            .child(self.render_player(layout.player, cx)),
                     ),
             )
             .into_any_element()

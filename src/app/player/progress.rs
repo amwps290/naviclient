@@ -3,42 +3,88 @@
 use crate::app::prelude::*;
 
 impl NavidromeApp {
-    pub(in crate::app) fn render_player_progress(
+    pub(super) fn player_feedback(
         &self,
         playback: &PlaybackState,
         accent: Hsla,
+        narrow: bool,
         cx: &Context<Self>,
-    ) -> gpui_kit::AnyElement {
-        self.render_player_progress_styled(
+    ) -> Option<gpui_kit::AnyElement> {
+        playback_feedback(
             playback,
             accent,
-            cx.theme().muted_foreground,
-            Some(760.0),
+            narrow,
+            cx.listener(|this, _, _, cx| {
+                cx.stop_propagation();
+                this.retry_current_track();
+                cx.notify();
+            }),
             cx,
         )
     }
 
-    pub(in crate::app) fn render_player_progress_styled(
+    pub(super) fn render_player_progress(
         &self,
         playback: &PlaybackState,
         accent: Hsla,
         muted: Hsla,
-        max_width: Option<f32>,
+        inline_status: Option<gpui_kit::AnyElement>,
         cx: &Context<Self>,
     ) -> gpui_kit::AnyElement {
         let duration = playback.duration.unwrap_or_default();
-        let preview = self
-            .seek_preview
-            .position(self.state.occurrence.id(), duration);
+        ProgressStrip {
+            slider: Slider::new(&self.playback_slider)
+                .disabled(duration.is_zero() || self.state.occurrence.id().is_none()),
+            preview: self
+                .seek_preview
+                .position(self.state.occurrence.id(), duration),
+            remaining: self.config.show_remaining_time,
+            accent,
+            muted,
+        }
+        .render(
+            playback,
+            inline_status,
+            cx.listener(|this, _, _, cx| {
+                this.toggle_remaining_time(cx);
+            }),
+            cx,
+        )
+    }
+}
+
+pub(super) struct ProgressStrip {
+    pub slider: Slider,
+    pub preview: Option<Duration>,
+    pub remaining: bool,
+    pub accent: Hsla,
+    pub muted: Hsla,
+}
+
+impl ProgressStrip {
+    pub(super) fn render(
+        self,
+        playback: &PlaybackState,
+        inline_status: Option<gpui_kit::AnyElement>,
+        on_toggle: impl Fn(&gpui_kit::ClickEvent, &mut Window, &mut App) + 'static,
+        cx: &App,
+    ) -> gpui_kit::AnyElement {
+        let Self {
+            slider,
+            preview,
+            remaining,
+            accent,
+            muted,
+        } = self;
+        let duration = playback.duration.unwrap_or_default();
         let position = preview.unwrap_or(playback.position);
         let buffered_percent = if duration.is_zero() {
             0.0
         } else {
             (playback.buffered.as_secs_f32() / duration.as_secs_f32() * 100.0).clamp(0.0, 100.0)
         };
-        let duration_label =
-            format_duration_or_remaining(position, duration, self.config.show_remaining_time);
-        let duration_tooltip: SharedString = if self.config.show_remaining_time {
+        let duration_label = format_duration_or_remaining(position, duration, remaining);
+        let duration_tooltip: SharedString = if remaining {
             t!("Show total duration")
         } else {
             t!("Show remaining time")
@@ -48,17 +94,12 @@ impl NavidromeApp {
             .w_full()
             .min_w_0()
             .h(px(24.0))
-            .when_some(max_width, |this, width| this.max_w(px(width)))
+            .debug_selector(|| "player-progress".into())
             .items_center()
             .gap_2()
             .text_xs()
             .text_color(muted)
-            .when_some(playback.stall, |this, stall| {
-                this.child(render_stall_chip(stall, accent))
-            })
-            .when_some(playback.error.clone(), |this, error| {
-                this.child(render_playback_error_chip(error, cx))
-            })
+            .children(inline_status)
             .child(
                 div()
                     .flex_none()
@@ -85,8 +126,7 @@ impl NavidromeApp {
                             .bg(accent.opacity(0.24)),
                     )
                     .child(
-                        Slider::new(&self.playback_slider)
-                            .disabled(duration.is_zero() || self.state.occurrence.id().is_none())
+                        slider
                             .accessibility_label(t!("Playback position"))
                             .w_full()
                             .bg(accent)
@@ -106,9 +146,7 @@ impl NavidromeApp {
                     .tooltip(move |window, cx| {
                         Tooltip::new(duration_tooltip.clone()).build(window, cx)
                     })
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.toggle_remaining_time(cx);
-                    }))
+                    .on_click(on_toggle)
                     .child(duration_label),
             )
             .into_any_element()
@@ -128,6 +166,21 @@ pub(in crate::app) fn format_duration_or_remaining(
     }
 }
 
+/// The dock puts feedback in the track subtitle; fullscreen keeps it inline.
+/// An actionable failure takes priority over any residual buffering state.
+pub(super) fn playback_feedback(
+    playback: &PlaybackState,
+    accent: Hsla,
+    narrow: bool,
+    on_retry: impl Fn(&gpui_kit::ClickEvent, &mut Window, &mut App) + 'static,
+    cx: &App,
+) -> Option<gpui_kit::AnyElement> {
+    if let Some(error) = &playback.error {
+        return Some(render_playback_error_chip(error, narrow, on_retry, cx));
+    }
+    playback.stall.map(|stall| render_stall_chip(stall, accent))
+}
+
 /// 播放中数据停止到达时的紧凑提示：转圈图标 + 已等待秒数。
 /// 目的不是报错，而是让用户立刻分清「在等网络」与「卡死」。
 fn render_stall_chip(stall: Duration, accent: Hsla) -> gpui_kit::AnyElement {
@@ -139,7 +192,9 @@ fn render_stall_chip(stall: Duration, accent: Hsla) -> gpui_kit::AnyElement {
     };
     h_flex()
         .id("player-stall")
-        .flex_none()
+        .debug_selector(|| "player-stall".into())
+        .min_w_0()
+        .max_w_full()
         .h(px(20.0))
         .px_1p5()
         .gap_1()
@@ -157,21 +212,40 @@ fn render_stall_chip(stall: Duration, accent: Hsla) -> gpui_kit::AnyElement {
                     |icon, delta| icon.transform(Transformation::rotate(percentage(delta))),
                 ),
         )
-        .child(label)
+        .child(div().min_w_0().truncate().child(label))
         .into_any_element()
 }
 
-/// 播放失败的紧凑提示 + 立即重试。
-/// 播放条只有 24px 高，这里只显示归因摘要，完整原因放在悬停提示里。
-fn render_playback_error_chip(error: String, cx: &Context<NavidromeApp>) -> gpui_kit::AnyElement {
-    let tooltip = error.clone();
-    let summary = error
-        .split_once(": ")
-        .map_or(error.as_str(), |(summary, _)| summary)
-        .to_string();
+/// The summary may shrink but the retry target must stay visible. The button
+/// stops clicks from also triggering the parent track's Now Playing action.
+fn render_playback_error_chip(
+    error: &str,
+    narrow: bool,
+    on_retry: impl Fn(&gpui_kit::ClickEvent, &mut Window, &mut App) + 'static,
+    cx: &App,
+) -> gpui_kit::AnyElement {
+    let summary = error.split_once(": ").map_or(error, |(summary, _)| summary);
+    let tooltip = error.to_owned();
+    let retry = ghost_button("player-retry")
+        .debug_selector(|| "player-retry".into())
+        .xsmall()
+        .h(px(20.0))
+        .px_1()
+        .flex_none()
+        .accessibility_label(t!("Retry"))
+        .tooltip(format!("{} · {error}", t!("Retry")))
+        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+        .on_click(on_retry);
+    let retry = if narrow {
+        retry.icon(AppIcon::Refresh)
+    } else {
+        retry.label(t!("Retry"))
+    };
     h_flex()
         .id("player-error")
-        .flex_none()
+        .debug_selector(|| "player-error".into())
+        .min_w_0()
+        .max_w_full()
         .h(px(20.0))
         .gap_1()
         .items_center()
@@ -181,20 +255,13 @@ fn render_playback_error_chip(error: String, cx: &Context<NavidromeApp>) -> gpui
         .child(
             div()
                 .id("player-error-text")
+                .min_w_0()
                 .max_w(px(150.0))
                 .truncate()
                 .tooltip(move |window, cx| Tooltip::new(tooltip.clone()).build(window, cx))
-                .child(summary),
+                .child(summary.to_owned()),
         )
-        .child(
-            ghost_button("player-retry")
-                .label(t!("Retry"))
-                .xsmall()
-                .on_click(cx.listener(|this, _, _, cx| {
-                    this.retry_current_track();
-                    cx.notify();
-                })),
-        )
+        .child(retry)
         .into_any_element()
 }
 
