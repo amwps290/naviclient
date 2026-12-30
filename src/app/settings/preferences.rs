@@ -4,6 +4,10 @@ use crate::app::prelude::*;
 
 impl NavidromeApp {
     pub(in crate::app) fn apply_cache_directory(&mut self, cache_dir: Option<PathBuf>) {
+        if let Err(error) = self.offline_outbox.save_pending() {
+            self.report_offline_save_error(error);
+            return;
+        }
         let mut next = self.config.clone();
         next.cache_dir = cache_dir;
         let effective_dir = match config::prepare_audio_cache_dir(&next) {

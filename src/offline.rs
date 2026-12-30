@@ -13,5 +13,5 @@ mod store;
 mod tests;
 
 pub(crate) use download::{download_track, OfflineDownloadOutcome};
-pub(crate) use outbox::{OfflineOutbox, PendingSyncOp};
+pub(crate) use outbox::{OfflineOutbox, PendingSyncOp, SyncOutcome, SyncRequest};
 pub(crate) use store::{OfflineStats, OfflineStore, OfflineTrackStatus};

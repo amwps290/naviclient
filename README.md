@@ -35,6 +35,12 @@ JavaScript runtime.
   without a backend keep using the config file and a note in Settings shows
   the current mode). Removing a server asks whether to also delete its local
   data (saved session, loudness and genre caches, stored credential)
+- Offline favorites and play counts are queued per source. Reconnecting to that
+  source or refreshing its library retries pending operations. Settings → Playback
+  shows pending and failed counts and offers a manual retry. Unconfirmed play
+  counts (e.g. a lost reply or interrupted submission) are never retried
+  automatically: **Resend one** can double-count a play. If a local save fails,
+  keep the app open and retry saving before exiting.
 - Home, artists, albums, playlists, and search views
 - Bilibili account sign-in by QR code and browsing your own favorite folders,
   usable without a Navidrome server. Folder pages and video parts appear in

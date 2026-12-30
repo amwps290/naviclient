@@ -275,12 +275,80 @@ impl NavidromeApp {
             settings_row(t!("Offline downloads"), Some(summary.into()), controls, cx)
         };
 
-        settings_group(
-            Some(t!("Streaming & cache").into()),
-            None,
-            vec![quality_row, cache_limit_row, cache_row, offline_row],
-            cx,
-        )
+        let mut rows = vec![quality_row, cache_limit_row, cache_row, offline_row];
+        rows.extend(self.offline_sync_rows(cx));
+        settings_group(Some(t!("Streaming & cache").into()), None, rows, cx)
+    }
+
+    fn offline_sync_rows(&self, cx: &Context<Self>) -> Vec<gpui_kit::AnyElement> {
+        let mut rows = Vec::new();
+        if self.offline_outbox.dirty() {
+            rows.push(settings_row(
+                t!("Unsaved offline changes"),
+                Some(t!("Keep the app open until these changes are saved.").into()),
+                settings_inline_action("save-offline-queue", t!("Retry"), cx)
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        if let Err(error) = this.offline_outbox.save_pending() {
+                            this.report_offline_save_error(error);
+                        }
+                        cx.notify();
+                    }))
+                    .into_any_element(),
+                cx,
+            ));
+        }
+        let Some(api) = self.api.as_ref() else {
+            return rows;
+        };
+        let status = self.offline_outbox.status(api.id());
+        let disabled = self.config.offline_mode || status.busy;
+        if status.pending > 0 {
+            let source = api.id().clone();
+            let summary = t!(
+                "%{source} · %{pending} pending · %{failed} failed",
+                source = self.active_server_label(),
+                pending = status.pending,
+                failed = status.failed
+            );
+            rows.push(settings_row(
+                t!("Offline sync"),
+                Some(summary.into()),
+                settings_inline_action(
+                    "retry-offline-sync",
+                    if status.busy {
+                        t!("Syncing…")
+                    } else {
+                        t!("Retry")
+                    },
+                    cx,
+                )
+                .disabled(disabled)
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    if this.api.as_ref().is_some_and(|api| api.id() == &source) {
+                        this.flush_offline_outbox();
+                        cx.notify();
+                    }
+                }))
+                .into_any_element(),
+                cx,
+            ));
+        }
+        if status.uncertain > 0 {
+            let source = api.id().clone();
+            rows.push(settings_row(
+                t!("Unconfirmed plays: %{count}", count = status.uncertain),
+                Some(t!("%{source} may already have counted these plays. Resending can count a play twice.", source = self.active_server_label()).into()),
+                settings_inline_action("resend-offline-play", t!("Resend one"), cx)
+                    .disabled(disabled)
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        if this.api.as_ref().is_some_and(|api| api.id() == &source) {
+                            this.start_offline_sync(true);
+                            cx.notify();
+                        }
+                    })).into_any_element(), cx,
+            ));
+        }
+        rows
     }
 
     fn render_output_settings(&self, cx: &Context<Self>) -> gpui_kit::AnyElement {

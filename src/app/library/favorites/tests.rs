@@ -273,3 +273,30 @@ fn favorite_writes_require_a_matching_provider_and_write_capability() {
     assert!(!favorite_write_allowed(Some(&video), Some(&video)));
     assert!(!favorite_write_allowed(None, None));
 }
+
+#[test]
+fn queued_choices_override_stale_reads_only_for_their_owner() {
+    use crate::source::ProviderKind;
+    let dir = tempfile::tempdir().unwrap();
+    let a = SourceId::new(ProviderKind::OpenSubsonic, "a");
+    let b = SourceId::new(ProviderKind::OpenSubsonic, "b");
+    let mut outbox = OfflineOutbox::open(dir.path());
+    outbox
+        .push(PendingSyncOp::favorite(a.clone(), &key("add"), true))
+        .unwrap();
+    outbox
+        .push(PendingSyncOp::favorite(a.clone(), &key("remove"), false))
+        .unwrap();
+    let mut state = FavoritesState::default();
+    load(
+        &mut state,
+        &mut LibraryRequests::default(),
+        favorites(&["remove"]),
+    );
+    state.apply_queued_favorites(&outbox, &b);
+    assert!(state.is_starred(&key("remove")));
+    assert!(!state.is_starred(&key("add")));
+    state.apply_queued_favorites(&outbox, &a);
+    assert!(!state.is_starred(&key("remove")));
+    assert!(state.is_starred(&key("add")));
+}

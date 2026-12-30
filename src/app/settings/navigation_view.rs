@@ -18,7 +18,7 @@ impl SettingsSection {
         let keywords = match self {
             Self::Sources => "music sources servers navidrome bilibili webdav local folders 音乐源 服务器 本地 文件夹",
             Self::Proxies => "proxies proxy network route 代理 网络",
-            Self::Playback => "playback audio cache streaming output equalizer normalization volume 播放 音频 缓存 输出 均衡器 音量",
+            Self::Playback => "playback audio cache streaming offline sync 离线 同步 離線 output equalizer normalization volume 播放 音频 缓存 输出 均衡器 音量",
             Self::Lyrics => "lyrics translation online lrclib kugou netease overlay 歌词 翻译 在线 桌面歌词",
             Self::Desktop => "desktop notifications close minimizes tray backup restore 桌面 通知 托盘 备份 恢复",
             Self::Appearance => "appearance theme language motion reduce motion 外观 主题 语言 动效",

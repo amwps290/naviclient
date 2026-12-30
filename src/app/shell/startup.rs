@@ -10,6 +10,9 @@ impl Drop for NavidromeApp {
         let (_, closed_rx) = mpsc::channel();
         drop(std::mem::replace(&mut self.rx, closed_rx));
         self.save_playback_before_exit();
+        if let Err(error) = self.offline_outbox.save_pending() {
+            log::warn!("could not persist offline sync queue on exit: {error:#}");
+        }
         // Close the bounded frame channel before Runtime::drop waits for its
         // blocking worker; otherwise a producer could wait on a full queue.
         self.vinyl_cover.cancel_pending();
@@ -329,6 +332,12 @@ impl NavidromeApp {
             library_requests: LibraryRequests::default(),
             server_removal: ServerRemovalState::default(),
         };
+        if let Some(error) = app.offline_outbox.read_error() {
+            app.notify_error(t!(
+                "Could not read offline sync queue: %{error}",
+                error = error
+            ));
+        }
         if let Some(error) = cache_directory_error {
             app.notify_error(t!(
                 "Unable to use cache directory %{dir}: %{error}",

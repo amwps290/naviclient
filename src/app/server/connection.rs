@@ -52,8 +52,8 @@ impl NavidromeApp {
                     }
                 } else {
                     self.load_open_subsonic_info(discovery);
-                    self.flush_offline_outbox();
                 }
+                self.flush_offline_outbox();
             }
             Err(error) => {
                 let notification = t!("Connection failed: %{error}", error = error).to_string();

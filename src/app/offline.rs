@@ -2,10 +2,10 @@
 
 use crate::app::playback::display::format_file_size;
 use crate::app::prelude::*;
-use crate::offline::{
-    download_track, OfflineDownloadOutcome, OfflineStats, OfflineTrackStatus, PendingSyncOp,
-};
+use crate::offline::{download_track, OfflineDownloadOutcome, OfflineStats, OfflineTrackStatus};
 use crate::source::{HttpResource, MediaKey, PlaybackResource, ProviderKind, SourceId};
+
+mod sync;
 
 impl NavidromeApp {
     /// Whether offline mode is active for the currently browsed network source.
@@ -36,7 +36,6 @@ impl NavidromeApp {
         if enabled {
             self.notify_success(t!("Offline mode enabled — showing downloaded tracks only."));
         } else {
-            self.flush_offline_outbox();
             self.notify_success(t!("Back online — refreshing library."));
         }
         self.refresh_library();
@@ -256,60 +255,12 @@ impl NavidromeApp {
         }
     }
 
-    pub(in crate::app) fn queue_offline_scrobble(&mut self, source: SourceId, song_id: String) {
-        let _ = self
-            .offline_outbox
-            .push(PendingSyncOp::Scrobble { source, song_id });
-    }
-
-    pub(in crate::app) fn queue_offline_favorite(
-        &mut self,
-        source: SourceId,
-        key: &FavoriteKey,
-        starred: bool,
-    ) {
-        let _ = self
-            .offline_outbox
-            .push(PendingSyncOp::favorite(source, key, starred));
-    }
-
-    pub(in crate::app) fn flush_offline_outbox(&mut self) {
-        if self.config.offline_mode || self.offline_outbox.len() == 0 {
-            return;
-        }
-        let Some(api) = self.api.clone() else {
-            return;
-        };
-        let ops = self.offline_outbox.take_for_source(api.id());
-        if ops.is_empty() {
-            return;
-        }
-        self.spawn_future(async move {
-            for op in ops {
-                match op {
-                    PendingSyncOp::Scrobble { song_id, .. } => {
-                        if let Err(error) = api.scrobble(&song_id, true).await {
-                            log::warn!("offline scrobble replay failed: {error:#}");
-                        }
-                    }
-                    PendingSyncOp::SetFavorite {
-                        kind, id, starred, ..
-                    } => {
-                        let key = FavoriteKey::new(kind.into(), id);
-                        if let Err(error) = api.set_favorite(&key, starred).await {
-                            log::warn!("offline favorite replay failed: {error:#}");
-                        }
-                    }
-                }
-            }
-        });
-    }
-
     /// Populate all browsing views from the protected offline manifest without network I/O.
     pub(in crate::app) fn load_offline_library(&mut self) {
         let Some(source) = self.api.as_ref().map(|api| api.id().clone()) else {
             return;
         };
+        self.load_favorites();
         let stats = self.offline_store.stats(Some(&source));
         let mut info = ServerInfo {
             app_name: Some(t!("Offline mode").to_string()),

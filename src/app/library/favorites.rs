@@ -2,6 +2,7 @@
 
 use super::requests::{LibraryLoad, LibraryRequest, LibraryRequests};
 use crate::app::prelude::*;
+use crate::offline::{OfflineOutbox, PendingSyncOp};
 use crate::source::SourceId;
 
 // Favorite keys and the optimistic index belong to the browsing source only.
@@ -46,6 +47,21 @@ impl FavoritesState {
 
     pub(in crate::app) fn is_pending(&self, key: &FavoriteKey) -> bool {
         self.pending.contains_key(key)
+    }
+
+    // A server snapshot may predate queued writes, even during reconnect.
+    fn apply_queued_favorites(&mut self, outbox: &OfflineOutbox, source: &SourceId) {
+        for (key, starred) in outbox.favorite_overrides(source) {
+            if starred {
+                self.confirmed_ids.insert(key);
+            } else {
+                self.confirmed_ids.remove(&key);
+            }
+        }
+    }
+
+    pub(in crate::app) fn invalidate_load(&mut self) {
+        self.load = LibraryLoad::default();
     }
 
     pub(in crate::app) fn begin_load(&mut self, requests: &mut LibraryRequests) -> LibraryRequest {
@@ -120,7 +136,7 @@ impl FavoritesState {
             }
             // Reads started before acknowledgment can contain the old value.
             // The caller starts a fresh read after each successful change.
-            self.load = LibraryLoad::default();
+            self.invalidate_load();
         }
         // Failed changes expose the latest confirmed snapshot; they never
         // blindly invert an optimistic value copied into the server index.
@@ -145,6 +161,44 @@ impl NavidromeApp {
         else {
             return;
         };
+        let offline = self.offline_mode_for_source(api.id());
+        let favorites = &mut self.state.favorites;
+        favorites.apply_queued_favorites(&self.offline_outbox, api.id());
+        if offline {
+            // Invalidate late online snapshots. Only pinned metadata is available offline.
+            favorites.invalidate_load();
+            if self.state.view == View::Favorites {
+                favorites.items = Favorites {
+                    songs: self
+                        .offline_store
+                        .songs_for_source(api.id())
+                        .into_iter()
+                        .filter(|s| {
+                            favorites.is_starred(&FavoriteKey::new(FavoriteKind::Song, &s.id))
+                        })
+                        .collect(),
+                    albums: self
+                        .offline_store
+                        .albums(api.id(), self.state.albums_sort)
+                        .into_iter()
+                        .filter(|a| {
+                            favorites.is_starred(&FavoriteKey::new(FavoriteKind::Album, &a.id))
+                        })
+                        .collect(),
+                    artists: self
+                        .offline_store
+                        .artists(api.id())
+                        .into_iter()
+                        .filter(|a| {
+                            favorites.is_starred(&FavoriteKey::new(FavoriteKind::Artist, &a.id))
+                        })
+                        .collect(),
+                };
+                self.state
+                    .clear_song_selection_for_scope(SongScope::Favorites);
+            }
+            return;
+        }
         let request = self.state.favorites.begin_load(&mut self.library_requests);
         let tx = self.tx.clone();
         self.spawn_future(async move {
@@ -182,9 +236,25 @@ impl NavidromeApp {
                 self.favorite_pop_revision,
             ));
         }
-        if self.offline_mode_for_source(api.id()) {
-            self.queue_offline_favorite(api.id().clone(), &change.key, change.starred);
-            self.finish_favorite_change(change, Ok(()));
+        let offline = self.offline_mode_for_source(api.id());
+        // Don't let a new online click race a replay for the same key.
+        if offline
+            || self
+                .offline_outbox
+                .favorite_overrides(api.id())
+                .any(|(key, _)| key == change.key)
+        {
+            let op = PendingSyncOp::favorite(api.id().clone(), &change.key, change.starred);
+            let saved = self.offline_outbox.push(op);
+            self.state.favorites.complete_change(&change, Ok(()));
+            if offline && self.state.view == View::Favorites {
+                self.load_favorites();
+            }
+            match saved {
+                Err(error) => self.report_offline_save_error(error),
+                Ok(()) if !offline => self.flush_offline_outbox(),
+                Ok(()) => {}
+            }
             return;
         }
         let tx = self.tx.clone();
@@ -224,6 +294,11 @@ impl NavidromeApp {
                             .filter_map(|song| song.cover_art.clone()),
                     )
                     .collect();
+                if let Some(api) = &self.api {
+                    self.state
+                        .favorites
+                        .apply_queued_favorites(&self.offline_outbox, api.id());
+                }
                 self.state
                     .clear_song_selection_for_scope(SongScope::Favorites);
                 self.preload_covers(covers);

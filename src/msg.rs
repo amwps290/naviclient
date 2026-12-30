@@ -217,6 +217,10 @@ pub enum Msg {
         request: LibraryRequest,
         result: Result<MatchedSongs, String>,
     },
+    OfflineSynced {
+        request: crate::offline::SyncRequest,
+        outcome: crate::offline::SyncOutcome,
+    },
     /// 单曲离线下载（Pin）完成。
     OfflineDownloaded {
         outcome: Box<crate::offline::OfflineDownloadOutcome>,

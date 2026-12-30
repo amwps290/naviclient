@@ -15,6 +15,18 @@ mod playback;
 mod playlists;
 mod server;
 
+/// A protocol-level negative acknowledgment, not an ambiguous transport failure.
+#[derive(Debug)]
+pub(crate) struct SubsonicRejection(String);
+
+impl std::fmt::Display for SubsonicRejection {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for SubsonicRejection {}
+
 #[derive(Clone)]
 pub struct OpenSubsonicProvider {
     client: reqwest::Client,
@@ -137,7 +149,11 @@ impl OpenSubsonicProvider {
                 .and_then(|e| e.get("message"))
                 .and_then(Value::as_str)
                 .unwrap_or("unknown server error");
-            return Err(anyhow!("Subsonic error {}: {message}", code.unwrap_or(-1)));
+            let message = format!("Subsonic error {}: {message}", code.unwrap_or(-1));
+            if body.get("status").and_then(Value::as_str) == Some("failed") {
+                return Err(SubsonicRejection(message).into());
+            }
+            return Err(anyhow!(message));
         }
 
         Ok(body.clone())

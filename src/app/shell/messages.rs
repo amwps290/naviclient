@@ -182,6 +182,9 @@ impl NavidromeApp {
                 Msg::ImportMatched { request, result } => {
                     self.finish_import_match(request, result, window, cx);
                 }
+                Msg::OfflineSynced { request, outcome } => {
+                    self.finish_offline_sync(request, outcome)
+                }
                 Msg::OfflineDownloaded { outcome } => {
                     self.finish_offline_download(*outcome);
                 }
