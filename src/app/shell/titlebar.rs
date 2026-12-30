@@ -187,17 +187,9 @@ impl NavidromeApp {
                     .truncate()
                     .child(track_label),
             )
-            .child(
-                h_flex()
-                    .w(px(140.0))
-                    .flex_none()
-                    .justify_end()
-                    .child(self.render_titlebar_actions(
-                        "now-playing-mini-player",
-                        "now-playing-settings",
-                        cx,
-                    )),
-            )
+            .child(h_flex().w(px(140.0)).flex_none().justify_end().child(
+                self.render_titlebar_actions("now-playing-mini-player", "now-playing-settings", cx),
+            ))
             .into_any_element()
     }
 }

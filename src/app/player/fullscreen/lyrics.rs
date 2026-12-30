@@ -291,21 +291,16 @@ impl NavidromeApp {
                     .child(body)
                     .when(manual_scroll_paused, |this| {
                         this.child(
-                            div()
-                                .absolute()
-                                .right_4()
-                                .bottom_4()
-                                .occlude()
-                                .child(
-                                    surface_button("fullscreen-lyrics-back-to-current")
-                                        .label(t!("Back to current line"))
-                                        .compact_action()
-                                        .rounded(px(tokens::radius::FULL))
-                                        .on_click(cx.listener(|this, _, _, cx| {
-                                            this.state.lyrics.resume_follow_now();
-                                            cx.notify();
-                                        })),
-                                ),
+                            div().absolute().right_4().bottom_4().occlude().child(
+                                surface_button("fullscreen-lyrics-back-to-current")
+                                    .label(t!("Back to current line"))
+                                    .compact_action()
+                                    .rounded(px(tokens::radius::FULL))
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.state.lyrics.resume_follow_now();
+                                        cx.notify();
+                                    })),
+                            ),
                         )
                     }),
             )

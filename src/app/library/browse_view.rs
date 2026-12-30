@@ -110,7 +110,9 @@ impl NavidromeApp {
                         empty_state(
                             AppIcon::Artists,
                             t!("No artists yet"),
-                            Some(t!("Refresh your library or check the active music source.").into()),
+                            Some(
+                                t!("Refresh your library or check the active music source.").into(),
+                            ),
                             cx,
                         )
                     } else {
@@ -118,52 +120,54 @@ impl NavidromeApp {
                     },
                 )
                 .into_any_element(),
-            View::Albums => {
-                v_flex()
-                    .gap_6()
-                    .child(
-                        h_flex()
-                            .w_full()
-                            .items_end()
-                            .gap_3()
-                            .child(div().flex_1().min_w_0().child(self.page_header(
-                                t!("Albums"),
-                                t!(
-                                    "%{count} albums in your library",
-                                    count = self.state.albums.len()
-                                ),
-                                cx,
-                            )))
-                            .child(self.render_album_sort_button(cx))
-                            .child(self.header_refresh_button(
-                                "refresh-albums",
-                                t!("Refresh albums"),
-                                self.state.albums.loading(),
-                                cx,
-                                |this, _cx| this.load_albums(),
-                            )),
-                    )
-                    .child(
-                        if self.state.albums.is_empty() && self.state.albums.loading() {
-                            self.render_album_skeleton_grid(window, cx)
-                        } else if self.state.albums.is_empty() {
-                            empty_state(
-                                AppIcon::Albums,
-                                t!("No albums yet"),
-                                Some(t!("Refresh your library or check the active music source.").into()),
-                                cx,
-                            )
-                        } else {
-                            self.render_virtual_album_grid(AlbumGridSource::Albums, cx, window)
-                        },
-                    )
-                    .when(self.state.albums.failed(), |this| {
-                        this.child(self.render_retry_row("retry-albums", cx, |this, _cx| {
+            View::Albums => v_flex()
+                .gap_6()
+                .child(
+                    h_flex()
+                        .w_full()
+                        .items_end()
+                        .gap_3()
+                        .child(div().flex_1().min_w_0().child(self.page_header(
+                            t!("Albums"),
+                            t!(
+                                "%{count} albums in your library",
+                                count = self.state.albums.len()
+                            ),
+                            cx,
+                        )))
+                        .child(self.render_album_sort_button(cx))
+                        .child(self.header_refresh_button(
+                            "refresh-albums",
+                            t!("Refresh albums"),
+                            self.state.albums.loading(),
+                            cx,
+                            |this, _cx| this.load_albums(),
+                        )),
+                )
+                .child(
+                    if self.state.albums.is_empty() && self.state.albums.loading() {
+                        self.render_album_skeleton_grid(window, cx)
+                    } else if self.state.albums.is_empty() {
+                        empty_state(
+                            AppIcon::Albums,
+                            t!("No albums yet"),
+                            Some(
+                                t!("Refresh your library or check the active music source.").into(),
+                            ),
+                            cx,
+                        )
+                    } else {
+                        self.render_virtual_album_grid(AlbumGridSource::Albums, cx, window)
+                    },
+                )
+                .when(self.state.albums.failed(), |this| {
+                    this.child(
+                        self.render_retry_row("retry-albums", cx, |this, _cx| {
                             this.load_more_albums()
-                        }))
-                    })
-                    .into_any_element()
-            }
+                        }),
+                    )
+                })
+                .into_any_element(),
             View::Genres => {
                 // 有旧数据（磁盘缓存）时直接渲染，仅在后台重验证中提示；
                 // 首次无缓存才显示骨架屏。

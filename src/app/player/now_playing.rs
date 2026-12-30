@@ -273,8 +273,9 @@ impl NavidromeApp {
                                             .text_color(if current {
                                                 p.text_secondary
                                             } else if synced {
-                                                p.text_secondary
-                                                    .opacity((lyric_opacity(distance) * 0.85).max(0.24))
+                                                p.text_secondary.opacity(
+                                                    (lyric_opacity(distance) * 0.85).max(0.24),
+                                                )
                                             } else {
                                                 p.text_secondary.opacity(0.76)
                                             })

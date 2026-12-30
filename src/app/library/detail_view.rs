@@ -363,13 +363,13 @@ impl NavidromeApp {
                             let offline_label = offline_label.clone();
                             album_app
                                 .update(cx, |_, cx| {
-                                    let mut menu = menu.item(
-                                        gpui_kit::component::menu::PopupMenuItem::new(t!(
-                                            "Add to playlist…"
-                                        ))
-                                        .disabled(playlists_editing || actions_disabled)
-                                        .on_click(cx.listener(
-                                            |this, _, window, cx| {
+                                    let mut menu =
+                                        menu.item(
+                                            gpui_kit::component::menu::PopupMenuItem::new(t!(
+                                                "Add to playlist…"
+                                            ))
+                                            .disabled(playlists_editing || actions_disabled)
+                                            .on_click(cx.listener(|this, _, window, cx| {
                                                 this.choose_playlist(
                                                     crate::playlist::song_ids(
                                                         this.state.album_details.songs(),
@@ -377,31 +377,26 @@ impl NavidromeApp {
                                                     window,
                                                     cx,
                                                 );
-                                            },
-                                        )),
-                                    );
+                                            })),
+                                        );
                                     if show_album_offline {
-                                        menu = menu.item(
-                                            gpui_kit::component::menu::PopupMenuItem::new(
-                                                offline_label,
-                                            )
-                                            .disabled(offline_disabled)
-                                            .on_click(cx.listener(
-                                                move |this, _, _, cx| {
-                                                    let tracks = this
-                                                        .state
-                                                        .album_details
-                                                        .songs()
-                                                        .to_vec();
+                                        menu =
+                                            menu.item(
+                                                gpui_kit::component::menu::PopupMenuItem::new(
+                                                    offline_label,
+                                                )
+                                                .disabled(offline_disabled)
+                                                .on_click(cx.listener(move |this, _, _, cx| {
+                                                    let tracks =
+                                                        this.state.album_details.songs().to_vec();
                                                     if all_pinned {
                                                         this.unpin_songs_offline(&tracks);
                                                     } else {
                                                         this.pin_songs_offline(tracks, None);
                                                     }
                                                     cx.notify();
-                                                },
-                                            )),
-                                        );
+                                                })),
+                                            );
                                     }
                                     menu
                                 })
@@ -409,7 +404,12 @@ impl NavidromeApp {
                         }),
                     )
                     .into_any_element(),
-                collapsed_meta: Some(div().truncate().child(collapsed_meta_parts).into_any_element()),
+                collapsed_meta: Some(
+                    div()
+                        .truncate()
+                        .child(collapsed_meta_parts)
+                        .into_any_element(),
+                ),
                 collapsed_actions: Some(
                     h_flex()
                         .gap_1p5()

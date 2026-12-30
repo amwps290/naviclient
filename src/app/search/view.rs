@@ -115,54 +115,54 @@ impl NavidromeApp {
                         .w_full()
                         .max_w(px(tokens::SEARCH_MAX_WIDTH))
                         .p_4()
-                    .gap_3()
-                    .rounded(px(tokens::radius::COVER))
-                    .bg(card_bg)
-                    .border_1()
-                    .border_color(card_border)
-                    .child(
-                        h_flex()
-                            .items_center()
-                            .justify_between()
-                            .child(
-                                div()
-                                    .text_xs()
-                                    .font_weight(FontWeight::SEMIBOLD)
-                                    .text_color(p.text_muted)
-                                    .child(t!("Recent searches")),
-                            )
-                            .child(
-                                ghost_button("clear-recent-searches")
-                                    .label(t!("Clear"))
-                                    .dense_action()
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.clear_recent_searches(cx);
-                                    })),
-                            ),
-                    )
-                    .child(h_flex().flex_wrap().gap_2().children(
-                        self.state.search.recent_queries().iter().enumerate().map(
-                            |(index, query)| {
-                                let query_click = query.clone();
-                                pill_filter_button(
-                                    SharedString::from(format!("recent-search-{index}")),
-                                    query.clone(),
-                                    false,
-                                    cx,
+                        .gap_3()
+                        .rounded(px(tokens::radius::COVER))
+                        .bg(card_bg)
+                        .border_1()
+                        .border_color(card_border)
+                        .child(
+                            h_flex()
+                                .items_center()
+                                .justify_between()
+                                .child(
+                                    div()
+                                        .text_xs()
+                                        .font_weight(FontWeight::SEMIBOLD)
+                                        .text_color(p.text_muted)
+                                        .child(t!("Recent searches")),
                                 )
-                                .on_click(cx.listener(
-                                    move |this, _, window, cx| {
-                                        let q = query_click.clone();
-                                        this.search_input.update(cx, |input, cx| {
-                                            input.set_value(q, window, cx);
-                                        });
-                                        this.submit_search(cx);
-                                        cx.notify();
-                                    },
-                                ))
-                            },
-                        ),
-                    )),
+                                .child(
+                                    ghost_button("clear-recent-searches")
+                                        .label(t!("Clear"))
+                                        .dense_action()
+                                        .on_click(cx.listener(|this, _, _, cx| {
+                                            this.clear_recent_searches(cx);
+                                        })),
+                                ),
+                        )
+                        .child(h_flex().flex_wrap().gap_2().children(
+                            self.state.search.recent_queries().iter().enumerate().map(
+                                |(index, query)| {
+                                    let query_click = query.clone();
+                                    pill_filter_button(
+                                        SharedString::from(format!("recent-search-{index}")),
+                                        query.clone(),
+                                        false,
+                                        cx,
+                                    )
+                                    .on_click(cx.listener(
+                                        move |this, _, window, cx| {
+                                            let q = query_click.clone();
+                                            this.search_input.update(cx, |input, cx| {
+                                                input.set_value(q, window, cx);
+                                            });
+                                            this.submit_search(cx);
+                                            cx.notify();
+                                        },
+                                    ))
+                                },
+                            ),
+                        )),
                 );
             } else {
                 content = content.child(
@@ -170,14 +170,14 @@ impl NavidromeApp {
                         .w_full()
                         .max_w(px(tokens::SEARCH_MAX_WIDTH))
                         .child(empty_state(
-                            AppIcon::Albums,
-                            t!("Search your library"),
-                            Some(
-                                t!("Find songs, albums, and artists across the active music source.")
-                                    .into(),
-                            ),
-                            cx,
-                        )),
+                        AppIcon::Albums,
+                        t!("Search your library"),
+                        Some(
+                            t!("Find songs, albums, and artists across the active music source.")
+                                .into(),
+                        ),
+                        cx,
+                    )),
                 );
             }
         }

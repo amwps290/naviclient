@@ -18,8 +18,9 @@ impl Render for NavidromeApp {
         self.sync_lyrics_dialog(window, cx);
         self.sync_fullscreen_viewport(window);
         let playback = self.playback_for_display();
-        let turntable_needed =
-            self.fullscreen.is_active() || self.mini_window.is_mini() || self.turntable_visible(window);
+        let turntable_needed = self.fullscreen.is_active()
+            || self.mini_window.is_mini()
+            || self.turntable_visible(window);
         if turntable_needed {
             let cover = self
                 .state
