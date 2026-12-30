@@ -1,11 +1,13 @@
 //! Short-lived undo state for destructive queue edits and reorders.
 
+use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 use rust_i18n::t;
 
-use super::logic::ShuffleHistory;
-use crate::models::PlaybackQueue;
+use super::logic::{history_index_after_insert, ShuffleHistory};
+use crate::app::shell::state::AppState;
+use crate::models::{PlaybackQueue, QueueEntry, QueueEntryId};
 use crate::source::SourceId;
 
 pub(in crate::app) const QUEUE_UNDO_TTL: Duration = Duration::from_secs(8);
@@ -39,6 +41,7 @@ pub(in crate::app) struct QueueUndoEntry {
     pub(in crate::app) shuffle_history: ShuffleHistory,
     pub(in crate::app) kind: QueueUndoKind,
     pub(in crate::app) expires_at: Instant,
+    follow_live_playback: bool,
     /// True when the edit stopped playback or displaced the currently playing entry.
     pub(in crate::app) displaced_current: bool,
     pub(in crate::app) resume_position: Option<Duration>,
@@ -71,9 +74,44 @@ impl QueueUndoState {
             shuffle_history: record.shuffle_history.clone(),
             kind: record.kind,
             expires_at: record.now + QUEUE_UNDO_TTL,
+            follow_live_playback: false,
             displaced_current: record.displaced_current,
             resume_position: record.resume_position,
         });
+    }
+
+    /// Play-next is relative to an occurrence, not its index after the edit.
+    /// Tail appends (including radio/continuation) always stay at the tail.
+    pub(super) fn retain_insert(&mut self, after: Option<QueueEntryId>, added: &[QueueEntry]) {
+        let Some(entry) = self.entry.as_mut() else {
+            return;
+        };
+        let at = match after {
+            Some(id) => {
+                let Some(index) = entry.queue.index_of(id) else {
+                    self.clear();
+                    return;
+                };
+                index + 1
+            }
+            None => 0,
+        };
+        entry.queue.insert_with_identities(at, added);
+        let shift = |i| history_index_after_insert(i, at, added.len());
+        entry.queue_index = entry.queue_index.map(shift);
+        entry.shuffle_history.remap(|i| Some(shift(i)));
+    }
+
+    pub(super) fn retain_append(&mut self, added: &[QueueEntry]) {
+        if let Some(entry) = self.entry.as_mut() {
+            entry.queue.insert_with_identities(entry.queue.len(), added);
+        }
+    }
+
+    pub(in crate::app) fn follow_live_playback(&mut self) {
+        if let Some(entry) = self.entry.as_mut() {
+            entry.follow_live_playback = true;
+        }
     }
 
     pub(in crate::app) fn revision(&self) -> u64 {
@@ -111,6 +149,34 @@ impl QueueUndoState {
 
     pub(in crate::app) fn clear(&mut self) {
         self.entry = None;
+    }
+}
+
+impl AppState {
+    pub(super) fn take_queue_undo(
+        &mut self,
+        now: Instant,
+        source: Option<&SourceId>,
+    ) -> Option<QueueUndoEntry> {
+        let mut entry = self.queue_undo.take(now, source)?;
+        if entry.follow_live_playback {
+            // A later selection supersedes both the resume point and the old
+            // shuffle trail. Map the live trail back into the restored ordering.
+            let positions: HashMap<_, _> = entry
+                .queue
+                .entries()
+                .iter()
+                .enumerate()
+                .map(|(index, item)| (item.id(), index))
+                .collect();
+            let remap = |index| positions.get(&self.queue.entry_id(index)?).copied();
+            entry.queue_index = Some(remap(self.queue_index?)?);
+            entry.shuffle_history = self.shuffle_history.clone();
+            entry.shuffle_history.remap(remap);
+            entry.displaced_current = false;
+            entry.resume_position = None;
+        }
+        Some(entry)
     }
 }
 

@@ -493,6 +493,7 @@ impl PreparedStart {
             QueueChange::Keep => {}
             QueueChange::Replace(queue) => {
                 state.song_selection.clear_scope(SongScope::Queue);
+                state.queue_undo.clear();
                 session.replace_queue(&queue);
                 state.queue = queue;
             }
@@ -530,6 +531,11 @@ pub(in crate::app) fn select_state(
     let Some(entry) = state.queue.entry_id(index) else {
         return false;
     };
+    // Removing the current row already selected its replacement in QueueEdits.
+    // A later skip or starting playback from a cleared queue must survive undo.
+    if state.queue_index != Some(index) || state.now_playing.is_none() {
+        state.queue_undo.follow_live_playback();
+    }
     let finished_listening =
         state.occurrence.select(entry, &song.id, selection) && state.listening.finish(false);
     state.queue_index = Some(index);

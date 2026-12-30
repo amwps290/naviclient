@@ -439,9 +439,11 @@ impl NavidromeApp {
                                         .tooltip(t!("Undo (Ctrl+Z)"))
                                         .dense_action()
                                         .text_color(p.brand)
-                                        .on_click(cx.listener(|this, _, _, cx| {
-                                            this.undo_queue_edit();
-                                            cx.notify();
+                                        .on_click(cx.listener(move |this, _, _, cx| {
+                                            if this.state.queue_undo.revision() == revision {
+                                                this.undo_queue_edit();
+                                                cx.notify();
+                                            }
                                         })),
                                 )
                                 .child(
@@ -452,9 +454,11 @@ impl NavidromeApp {
                                         tokens::ICON_BUTTON_XS,
                                     )
                                     .on_click(cx.listener(
-                                        |this, _, _, cx| {
-                                            this.state.queue_undo.clear();
-                                            cx.notify();
+                                        move |this, _, _, cx| {
+                                            if this.state.queue_undo.revision() == revision {
+                                                this.state.queue_undo.clear();
+                                                cx.notify();
+                                            }
                                         },
                                     )),
                                 ),

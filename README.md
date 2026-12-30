@@ -118,7 +118,10 @@ JavaScript runtime.
   to the playback source's own queue. Starting a single-source list switches
   back to that source's session.
 - Editable playback queue: play next, append to queue, remove, reorder,
-  clear-after-current and clear-all, plus append-all from albums and playlists
+  clear-after-current and clear-all, plus append-all from albums and playlists.
+  Use Undo or `Ctrl+Z` in Up Next within eight seconds to reverse a removal,
+  clear or reorder. Later additions stay in the queue and switching tracks
+  within the same source keeps the new track playing.
 - Song radio from any track action menu or the Now Playing screen: the seed starts
   immediately while the shared recommendation engine builds a 24-track
   continuation from server similarity, same-artist and same-genre facts.

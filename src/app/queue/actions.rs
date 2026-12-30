@@ -63,7 +63,6 @@ impl NavidromeApp {
         if !self.activate_playback_start(start.with_history(history)) {
             return false;
         }
-        self.state.queue_undo.clear();
         self.save_session();
         true
     }
@@ -227,8 +226,7 @@ impl NavidromeApp {
     pub(in crate::app) fn undo_queue_edit(&mut self) -> bool {
         let Some(entry) = self
             .state
-            .queue_undo
-            .take(std::time::Instant::now(), self.session.source())
+            .take_queue_undo(std::time::Instant::now(), self.session.source())
         else {
             return false;
         };

@@ -21,7 +21,7 @@ fn normalize_queue_origins(mut origins: Vec<QueueOrigin>, queue_len: usize) -> V
     origins
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct QueueEntryId(u64);
 
 /// Moving an entry retains its identity; copying it creates another occurrence.
@@ -206,6 +206,12 @@ impl PlaybackQueue {
             index..index,
             songs.into_iter().map(|song| QueueEntry::new(song, origin)),
         );
+    }
+
+    /// Mirror a later addition into an undo snapshot without minting new occurrences.
+    pub(crate) fn insert_with_identities(&mut self, at: usize, entries: &[QueueEntry]) {
+        self.entries
+            .splice(at..at, entries.iter().map(QueueEntry::clone_with_id));
     }
 
     pub fn append_entries(&mut self, entries: impl IntoIterator<Item = QueueEntry>) {

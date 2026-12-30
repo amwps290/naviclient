@@ -3,6 +3,7 @@
 use super::logic::{
     history_index_after_insert, queue_index_after_move, queue_index_after_remove, ShuffleHistory,
 };
+use super::undo::QueueUndoState;
 use crate::app::shell::state::AppState;
 use crate::app::songs::scope::SongScope;
 use crate::app::songs::selection::SongSelection;
@@ -21,6 +22,7 @@ pub(in crate::app) struct QueueEdits<'a> {
     index: &'a mut Option<usize>,
     history: &'a mut ShuffleHistory,
     selection: &'a mut SongSelection,
+    undo: &'a mut QueueUndoState,
 }
 
 impl AppState {
@@ -30,6 +32,7 @@ impl AppState {
             index: &mut self.queue_index,
             history: &mut self.shuffle_history,
             selection: &mut self.song_selection,
+            undo: &mut self.queue_undo,
         }
     }
 }
@@ -44,7 +47,12 @@ impl QueueEdits<'_> {
         let insert_at = self
             .index
             .map_or(0, |index| index.saturating_add(1).min(self.queue.len()));
+        let after = self.index.and_then(|index| self.queue.entry_id(index));
         self.queue.insert(insert_at, songs, QueueOrigin::Manual);
+        self.undo.retain_insert(
+            after,
+            &self.queue.entries()[insert_at..insert_at + inserted],
+        );
         self.remap(old_len, |index| {
             Some(history_index_after_insert(index, insert_at, inserted))
         });
@@ -66,6 +74,7 @@ impl QueueEdits<'_> {
         }
         let old_len = self.queue.len();
         self.queue.append_entries(entries);
+        self.undo.retain_append(&self.queue.entries()[old_len..]);
         self.remap(old_len, Some);
         self.select_first_if_empty(old_len == 0);
         true
