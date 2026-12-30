@@ -66,6 +66,16 @@ impl SongScope {
         !self.is_drawer()
     }
 
+    /// The play target shares the number slot. Reserve identical space for
+    /// actions in the header and rows, including a drawer's resting timestamp.
+    pub(super) fn action_column_width(self, compact: bool) -> f32 {
+        match (self, compact) {
+            (Self::Queue, false) => 124.0,
+            (Self::Queue | Self::History, true) | (_, false) => 60.0,
+            (_, true) => 28.0,
+        }
+    }
+
     /// Every row on an album page has the same cover, so showing it repeats noise.
     pub(in crate::app) fn shows_row_cover(self) -> bool {
         self != Self::AlbumDetail

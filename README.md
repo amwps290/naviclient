@@ -288,6 +288,11 @@ JavaScript runtime.
   header, album cards, and the album detail header all navigate to the
   artist or album page on click, with a hover highlight to signal the link.
   Items without a server-provided artist/album id fall back to static text
+- Click a song row to select it or double-click to play. Hovering a playable
+  row replaces its number or waveform with a Play button without shifting the
+  title. Ctrl/Shift-click on the button still selects; during multi-selection
+  checkmarks stay visible instead. The current track has an accent bar and
+  title, distinct from the selection background and keyboard outline.
 - Song lists support batch selection: Ctrl+click toggles rows, Shift+click
   selects a range from the keyboard cursor, Ctrl+A selects all, Esc clears.
   A floating action bar offers play / play-next / add-to-queue / add-to-

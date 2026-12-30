@@ -1,12 +1,15 @@
 //! Song row layout, current/selected highlights and event targets.
 
-use super::list::SongList;
 use super::row_actions::{SongDrag, SongRowTarget};
 use crate::app::prelude::*;
-use crate::app::shell::view_helpers::{
-    item_instance_key, song_row_click_action, SongRowClickAction, SONG_ROW_HEIGHT,
-};
+use crate::app::shell::view_helpers::item_instance_key;
+use crate::offline::OfflineTrackStatus;
 use crate::playlist::can_edit;
+use interaction::RowState;
+
+mod interaction;
+#[cfg(test)]
+mod tests;
 
 struct SongDragPreview {
     label: SharedString,
@@ -29,12 +32,58 @@ impl Render for SongDragPreview {
 }
 
 impl NavidromeApp {
+    fn row_subtitle(
+        &self,
+        scope: SongScope,
+        compact: bool,
+        song: &Song,
+        key: &str,
+        cx: &Context<Self>,
+    ) -> Option<gpui_kit::AnyElement> {
+        if !compact && scope == SongScope::AlbumDetail && song.bilibili_part.is_none() {
+            return None;
+        }
+        // In compact lists there is no separate artist column. Keep the
+        // original navigation targets, but don't repeat the album in its own list.
+        let artist = compact && song.bilibili_part.is_none() && !song.artist.trim().is_empty();
+        let album = !artist
+            || (!scope.is_drawer()
+                && scope != SongScope::AlbumDetail
+                && !song.album.trim().is_empty());
+        Some(
+            h_flex()
+                .min_w_0()
+                .gap(px(4.0))
+                .when(artist, |this| {
+                    this.child(self.song_artist_link(format!("song-row-artist-{key}"), song, cx))
+                })
+                .when(artist && album, |this| {
+                    this.child(div().flex_none().child("·"))
+                })
+                .when(album, |this| {
+                    let name = if song.album.trim().is_empty() {
+                        t!("Unknown album").to_string()
+                    } else {
+                        song.album.clone()
+                    };
+                    this.child(self.song_album_link(
+                        format!("song-row-album-{key}"),
+                        name,
+                        song,
+                        cx,
+                    ))
+                })
+                .into_any_element(),
+        )
+    }
+
     /// Resolve the live scoped row or queue occurrence when handling an event.
     pub(in crate::app) fn render_song_row(
         &self,
         scope: SongScope,
         index: usize,
         compact_columns: bool,
+        keyboard: bool,
         playback: &PlaybackState,
         cx: &Context<Self>,
     ) -> gpui_kit::AnyElement {
@@ -53,59 +102,25 @@ impl NavidromeApp {
                 QueueOrigin::AutoContinue => Some(t!("Auto")),
                 QueueOrigin::Manual | QueueOrigin::Playlist => None,
             });
-        let Some(song) = self.song_for_scope(scope, index) else {
+        let Some(songs) = self.state.songs_for_scope(scope) else {
             return div().into_any_element();
         };
-        let total = self.state.songs_for_scope(scope).map_or(0, SongList::len);
+        let Some(song) = songs.get(index) else {
+            return div().into_any_element();
+        };
+        let total = songs.len();
         let media_id = song
             .media_key()
             .map(|key| key.cache_key())
             .unwrap_or_else(|| song.id.clone());
-        let original_index = self
-            .state
-            .songs_for_scope(scope)
-            .and_then(|songs| songs.original_index(index))
-            .unwrap_or(index);
+        let original_index = songs.original_index(index).unwrap_or(index);
         let key = item_instance_key(scope.id(), "song", original_index, &media_id);
         let menu_app = cx.entity().downgrade();
         let button_menu_app = menu_app.clone();
-        let current_song = self
-            .state
-            .now_playing
-            .as_ref()
-            .is_some_and(|playing| playing.id == song.id && playing.source == song.source);
-        let current = if scope == SongScope::History {
-            index == 0 && current_song
-        } else {
-            current_song && (!editable || self.state.queue_index == Some(index))
-        };
-        let animated = current && playback.active && !playback.paused;
+        let row_state = RowState::new(&self.state, scope, index, song, playback, keyboard);
+        let current = row_state.current;
         let p = palette(cx);
-        let album = if song.album.trim().is_empty() {
-            t!("Unknown album").to_string()
-        } else {
-            song.album.clone()
-        };
-        let keyboard_selected =
-            self.state
-                .song_selection
-                .cursor()
-                .is_some_and(|(selected_scope, selected_index)| {
-                    selected_scope == scope && selected_index == index
-                });
-        let multi_selected = self.state.song_selection.contains(scope, index);
-        // 高亮优先级：多选 > 列表光标 > 正在播放，三者都用品牌淡底；
-        // 已带状态的行悬浮时不再变色，文字对比度始终有保证。
-        let highlighted = multi_selected || keyboard_selected || current;
-        // uniform_list 把每行当作独立根元素布局（Definite 可用宽度），
-        // 不会像普通容器那样横向拉伸，必须显式 w_full：否则行宽收缩为
-        // 内容宽度，行尾按钮、悬停/正在播放高亮都无法纵向对齐。
         let dark = cx.theme().is_dark();
-        let hover_bg = if dark {
-            hsla(0.0, 0.0, 1.0, 0.045)
-        } else {
-            p.sunken.opacity(0.82)
-        };
         let cover_border = if dark {
             hsla(0.0, 0.0, 1.0, 0.08)
         } else {
@@ -129,35 +144,32 @@ impl NavidromeApp {
             _ => false,
         };
         let drag_label: SharedString = format!("{} — {}", song.title, song.artist).into();
-        let row = h_flex()
-            .id(SharedString::from(key.clone()))
-            .group(row_group.clone())
-            .w_full()
-            .h(px(SONG_ROW_HEIGHT))
-            .px_3()
+        let position_text = if scope == SongScope::AlbumDetail {
+            let track = song
+                .track
+                .filter(|t| *t > 0)
+                .map(|t| t as usize)
+                .unwrap_or(original_index + 1);
+            match song.disc.filter(|d| *d > 1) {
+                Some(disc) => format!("{disc}-{track}"),
+                None => track.to_string(),
+            }
+        } else {
+            (original_index + 1).to_string()
+        };
+        let row = row_state
+            .surface(
+                &key,
+                row_group.clone(),
+                drag_label.clone(),
+                position_text,
+                cx,
+                move |this, action, cx| {
+                    this.click_song_row(target, action);
+                    cx.notify();
+                },
+            )
             .gap(if queue_drawer { px(8.0) } else { px(12.0) })
-            .relative()
-            .rounded(px(tokens::radius::ROW))
-            .when(highlighted, |this| this.bg(p.brand_soft))
-            .when(!highlighted, |this| {
-                this.hover(move |style| style.bg(hover_bg))
-            })
-            // 当前播放歌曲使用内收圆角强调竖条，不破坏行容器圆角。
-            .when(current, |this| {
-                this.child(
-                    div()
-                        .absolute()
-                        .left(px(3.0))
-                        .top(px(11.0))
-                        .bottom(px(11.0))
-                        .w(px(3.0))
-                        .rounded_full()
-                        .bg(p.brand),
-                )
-            })
-            .cursor_pointer()
-            .aria_label(drag_label.clone())
-            .aria_selected(highlighted)
             .when(reorderable, |this| {
                 this.on_drag(
                     SongDrag {
@@ -181,66 +193,7 @@ impl NavidromeApp {
                     this.drop_song_on_row(drag, target, cx);
                 }))
             });
-        let position_text = if scope == SongScope::AlbumDetail {
-            let track = song
-                .track
-                .filter(|t| *t > 0)
-                .map(|t| t as usize)
-                .unwrap_or(original_index + 1);
-            match song.disc.filter(|d| *d > 1) {
-                Some(disc) => format!("{disc}-{track}"),
-                None => track.to_string(),
-            }
-        } else {
-            (original_index + 1).to_string()
-        };
-        let position_indicator = if multi_selected {
-            div()
-                .size(px(22.0))
-                .flex()
-                .items_center()
-                .justify_center()
-                .rounded(px(tokens::radius::CONTROL))
-                .bg(p.brand)
-                .child(
-                    Icon::new(KitIcon::Check)
-                        .with_size(px(13.0))
-                        .text_color(p.on_brand),
-                )
-                .into_any_element()
-        } else if current {
-            self.render_playing_indicator(&key, true, animated, cx)
-        } else {
-            div()
-                .w_full()
-                .whitespace_nowrap()
-                .text_size(px(tokens::CAPTION))
-                .font_family(cx.theme().mono_font_family.clone())
-                .text_center()
-                .font_weight(if keyboard_selected {
-                    FontWeight::SEMIBOLD
-                } else {
-                    FontWeight::NORMAL
-                })
-                .text_color(if keyboard_selected {
-                    p.brand
-                } else {
-                    p.text_muted
-                })
-                .child(position_text)
-                .into_any_element()
-        };
-        row.child(
-            div()
-                .w(px(32.0))
-                .h_full()
-                .flex_none()
-                .flex()
-                .items_center()
-                .justify_center()
-                .child(position_indicator),
-        )
-        .when(scope.shows_row_cover(), |row| {
+        row.when(scope.shows_row_cover(), |row| {
             row.child(
                 div()
                     .w(px(42.0))
@@ -260,119 +213,15 @@ impl NavidromeApp {
                     )),
             )
         })
-        .child(
-            h_flex()
-                .flex_1()
-                .flex_grow(3.0)
-                .min_w_0()
-                .gap_2()
-                .text_color(if current { p.brand } else { p.text })
-                .child(
-                    v_flex()
-                        .flex_1()
-                        .min_w_0()
-                        .gap(px(2.0))
-                        .child(
-                            h_flex()
-                                .min_w_0()
-                                .items_center()
-                                .gap_1p5()
-                                .child(
-                                    div()
-                                        .flex_1()
-                                        .min_w_0()
-                                        .text_size(px(tokens::BODY))
-                                        .font_weight(if current {
-                                            FontWeight::SEMIBOLD
-                                        } else {
-                                            FontWeight::MEDIUM
-                                        })
-                                        .line_height(rems(1.25))
-                                        .truncate()
-                                        .child(song.title.clone()),
-                                )
-                                .when_some(recommendation_label, |this, label| {
-                                    this.child(
-                                        div()
-                                            .flex_none()
-                                            .px_1p5()
-                                            .py_0p5()
-                                            .rounded_full()
-                                            .bg(p.brand_soft)
-                                            .text_size(px(tokens::CAPTION))
-                                            .text_color(p.brand)
-                                            .child(label),
-                                    )
-                                })
-                                .when(
-                                    matches!(
-                                        self.song_offline_status(song),
-                                        crate::offline::OfflineTrackStatus::Ready
-                                            | crate::offline::OfflineTrackStatus::Downloading
-                                    ),
-                                    |this| {
-                                        let ready = self.song_offline_status(song)
-                                            == crate::offline::OfflineTrackStatus::Ready;
-                                        this.child(
-                                            div()
-                                                .flex_none()
-                                                .px_1p5()
-                                                .py_0p5()
-                                                .rounded_full()
-                                                .bg(if ready {
-                                                    p.online.opacity(0.14)
-                                                } else {
-                                                    p.brand_soft
-                                                })
-                                                .text_size(px(10.0))
-                                                .font_weight(FontWeight::MEDIUM)
-                                                .text_color(if ready { p.online } else { p.brand })
-                                                .child(if ready {
-                                                    t!("Offline")
-                                                } else {
-                                                    t!("Downloading")
-                                                }),
-                                        )
-                                    },
-                                ),
-                        )
-                        .when(
-                            scope != SongScope::AlbumDetail
-                                || compact_columns
-                                || song.bilibili_part.is_some(),
-                            |this| {
-                                let show_artist = (queue_drawer
-                                    || (scope == SongScope::AlbumDetail && compact_columns))
-                                    && song.bilibili_part.is_none();
-                                this.child(
-                                    div()
-                                        .min_w_0()
-                                        .truncate()
-                                        .text_size(px(tokens::META))
-                                        .text_color(p.text_secondary)
-                                        .line_height(rems(1.2))
-                                        .when(show_artist, |this| {
-                                            this.child(self.song_artist_link(
-                                                SharedString::from(format!(
-                                                    "song-row-artist-{key}"
-                                                )),
-                                                song,
-                                                cx,
-                                            ))
-                                        })
-                                        .when(!show_artist, |this| {
-                                            this.child(self.song_album_link(
-                                                SharedString::from(format!("song-row-album-{key}")),
-                                                album,
-                                                song,
-                                                cx,
-                                            ))
-                                        }),
-                                )
-                            },
-                        ),
-                ),
-        )
+        .child(track_text(
+            song.title.clone(),
+            current,
+            compact_columns,
+            self.row_subtitle(scope, compact_columns, song, &key, cx),
+            recommendation_label.map(Into::into),
+            self.song_offline_status(song),
+            cx,
+        ))
         .when(!compact_columns, |row| {
             row.child(
                 div()
@@ -404,14 +253,10 @@ impl NavidromeApp {
             let actions = h_flex()
                 .flex_none()
                 .h_full()
-                .w(px(match (editable, compact_columns) {
-                    (true, true) | (false, true) => 56.0,
-                    (true, false) => 124.0,
-                    (false, false) => 100.0,
-                }))
+                .w(px(scope.action_column_width(compact_columns)))
                 .items_center()
                 .justify_end()
-                .gap_0p5()
+                .gap(px(2.0))
                 .when(editable && !compact_columns, |slot| {
                     slot.child(
                         icon_button(
@@ -482,33 +327,6 @@ impl NavidromeApp {
                         )
                     },
                 )
-                .when(!editable, |slot| {
-                    slot.child(
-                        div()
-                            .flex_none()
-                            .when(!queue_drawer, |this| {
-                                this.opacity(0.0)
-                                    .group_hover(row_group.clone(), |style| style.opacity(1.0))
-                            })
-                            .child(
-                                icon_button(
-                                    SharedString::from(format!("play-song-{key}")),
-                                    PlayerIcon::Play,
-                                    t!("Play"),
-                                    tokens::ICON_BUTTON_XS,
-                                )
-                                .disabled(!self.state.song_scope_ready(scope))
-                                .text_color(if current { p.brand } else { p.text_secondary })
-                                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                                .on_click(cx.listener(
-                                    move |this, _, _, cx| {
-                                        this.click_song_row(target, SongRowClickAction::Play);
-                                        cx.notify();
-                                    },
-                                )),
-                            ),
-                    )
-                })
                 .child(
                     div()
                         .id(SharedString::from(format!("song-actions-trigger-{key}")))
@@ -545,7 +363,7 @@ impl NavidromeApp {
                 div()
                     .relative()
                     .flex_none()
-                    .w(px(56.0))
+                    .w(px(scope.action_column_width(compact_columns)))
                     .h_full()
                     .child(
                         h_flex()
@@ -573,15 +391,6 @@ impl NavidromeApp {
                 actions.into_any_element()
             }
         })
-        .on_click(
-            cx.listener(move |this, event: &gpui_kit::ClickEvent, _, cx| {
-                this.click_song_row(
-                    target,
-                    song_row_click_action(event.modifiers(), event.click_count()),
-                );
-                cx.notify();
-            }),
-        )
         .context_menu(move |menu, _, cx| {
             menu_app
                 .update(cx, |this, cx| {
@@ -598,56 +407,114 @@ impl NavidromeApp {
         })
         .into_any_element()
     }
+}
 
-    pub(in crate::app) fn render_playing_indicator(
-        &self,
-        song_id: &str,
-        current: bool,
-        animated: bool,
-        cx: &Context<Self>,
-    ) -> gpui_kit::AnyElement {
-        if !current {
-            if self.state.hovered_item.as_deref() == Some(song_id) {
-                return Icon::new(PlayerIcon::Play)
-                    .size(px(15.0))
-                    .text_color(palette(cx).text_muted)
-                    .into_any_element();
-            }
-            return div().w(px(16.0)).h(px(16.0)).flex_none().into_any_element();
-        }
-
-        let bar_heights = [7.0_f32, 13.0_f32, 9.0_f32];
-        h_flex()
-            .w(px(16.0))
-            .h(px(16.0))
-            .flex_none()
-            .items_end()
-            .justify_center()
-            .gap(px(2.0))
-            .children(bar_heights.into_iter().enumerate().map(|(index, height)| {
-                let bar = div()
-                    .w(px(3.0))
-                    .h(px(height))
-                    .rounded_full()
-                    .bg(palette(cx).brand);
-
-                if animated {
-                    let phase = index as f32 * 0.23;
-                    bar.with_animation(
-                        SharedString::from(format!("playing-{song_id}-{index}")),
-                        Animation::new(Duration::from_millis(720))
-                            .repeat()
-                            .with_easing(move |delta| {
-                                let shifted = (delta + phase) % 1.0;
-                                1.0 - (shifted * 2.0 - 1.0).abs()
-                            }),
-                        |bar, delta| bar.h(px(4.0 + delta * 10.0)),
-                    )
-                    .into_any_element()
-                } else {
-                    bar.opacity(0.7).into_any_element()
-                }
-            }))
-            .into_any_element()
-    }
+/// Give the title the first line. Queue origin and offline status belong on
+/// separate lines so two badges cannot consume the entire drawer column.
+fn track_text(
+    title: String,
+    current: bool,
+    compact: bool,
+    subtitle: Option<gpui_kit::AnyElement>,
+    origin: Option<SharedString>,
+    offline: OfflineTrackStatus,
+    cx: &App,
+) -> gpui_kit::Div {
+    let p = palette(cx);
+    v_flex()
+        .flex_1()
+        .flex_grow(3.0)
+        .min_w_0()
+        .gap(px(2.0))
+        .child(
+            h_flex()
+                .min_w_0()
+                .gap(px(6.0))
+                .child(
+                    div()
+                        .debug_selector(|| "row-title".into())
+                        .flex_1()
+                        .min_w_0()
+                        .text_size(px(tokens::BODY))
+                        .font_weight(if current {
+                            FontWeight::SEMIBOLD
+                        } else {
+                            FontWeight::MEDIUM
+                        })
+                        .text_color(if current { p.brand } else { p.text })
+                        .line_height(px(20.0))
+                        .truncate()
+                        .child(title),
+                )
+                .when(offline != OfflineTrackStatus::NotPinned, |this| {
+                    let ready = offline == OfflineTrackStatus::Ready;
+                    let color = if ready { p.online } else { p.brand };
+                    let label: SharedString = if ready {
+                        t!("Saved offline")
+                    } else {
+                        t!("Downloading")
+                    }
+                    .into();
+                    let badge = div()
+                        .id("song-offline")
+                        .flex_none()
+                        .text_color(color)
+                        .aria_label(label.clone())
+                        .tooltip(move |window, cx| Tooltip::new(label.clone()).build(window, cx));
+                    if compact {
+                        let icon = if ready {
+                            Icon::new(AppIcon::Download)
+                        } else {
+                            Icon::new(KitIcon::LoaderCircle)
+                        };
+                        this.child(badge.child(icon.with_size(px(14.0))))
+                    } else {
+                        this.child(
+                            badge
+                                .px_1p5()
+                                .py_0p5()
+                                .rounded_full()
+                                .bg(color.opacity(0.12))
+                                .text_size(px(10.0))
+                                .font_weight(FontWeight::MEDIUM)
+                                .child(if ready {
+                                    t!("Offline")
+                                } else {
+                                    t!("Downloading")
+                                }),
+                        )
+                    }
+                }),
+        )
+        .when_some(subtitle, |this, subtitle| {
+            this.child(
+                h_flex()
+                    .min_w_0()
+                    .gap(px(4.0))
+                    .text_size(px(tokens::META))
+                    .line_height(px(18.0))
+                    .text_color(p.text_secondary)
+                    .child(div().flex_1().min_w_0().overflow_hidden().child(subtitle))
+                    .when_some(origin, |this, label| {
+                        this.child(
+                            div()
+                                .id("song-origin")
+                                .debug_selector(|| "row-origin".into())
+                                .max_w(relative(0.5))
+                                .min_w_0()
+                                .truncate()
+                                .px(px(5.0))
+                                .rounded_full()
+                                .bg(p.brand_soft)
+                                .text_size(px(11.0))
+                                .line_height(px(16.0))
+                                .text_color(p.brand)
+                                .child(label.clone())
+                                .tooltip(move |window, cx| {
+                                    Tooltip::new(label.clone()).build(window, cx)
+                                }),
+                        )
+                    }),
+            )
+        })
 }

@@ -9,7 +9,6 @@ impl NavidromeApp {
         scope: SongScope,
         cx: &Context<Self>,
     ) -> gpui_kit::AnyElement {
-        let editable = scope == SongScope::Queue;
         // uniform_list 视口虚拟化：只构建可见行，长列表不再一次性挂载全部元素，
         // 滚动多久元素树就只有多大，与列表总长度无关。
         let Some(songs) = self.state.songs_for_scope(scope) else {
@@ -44,10 +43,23 @@ impl NavidromeApp {
         // 专辑 / 播放列表详情和队列页中表格占满剩余高度（表头固定，列表内部滚动）；
         // 收藏与搜索页的歌曲表格与其他分区共存，限制高度独立滚动。
         let fill = scope.fills_viewport();
-        let rows = cx.processor(move |this, range: Range<usize>, _window, cx| {
+        let rows = cx.processor(move |this, range: Range<usize>, window, cx| {
+            let keyboard = window.last_input_was_keyboard()
+                && window.is_window_active()
+                && !window.has_focused_input(cx)
+                && !window.has_active_dialog(cx)
+                && !this.state.settings.open
+                && !this
+                    .playlist_ui
+                    .menu_focus
+                    .as_ref()
+                    .is_some_and(|focus| focus.contains_focused(window, cx))
+                && this.state.active_song_list_scope() == Some(scope);
             let playback = this.audio.state();
             range
-                .map(|index| this.render_song_row(scope, index, compact_columns, &playback, cx))
+                .map(|index| {
+                    this.render_song_row(scope, index, compact_columns, keyboard, &playback, cx)
+                })
                 .collect::<Vec<_>>()
         });
         // 限高模式：显式给出列表高度 min(行数×行高, 视口)，不依赖 max_h。
@@ -151,7 +163,7 @@ impl NavidromeApp {
                         .flex_none()
                         .px_3()
                         .mb_1()
-                        .gap_3()
+                        .gap(px(12.0))
                         .items_center()
                         .border_b_1()
                         .border_color(header_border)
@@ -206,11 +218,11 @@ impl NavidromeApp {
                                     true,
                                 )),
                         )
-                        .child(div().w(px(match (editable, compact_columns) {
-                            (true, true) | (false, true) => 56.0,
-                            (true, false) => 124.0,
-                            (false, false) => 100.0,
-                        }))),
+                        .child(
+                            div()
+                                .flex_none()
+                                .w(px(scope.action_column_width(compact_columns))),
+                        ),
                 )
             })
             .child(

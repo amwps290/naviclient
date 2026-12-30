@@ -275,10 +275,6 @@ pub(in crate::app) struct SongSelectionSummary {
 }
 
 impl NavidromeApp {
-    pub(in crate::app) fn song_for_scope(&self, scope: SongScope, index: usize) -> Option<&Song> {
-        self.state.songs_for_scope(scope)?.get(index)
-    }
-
     /// 普通单击只移动列表光标，不中断当前播放；双击或 Enter 才播放。
     pub(in crate::app) fn select_song_row(&mut self, scope: SongScope, index: usize) {
         let len = self.state.songs_for_scope(scope).map_or(0, SongList::len);
