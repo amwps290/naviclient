@@ -10,6 +10,21 @@ impl NavidromeApp {
             return;
         };
         let source = api.id().clone();
+        if self.config.resume_mixed_queue {
+            let mixed = self
+                .server_cache_writer
+                .pending_mixed_session()
+                .or_else(config::load_mixed_session);
+            if mixed.is_some_and(|session| {
+                self.session
+                    .restore_mixed(&mut self.state, session, &self.config)
+            }) {
+                self.finish_session_restore();
+                return;
+            }
+            log::warn!("mixed queue unavailable or invalid; falling back to the playback source");
+            self.config.resume_mixed_queue = false;
+        }
         if let Some(session) = self
             .server_cache_writer
             .pending_source_session(&source)
@@ -26,7 +41,9 @@ impl NavidromeApp {
                 )
             })
         {
-            self.restore_session(session);
+            if self.session.restore(&mut self.state, session) {
+                self.finish_session_restore();
+            }
         }
     }
 

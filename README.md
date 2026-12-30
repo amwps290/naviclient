@@ -111,6 +111,12 @@ JavaScript runtime.
   cancels stale queue/quality/seek requests, and falls back to ordinary playback.
   Prepared tracks join the current output stream at the sample boundary without
   waiting for UI polling, including across sample-rate and channel changes.
+- A queue started from a cross-source playlist has its own `mixed-session.json`.
+  Restarting restores the selected track, position, queue order, origins and
+  shuffle history without overwriting any source's independent queue. If the
+  mixed session is invalid or references a removed source, startup falls back
+  to the playback source's own queue. Starting a single-source list switches
+  back to that source's session.
 - Editable playback queue: play next, append to queue, remove, reorder,
   clear-after-current and clear-all, plus append-all from albums and playlists
 - Song radio from any track action menu or the Now Playing screen: the seed starts

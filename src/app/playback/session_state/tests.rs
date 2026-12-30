@@ -434,13 +434,33 @@ fn missing_song_has_no_seek_timeline_or_display_clock_but_keeps_transport_diagno
 }
 
 #[test]
-fn periodic_saves_wait_for_five_seconds_and_advance_only_after_submission() {
+fn periodic_saves_wait_for_five_seconds_after_each_attempt() {
     let now = Instant::now();
     let mut session = SessionState::new(now);
     assert!(!session.should_save(now + Duration::from_millis(4999), true));
     assert!(session.should_save(now + SESSION_SAVE_INTERVAL, true));
     assert!(session.should_save(now + SESSION_SAVE_INTERVAL, true));
-    session.submitted(now + SESSION_SAVE_INTERVAL);
+    let mut state = AppState::default();
+    let owner = SourceId::new(ProviderKind::OpenSubsonic, "a");
+    session.bind_source(owner, Some(SERVER_URL));
+    assert!(session.restore(&mut state, saved_session(12.0)));
+    session.bind_source(
+        SourceId::new(ProviderKind::OpenSubsonic, "b"),
+        Some(SERVER_URL),
+    );
+    assert!(session
+        .snapshot_for_save(
+            &state,
+            &PlaybackState::default(),
+            now + SESSION_SAVE_INTERVAL
+        )
+        .is_none());
+    for poll in 1..100 {
+        assert!(!session.should_save(
+            now + SESSION_SAVE_INTERVAL + Duration::from_millis(poll * 50),
+            true
+        ));
+    }
     assert!(!session.should_save(now + SESSION_SAVE_INTERVAL, true));
     assert!(!session.should_save(now + Duration::from_millis(9999), true));
     assert!(session.should_save(now + Duration::from_secs(10), true));
@@ -693,4 +713,114 @@ fn play_resumes_a_saved_clock_but_restarts_after_a_terminal_output() {
         Duration::from_secs(60)
     );
     assert_eq!(session.start_position(song), Duration::ZERO);
+}
+
+fn mixed_fixture() -> (Config, PlaybackSession) {
+    use crate::source::SourceProfile;
+    let owner = SourceId::new(ProviderKind::OpenSubsonic, "home");
+    let local = SourceId::new(ProviderKind::LocalFolder, "home");
+    let config = Config {
+        playback_source: Some(owner.clone()),
+        resume_mixed_queue: true,
+        sources: vec![
+            SourceProfile::OpenSubsonic {
+                server_id: "home".into(),
+            },
+            SourceProfile::LocalFolder {
+                id: "home".into(),
+                name: "Local".into(),
+                roots: Vec::new(),
+            },
+        ],
+        ..Default::default()
+    };
+    let mut saved = saved_session(34.75);
+    saved.queue[0].source = Some(local);
+    saved.queue[1].source = Some(owner.clone());
+    saved.queue[1].id = saved.queue[0].id.clone();
+    saved.source = Some(owner);
+    (config, saved)
+}
+
+#[test]
+fn mixed_session_roundtrip_preserves_current_position_identical_ids_and_shuffle_history() {
+    let (mut config, saved) = mixed_fixture();
+    let mut state = AppState::default();
+    let mut session = SessionState::new(Instant::now());
+    session.bind_source(config.playback_source.clone().unwrap(), Some(SERVER_URL));
+    assert!(!session.restore(&mut state, saved.clone()));
+    assert!(session.restore_mixed(&mut state, saved.clone(), &config));
+    assert!(session.mixed());
+    assert_ne!(state.queue.entry_id(0), state.queue.entry_id(1));
+    assert_eq!(state.now_playing.as_ref().unwrap().source, saved.source);
+    let snapshot = session.snapshot(&state, &PlaybackState::default()).unwrap();
+    assert_eq!(
+        serde_json::to_value(&snapshot).unwrap(),
+        serde_json::to_value(&saved).unwrap()
+    );
+
+    // Advancing to the local track must change the active owner but not the queue namespace.
+    state.queue_index = Some(0);
+    state.now_playing = state.queue.song(0).cloned();
+    assert!(session
+        .snapshot(&state, &PlaybackState::default())
+        .is_none());
+    config.playback_source = saved.queue[0].source.clone();
+    session.bind_source(config.playback_source.clone().unwrap(), None);
+    let snapshot = session.snapshot(&state, &PlaybackState::default()).unwrap();
+    assert_eq!(snapshot.source, config.playback_source);
+    assert_eq!(snapshot.queue[1].source, saved.source);
+    let mut restarted = SessionState::new(Instant::now());
+    restarted.bind_source(config.playback_source.clone().unwrap(), None);
+    assert!(restarted.restore_mixed(&mut state, snapshot, &config));
+    assert_eq!(state.queue_index, Some(0));
+    assert_eq!(
+        state.now_playing.as_ref().unwrap().source,
+        config.playback_source
+    );
+    state.edit_queue().remove(1);
+    assert!(restarted.mixed());
+    let trimmed = restarted
+        .snapshot(&state, &PlaybackState::default())
+        .unwrap();
+    assert!(restarted.restore_mixed(&mut state, trimmed, &config));
+    state.edit_queue().clear();
+    state.now_playing = None;
+    let empty = restarted
+        .snapshot(&state, &PlaybackState::default())
+        .unwrap();
+    assert!(restarted.restore_mixed(&mut state, empty, &config));
+    assert!(state.queue.is_empty());
+}
+
+#[test]
+fn invalid_or_unselected_mixed_files_cannot_replace_an_existing_session() {
+    let (config, saved) = mixed_fixture();
+    let mut state = AppState::default();
+    let mut session = SessionState::new(Instant::now());
+    session.bind_source(config.playback_source.clone().unwrap(), Some(SERVER_URL));
+    assert!(session.restore(&mut state, saved_session(9.0)));
+    let before = state.queue.entry_id(1);
+    for case in 0..7 {
+        let mut config = config.clone();
+        let mut invalid = saved.clone();
+        match case {
+            0 => config.resume_mixed_queue = false,
+            1 => invalid.queue[0].source = None,
+            2 => invalid.queue_index = Some(0),
+            3 => invalid.source = None,
+            4 => invalid.queue_index = Some(2),
+            5 => invalid.server_url = "https://different.example".into(),
+            _ => {
+                config.sources.pop();
+            }
+        }
+        assert!(
+            !session.restore_mixed(&mut state, invalid, &config),
+            "case {case}"
+        );
+        assert!(!session.mixed());
+        assert_eq!(state.queue.entry_id(1), before);
+        assert_eq!(session.position(Duration::ZERO), Duration::from_secs(9));
+    }
 }

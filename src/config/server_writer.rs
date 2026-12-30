@@ -70,6 +70,17 @@ impl ServerCacheWriter {
         )
     }
 
+    pub(crate) fn pending_mixed_session(&self) -> Option<PlaybackSession> {
+        match self
+            .mailbox
+            .snapshot(None, CacheKind::MixedSession)?
+            .as_ref()
+        {
+            CacheSnapshot::MixedSession(value) => Some(value.clone()),
+            _ => None,
+        }
+    }
+
     pub(crate) fn pending_source_session(&self, source: &SourceId) -> Option<PlaybackSession> {
         match self
             .mailbox

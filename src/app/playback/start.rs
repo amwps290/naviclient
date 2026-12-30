@@ -444,6 +444,10 @@ impl PreparedStart {
         &self.source
     }
 
+    pub(super) fn replaces_with_mixed_queue(&self) -> bool {
+        matches!(&self.target.change, QueueChange::Replace(queue) if queue.has_mixed_sources())
+    }
+
     pub(in crate::app) fn entry(&self) -> QueueEntryId {
         self.target.entry
     }
@@ -489,6 +493,7 @@ impl PreparedStart {
             QueueChange::Keep => {}
             QueueChange::Replace(queue) => {
                 state.song_selection.clear_scope(SongScope::Queue);
+                session.replace_queue(&queue);
                 state.queue = queue;
             }
             QueueChange::Append { entries, .. } => {

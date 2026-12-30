@@ -263,3 +263,23 @@ fn browsing_switch_preserves_an_independent_playback_source_and_invalid_owner_is
     config.sync_active_profile();
     assert!(config.playback_source.is_none());
 }
+
+#[test]
+fn mixed_queue_opt_in_survives_external_tracks_but_not_deleted_sources() {
+    let mut config: Config = serde_json::from_str("{}").unwrap();
+    assert!(!config.resume_mixed_queue);
+    config.playback_source = Some(crate::local_playlists::external_files_source_id());
+    config.resume_mixed_queue = true;
+    let mut restored: Config =
+        serde_json::from_value(serde_json::to_value(config).unwrap()).unwrap();
+    restored.sync_active_profile();
+    assert!(restored.resume_mixed_queue);
+    assert_eq!(
+        restored.playback_source,
+        Some(crate::local_playlists::external_files_source_id())
+    );
+    restored.playback_source = Some(SourceId::new(ProviderKind::LocalFolder, "deleted"));
+    restored.sync_active_profile();
+    assert!(restored.playback_source.is_none());
+    assert!(!restored.resume_mixed_queue);
+}

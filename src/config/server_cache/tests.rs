@@ -552,3 +552,38 @@ fn typed_background_snapshots_preserve_all_five_native_json_formats_and_paths() 
     }
     assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 5);
 }
+
+#[test]
+fn mixed_snapshot_does_not_overwrite_or_migrate_a_source_session() {
+    let dir = tempfile::tempdir().unwrap();
+    let global = ServerCache::new(dir.path().into(), None);
+    let source = SourceId::new(ProviderKind::OpenSubsonic, "default");
+    let single = ServerCache::for_source(dir.path().into(), &source);
+    single
+        .save_snapshot(&CacheSnapshot::Session(session(19.0)))
+        .unwrap();
+    let mut mixed = session(99.0);
+    mixed.source = Some(source.clone());
+    mixed.queue[0].source = Some(source);
+    mixed.queue.push(Song {
+        source: Some(crate::local_playlists::external_files_source_id()),
+        ..Default::default()
+    });
+    global
+        .save_snapshot(&CacheSnapshot::MixedSession(mixed.clone()))
+        .unwrap();
+    assert_eq!(
+        single
+            .load::<PlaybackSession>(CacheKind::Session)
+            .unwrap()
+            .position_secs,
+        19.0
+    );
+    assert_eq!(single.remove(), 1);
+    assert!(single.session(&mixed.server_url).is_none());
+    let restored: PlaybackSession = global.load(CacheKind::MixedSession).unwrap();
+    assert_eq!(
+        serde_json::to_value(restored).unwrap(),
+        serde_json::to_value(mixed).unwrap()
+    );
+}

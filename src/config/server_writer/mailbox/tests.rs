@@ -175,3 +175,29 @@ fn worker_closure_and_stop_reject_new_work_without_discarding_unsaved_snapshots(
         assert_eq!(mailbox.flush(), Ok(()));
     }
 }
+
+#[test]
+fn mixed_queue_revisions_survive_discarding_a_server_named_default() {
+    let mailbox = Mailbox::default();
+    let source = SourceId::new(ProviderKind::OpenSubsonic, "default");
+    for position_secs in [5.0, 42.0] {
+        mailbox
+            .submit(
+                None,
+                CacheSnapshot::MixedSession(PlaybackSession {
+                    position_secs,
+                    ..Default::default()
+                }),
+            )
+            .unwrap();
+    }
+    mailbox.submit(Some("default"), session(27.0)).unwrap();
+    assert_eq!(mailbox.pending_count(), 2);
+    mailbox.discard_source(&source);
+    assert_eq!(mailbox.pending_count(), 1);
+    let pending = mailbox.snapshot(None, CacheKind::MixedSession).unwrap();
+    let CacheSnapshot::MixedSession(mixed) = pending.as_ref() else {
+        panic!("wrong cache kind")
+    };
+    assert_eq!(mixed.position_secs, 42.0);
+}

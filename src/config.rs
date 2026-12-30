@@ -11,7 +11,7 @@ mod server_writer;
 pub(crate) use cache_files::{is_audio_cache_name, prune_cache_files};
 pub(crate) use json::write_json_atomic;
 
-pub(crate) use server_cache::CacheSnapshot;
+pub(crate) use server_cache::{load_mixed_session, CacheSnapshot};
 pub(crate) use server_writer::ServerCacheWriter;
 
 pub use covers::{

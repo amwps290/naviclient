@@ -141,9 +141,12 @@ impl NavidromeApp {
             .playback_source
             .as_ref()
             .is_none_or(|old| old.id() != source.id() || old.base_url() != source.base_url());
-        let old_session = changing_source
-            .then(|| self.session.snapshot(&self.state, &self.audio.state()))
-            .flatten();
+        // Starting a mixed queue must preserve even a same-source outgoing queue.
+        // Within the mixed queue the new snapshot already covers the handoff.
+        let old_session = (!self.session.mixed()
+            && (changing_source || start.replaces_with_mixed_queue()))
+        .then(|| self.session.snapshot(&self.state, &self.audio.state()))
+        .flatten();
         let old_source = self.session.source().cloned();
         start.request.gain = self.song_gain(start.song());
         let preload_id = self.preload.reusable_resource_id(
@@ -172,14 +175,12 @@ impl NavidromeApp {
             self.record_finished_listening_event();
             self.persist_listening_history();
         }
-        if changing_source {
-            if let Some(snapshot) = old_session {
-                if let Some(owner) = old_source.as_ref() {
-                    if let Err(error) = self.server_cache_writer.submit_source(owner, snapshot) {
-                        log::warn!("could not queue outgoing playback session: {error}");
-                    }
-                }
+        if let (Some(snapshot), Some(owner)) = (old_session, old_source.as_ref()) {
+            if let Err(error) = self.server_cache_writer.submit_source(owner, snapshot) {
+                log::warn!("could not queue outgoing playback session: {error}");
             }
+        }
+        if changing_source {
             self.persist_loudness();
         }
         if self.api.as_ref().is_some_and(|api| api.id() == source.id()) {
@@ -187,7 +188,10 @@ impl NavidromeApp {
         }
         self.playback_source = Some(source);
         let playback_id = self.playback_source.as_ref().map(|api| api.id().clone());
-        if self.config.playback_source != playback_id {
+        if self.config.playback_source != playback_id
+            || self.config.resume_mixed_queue != self.session.mixed()
+        {
+            self.config.resume_mixed_queue = self.session.mixed();
             self.config.playback_source = playback_id;
             if let Err(error) = config::save(&self.config) {
                 self.notify_error(t!(

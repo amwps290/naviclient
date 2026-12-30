@@ -22,7 +22,12 @@ impl CacheKey {
     pub(super) fn new(server_id: Option<&str>, kind: CacheKind) -> Self {
         Self {
             provider: ProviderKind::OpenSubsonic,
-            scope: server_scope(server_id),
+            // Source scopes are never empty, even for a server named "default".
+            scope: if kind == CacheKind::MixedSession {
+                String::new()
+            } else {
+                server_scope(server_id)
+            },
             kind,
         }
     }

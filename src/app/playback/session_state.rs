@@ -1,12 +1,13 @@
 //! Playback session identity, pending resume position, restoration, and save throttling.
 
+use std::collections::HashSet;
 use std::time::{Duration, Instant};
 
 use crate::app::queue::logic::ShuffleHistory;
 use crate::app::shell::state::AppState;
 use crate::app::songs::scope::SongScope;
 use crate::audio::PlaybackState;
-use crate::models::{PlayModes, PlaybackQueue, PlaybackSession, Song};
+use crate::models::{Config, PlayModes, PlaybackQueue, PlaybackSession, Song};
 use crate::playback_timeline::PlaybackTimeline;
 use crate::source::{ProviderKind, SourceId};
 
@@ -21,7 +22,10 @@ struct SessionServer {
 pub(in crate::app) struct SessionState {
     server: Option<SessionServer>,
     resume_position: Option<Duration>,
-    last_saved: Instant,
+    last_attempt: Instant,
+    // Queue ownership is independent of the current track's playback source.
+    // Keep it across source handoffs and edits, even when only one track remains.
+    mixed: bool,
 }
 
 impl SessionState {
@@ -29,17 +33,27 @@ impl SessionState {
         Self {
             server: None,
             resume_position: None,
-            last_saved: now,
+            last_attempt: now,
+            mixed: false,
         }
     }
 
     pub(in crate::app) fn bind(&mut self, server_id: Option<&str>, server_url: Option<&str>) {
+        self.mixed = false;
         self.server = server_url.map(|url| SessionServer {
             id: server_id.map(str::to_string),
             url: url.to_string(),
             source: None,
         });
         self.clear_position();
+    }
+
+    pub(in crate::app) fn mixed(&self) -> bool {
+        self.mixed
+    }
+
+    pub(super) fn replace_queue(&mut self, queue: &PlaybackQueue) {
+        self.mixed = queue.has_mixed_sources();
     }
 
     pub(in crate::app) fn server_id(&self) -> Option<&str> {
@@ -129,8 +143,51 @@ impl SessionState {
                 song.source = Some(source.clone());
             }
         }
-        let restored = RestoredSession::prepare(session);
-        self.resume_position = restored.apply(state);
+        self.mixed = false;
+        self.resume_position = RestoredSession::prepare(session).apply(state);
+        true
+    }
+
+    /// Only the dedicated mixed file may contain foreign entries. Require an
+    /// explicit configured identity on every row and verify the playing owner.
+    pub(in crate::app) fn restore_mixed(
+        &mut self,
+        state: &mut AppState,
+        mut session: PlaybackSession,
+        config: &Config,
+    ) -> bool {
+        let Some(server) = &self.server else {
+            return false;
+        };
+        let Some(owner) = server.source.as_ref() else {
+            return false;
+        };
+        if !config.resume_mixed_queue
+            || config.playback_source.as_ref() != Some(owner)
+            || session.source.as_ref() != Some(owner)
+            || !session.matches_source(owner, Some(&server.url))
+            || !mixed_selection_matches(owner, session.queue_index, session.queue.len(), |i| {
+                session.queue.get(i)
+            })
+        {
+            return false;
+        }
+        let mut configured: HashSet<_> =
+            config.sources.iter().map(|profile| profile.id()).collect();
+        configured.insert(crate::local_playlists::external_files_source_id());
+        for song in &mut session.queue {
+            let Some(source) = &song.source else {
+                return false;
+            };
+            if !configured.contains(source) {
+                return false;
+            }
+            if source.provider == ProviderKind::Bilibili {
+                song.normalize_bilibili_title();
+            }
+        }
+        self.mixed = true;
+        self.resume_position = RestoredSession::prepare(session).apply(state);
         true
     }
 
@@ -140,13 +197,24 @@ impl SessionState {
         playback: &PlaybackState,
     ) -> Option<PlaybackSession> {
         let server = self.server.as_ref()?;
-        let (mut queue, queue_origins) = state.queue.snapshot();
-        if let Some(source) = self.source() {
-            if queue.iter().any(|song| !song.belongs_to(source)) {
+        // Reject invalid projections before cloning large song metadata arrays.
+        if self.mixed {
+            let owner = self.source()?;
+            if !mixed_selection_matches(owner, state.queue_index, state.queue.len(), |i| {
+                state.queue.song(i)
+            }) || state.queue.songs().any(|song| song.source.is_none())
+            {
                 return None;
             }
+        } else if let Some(source) = self.source() {
+            if state.queue.songs().any(|song| !song.belongs_to(source)) {
+                return None;
+            }
+        }
+        let (mut queue, queue_origins) = state.queue.snapshot();
+        if let Some(source) = self.source().filter(|_| !self.mixed) {
             for song in &mut queue {
-                song.source = Some(source.clone());
+                song.source.get_or_insert_with(|| source.clone());
             }
         }
         let (shuffle_played, shuffle_forward) = state.shuffle_history.snapshot();
@@ -166,12 +234,32 @@ impl SessionState {
         })
     }
 
-    pub(in crate::app) fn submitted(&mut self, now: Instant) {
-        self.last_saved = now;
+    /// Throttle even invalid snapshots and mailbox failures. Explicit edits and
+    /// shutdown still call this directly, without waiting for the periodic tick.
+    pub(in crate::app) fn snapshot_for_save(
+        &mut self,
+        state: &AppState,
+        playback: &PlaybackState,
+        now: Instant,
+    ) -> Option<PlaybackSession> {
+        self.last_attempt = now;
+        self.snapshot(state, playback)
     }
 
     pub(in crate::app) fn should_save(&self, now: Instant, has_queue: bool) -> bool {
-        has_queue && now.duration_since(self.last_saved) >= SESSION_SAVE_INTERVAL
+        has_queue && now.duration_since(self.last_attempt) >= SESSION_SAVE_INTERVAL
+    }
+}
+
+fn mixed_selection_matches<'a>(
+    owner: &SourceId,
+    index: Option<usize>,
+    len: usize,
+    song_at: impl FnOnce(usize) -> Option<&'a Song>,
+) -> bool {
+    match index {
+        Some(index) => song_at(index).and_then(|song| song.source.as_ref()) == Some(owner),
+        None => len == 0,
     }
 }
 

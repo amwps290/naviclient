@@ -58,12 +58,14 @@ impl Config {
                 });
             }
         }
-        if self
-            .playback_source
-            .as_ref()
-            .is_some_and(|source| !identities.contains(source))
-        {
+        if self.playback_source.as_ref().is_some_and(|source| {
+            !identities.contains(source)
+                && source != &crate::local_playlists::external_files_source_id()
+        }) {
             self.playback_source = None;
+        }
+        if self.playback_source.is_none() {
+            self.resume_mixed_queue = false;
         }
         if !self
             .active_source

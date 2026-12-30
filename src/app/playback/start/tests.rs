@@ -930,3 +930,45 @@ fn unavailable_items_have_a_bounded_skip_budget_and_resume_never_selects_another
     assert!(next.skip_unavailable(&state.queue).is_none());
     assert_eq!(state.now_playing.as_ref().unwrap().id, "old");
 }
+
+#[test]
+fn only_accepted_replacements_change_the_session_namespace() {
+    let mixed = || {
+        let other = Song {
+            source: Some(SourceId::new(
+                crate::source::ProviderKind::WebDav,
+                "storage",
+            )),
+            ..song("other")
+        };
+        let queue = PlaybackQueue::from_songs(vec![song("local"), other], QueueOrigin::Playlist);
+        prepared(
+            StartTarget::mixed_replacement(queue, 0).unwrap(),
+            Duration::ZERO,
+            Selection::New,
+        )
+    };
+    let mut state = state();
+    let mut session = session();
+    assert!(mixed().replaces_with_mixed_queue());
+    assert!(mixed().commit(&mut state, &mut session, |_| false).is_err());
+    assert!(!session.mixed());
+    mixed().commit(&mut state, &mut session, |_| true).unwrap();
+    assert!(session.mixed());
+    let regular = || {
+        let queue = PlaybackQueue::from_songs(vec![song("new")], QueueOrigin::Playlist);
+        prepared(
+            StartTarget::replacement(queue, 0).unwrap(),
+            Duration::ZERO,
+            Selection::New,
+        )
+    };
+    assert!(regular()
+        .commit(&mut state, &mut session, |_| false)
+        .is_err());
+    assert!(session.mixed());
+    regular()
+        .commit(&mut state, &mut session, |_| true)
+        .unwrap();
+    assert!(!session.mixed());
+}

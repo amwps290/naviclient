@@ -5,18 +5,24 @@ use crate::playback_timeline::PlaybackTimeline;
 
 impl NavidromeApp {
     pub(in crate::app) fn save_session(&mut self) {
-        let Some(snapshot) = self.session.snapshot(&self.state, &self.audio.state()) else {
+        let Some(snapshot) = self.session.snapshot_for_save(
+            &self.state,
+            &self.audio.state(),
+            std::time::Instant::now(),
+        ) else {
             return;
         };
-        let submitted = match self.session.source() {
-            Some(source) => self.server_cache_writer.submit_source(source, snapshot),
-            None => self
-                .server_cache_writer
-                .submit(self.session.server_id(), snapshot),
+        let submitted = if self.session.mixed() {
+            self.server_cache_writer
+                .submit(None, config::CacheSnapshot::MixedSession(snapshot))
+        } else if let Some(source) = self.session.source() {
+            self.server_cache_writer.submit_source(source, snapshot)
+        } else {
+            self.server_cache_writer
+                .submit(self.session.server_id(), snapshot)
         };
-        match submitted {
-            Ok(()) => self.session.submitted(std::time::Instant::now()),
-            Err(error) => log::warn!("could not queue playback session: {error}"),
+        if let Err(error) = submitted {
+            log::warn!("could not queue playback session: {error}");
         }
     }
 
@@ -46,10 +52,7 @@ impl NavidromeApp {
         }
     }
 
-    pub(in crate::app) fn restore_session(&mut self, session: PlaybackSession) {
-        if !self.session.restore(&mut self.state, session) {
-            return;
-        }
+    pub(in crate::app) fn finish_session_restore(&mut self) {
         self.state.queue_undo.clear();
         self.config.playback_modes = self.state.playback_modes;
         if let Some(song) = self.state.now_playing.clone() {

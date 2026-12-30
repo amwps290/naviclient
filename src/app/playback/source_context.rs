@@ -339,5 +339,6 @@ impl NavidromeApp {
         self.playback_source = None;
         self.playback_server = None;
         self.config.playback_source = None;
+        self.config.resume_mixed_queue = false;
     }
 }

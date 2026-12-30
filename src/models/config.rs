@@ -125,6 +125,9 @@ pub struct Config {
     /// Last accepted playback owner, independent of the selected browsing source.
     #[serde(default, deserialize_with = "sources::deserialize_active")]
     pub playback_source: Option<SourceId>,
+    /// Select the global mixed queue instead of the playback source's own session.
+    #[serde(default)]
+    pub resume_mixed_queue: bool,
     #[serde(default)]
     pub theme: ThemePreference,
     #[serde(default)]
@@ -191,6 +194,7 @@ impl Default for Config {
             sources: Vec::new(),
             active_source: None,
             playback_source: None,
+            resume_mixed_queue: false,
             theme: ThemePreference::Light,
             language: LanguagePreference::System,
             cache_dir: None,

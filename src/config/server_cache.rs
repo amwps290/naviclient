@@ -17,6 +17,7 @@ use crate::source::{ProviderKind, SourceId};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) enum CacheKind {
     Session,
+    MixedSession,
     Loudness,
     Genres,
     ListeningHistory,
@@ -24,6 +25,7 @@ pub(super) enum CacheKind {
 }
 
 impl CacheKind {
+    // Per-source cleanup must never remove the independent cross-source file.
     const ALL: [Self; 5] = [
         Self::Session,
         Self::Loudness,
@@ -35,6 +37,7 @@ impl CacheKind {
     fn stem(self) -> &'static str {
         match self {
             Self::Session => "session",
+            Self::MixedSession => "mixed-session",
             Self::Loudness => "loudness",
             Self::Genres => "genres",
             Self::ListeningHistory => "listening-history",
@@ -45,6 +48,7 @@ impl CacheKind {
     pub(super) fn label(self) -> &'static str {
         match self {
             Self::Session => "session",
+            Self::MixedSession => "mixed-session",
             Self::Loudness => "loudness cache",
             Self::Genres => "genres cache",
             Self::ListeningHistory => "listening history",
@@ -62,6 +66,7 @@ pub(crate) enum CacheSnapshot {
         snapshot: Box<CacheSnapshot>,
     },
     Session(PlaybackSession),
+    MixedSession(PlaybackSession),
     Loudness(HashMap<String, (f32, f32)>),
     Genres(Vec<Genre>),
     ListeningHistory(ListeningHistory),
@@ -93,6 +98,7 @@ impl CacheSnapshot {
         match self {
             Self::Scoped { snapshot, .. } => snapshot.kind(),
             Self::Session(_) => CacheKind::Session,
+            Self::MixedSession(_) => CacheKind::MixedSession,
             Self::Loudness(_) => CacheKind::Loudness,
             Self::Genres(_) => CacheKind::Genres,
             Self::ListeningHistory(_) => CacheKind::ListeningHistory,
@@ -136,6 +142,9 @@ impl ServerCache {
     }
 
     fn path(&self, kind: CacheKind) -> PathBuf {
+        if kind == CacheKind::MixedSession {
+            return self.dir.join("mixed-session.json");
+        }
         self.dir
             .join(format!("{}-{}.json", kind.stem(), self.scope))
     }
@@ -158,7 +167,9 @@ impl ServerCache {
             CacheSnapshot::Scoped { source, snapshot } => {
                 Self::for_source(self.dir.clone(), source).save_snapshot(snapshot.value())
             }
-            CacheSnapshot::Session(value) => self.save(kind, value),
+            CacheSnapshot::Session(value) | CacheSnapshot::MixedSession(value) => {
+                self.save(kind, value)
+            }
             CacheSnapshot::Loudness(value) => self.save(kind, value),
             CacheSnapshot::Genres(value) => self.save(kind, value),
             CacheSnapshot::ListeningHistory(value) => self.save(kind, value),
@@ -259,6 +270,10 @@ fn source_session(
         }
     }
     Some(session)
+}
+
+pub(crate) fn load_mixed_session() -> Option<PlaybackSession> {
+    ServerCache::current(None).load(CacheKind::MixedSession)
 }
 
 pub fn load_source_session(source: &SourceId, server_url: Option<&str>) -> Option<PlaybackSession> {
