@@ -137,3 +137,133 @@ fn lyrics_settings_upgrade_disabled_and_survive_reload() {
     assert_eq!(restored.lyrics, config.lyrics);
     assert!(!restored.show_lyrics_translation);
 }
+
+#[test]
+fn restoring_recent_searches_keeps_order_deduplicates_and_bounds_history() {
+    let mut config = Config::default();
+    config.sync_active_profile();
+    let owner = config.active_source.clone().unwrap();
+    config.recent_searches = vec![
+        "  first  ".into(),
+        "".into(),
+        "SECOND".into(),
+        "first".into(),
+        "third".into(),
+        "fourth".into(),
+        "fifth".into(),
+        "sixth".into(),
+        "seventh".into(),
+        "eighth".into(),
+        "ninth".into(),
+    ];
+    config.migrate_recent_searches();
+    assert_eq!(
+        config.searches_for(&owner),
+        ["first", "SECOND", "third", "fourth", "fifth", "sixth", "seventh", "eighth"]
+    );
+}
+
+#[test]
+fn legacy_searches_migrate_once_to_the_browsed_library_and_reload_independently() {
+    use crate::models::ServerProfile;
+    use crate::source::{ProviderKind, SourceId};
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("config.json");
+    let a = ServerProfile::new("https://a.example", "alice", "");
+    let b = ServerProfile::new("https://b.example", "bob", "");
+    let first = SourceId::new(ProviderKind::OpenSubsonic, &a.id);
+    let other = SourceId::new(ProviderKind::OpenSubsonic, &b.id);
+    fs::write(
+        &path,
+        serde_json::to_vec(&serde_json::json!({
+            "servers": [a, b], "active_source": first, "playback_source": other,
+            "recent_searches": ["  Jazz ", "JAZZ", "古典"]
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    let mut config = read_config_at(&path);
+    assert_eq!(config.searches_for(&first), ["Jazz", "古典"]);
+    assert!(config.recent_searches.is_empty());
+    assert!(config.switch_source(&other));
+    assert!(config.searches_for(&other).is_empty());
+    assert!(config.remember_search(&other, " Blues "));
+    assert!(!config.remember_search(&other, "Blues"));
+    write_json_atomic(&path, &config, "config").unwrap();
+    let mut restored = read_config_at(&path);
+    assert_eq!(restored.active_source.as_ref(), Some(&other));
+    assert_eq!(restored.searches_for(&other), ["Blues"]);
+    assert!(restored.switch_source(&first));
+    assert_eq!(restored.searches_for(&first), ["Jazz", "古典"]);
+    assert!(restored.clear_searches_for(&first));
+    assert!(!restored.clear_searches_for(&first));
+    write_json_atomic(&path, &restored, "config").unwrap();
+    let restored = read_config_at(&path);
+    assert!(restored.searches_for(&first).is_empty());
+    assert_eq!(restored.searches_for(&other), ["Blues"]);
+}
+
+#[test]
+fn history_namespaces_include_provider_and_bad_entries_do_not_reset_preferences() {
+    use crate::source::{ProviderKind, SourceId};
+    let local = SourceId::new(ProviderKind::LocalFolder, "same");
+    let dav = SourceId::new(ProviderKind::WebDav, "same");
+    let video = SourceId::new(ProviderKind::Bilibili, "same");
+    let mut config = Config {
+        volume: 0.42,
+        ..Default::default()
+    };
+    for i in 0..12 {
+        assert!(config.remember_search(&local, &format!("Item {i}")));
+    }
+    assert!(!config.remember_search(&local, "   "));
+    assert!(config.remember_search(&local, "item 8"));
+    assert!(config.remember_search(&dav, "NAS"));
+    assert!(!config.remember_search(&video, "video"));
+    let mut json = serde_json::to_value(&config).unwrap();
+    json["recent_searches_by_source"]["damaged"] = serde_json::json!([false]);
+    let restored: Config = serde_json::from_value(json).unwrap();
+    assert_eq!(restored.volume, 0.42);
+    assert_eq!(
+        restored.searches_for(&local),
+        ["item 8", "Item 11", "Item 10", "Item 9", "Item 7", "Item 6", "Item 5", "Item 4"]
+    );
+    assert_eq!(restored.searches_for(&dav), ["NAS"]);
+    assert!(restored.searches_for(&video).is_empty());
+    let backup = crate::backup::sanitize_config_for_backup(&restored);
+    assert!(backup.searches_for(&local).is_empty());
+    assert!(backup.searches_for(&dav).is_empty());
+}
+
+#[test]
+fn video_search_does_not_receive_or_duplicate_legacy_library_history() {
+    use crate::models::ServerProfile;
+    use crate::source::{ProviderKind, SourceId, SourceProfile};
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("config.json");
+    let server = ServerProfile::new("https://music.example", "user", "");
+    let library = SourceId::new(ProviderKind::OpenSubsonic, &server.id);
+    let video = SourceId::new(ProviderKind::Bilibili, "video");
+    let config = Config {
+        active_source: Some(video.clone()),
+        servers: vec![server],
+        sources: vec![SourceProfile::Bilibili {
+            id: "video".into(),
+            name: "Video".into(),
+            account_id: None,
+            credential_key: None,
+            proxy: None,
+        }],
+        recent_searches: vec!["旧搜索".into()],
+        ..Default::default()
+    };
+    write_json_atomic(&path, &config, "config").unwrap();
+    let mut loaded = read_config_at(&path);
+    assert!(loaded.searches_for(&video).is_empty());
+    assert_eq!(loaded.searches_for(&library), ["旧搜索"]);
+    assert!(loaded.recent_searches.is_empty());
+    loaded.remember_search(&library, "new");
+    loaded.recent_searches = vec!["do not overwrite newer records".into()];
+    loaded.migrate_recent_searches();
+    assert_eq!(loaded.searches_for(&library), ["new", "旧搜索"]);
+}

@@ -238,6 +238,7 @@ impl NavidromeApp {
         }
         let mut next = self.config.clone();
         next.sources.retain(|profile| profile.id() != source);
+        next.clear_searches_for(&source);
         if next.active_source.as_ref() == Some(&source) {
             next.active_source = next.sources.first().map(SourceProfile::id);
         }

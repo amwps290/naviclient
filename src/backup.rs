@@ -190,6 +190,9 @@ pub struct RestoreSummary {
 pub fn sanitize_config_for_backup(config: &Config) -> Config {
     let mut sanitized = config.clone();
     sanitized.password.clear();
+    // Search terms are local activity, not portable preferences.
+    sanitized.recent_searches.clear();
+    sanitized.recent_searches_by_source.clear();
     for server in &mut sanitized.servers {
         server.password.clear();
         server.password_in_keyring = false;

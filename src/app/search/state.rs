@@ -34,53 +34,40 @@ impl SearchFilter {
 #[derive(Default)]
 pub(in crate::app) struct SearchState {
     load: LibraryLoad,
-    results: Option<SearchResults>,
+    // InputState owns the editable draft. A request keeps its submitted text
+    // until completion; only the accepted success can replace the result label.
+    submitted: Option<(LibraryRequest, String)>,
+    results: Option<(String, SearchResults)>,
     filter: SearchFilter,
-    recent_queries: Vec<String>,
 }
 
-const MAX_RECENT_QUERIES: usize = 8;
-
 impl SearchState {
-    pub(in crate::app) fn recent_queries(&self) -> &[String] {
-        &self.recent_queries
-    }
-
-    pub(in crate::app) fn record_query(&mut self, query: &str) {
-        let trimmed = query.trim();
-        if trimmed.is_empty() {
-            return;
-        }
-        self.recent_queries
-            .retain(|item| !item.eq_ignore_ascii_case(trimmed));
-        self.recent_queries.insert(0, trimmed.to_string());
-        self.recent_queries.truncate(MAX_RECENT_QUERIES);
-    }
-
-    pub(in crate::app) fn restore_recent(&mut self, queries: Vec<String>) {
-        let mut restored = Vec::new();
-        for query in queries {
-            let trimmed = query.trim();
-            if trimmed.is_empty()
-                || restored
-                    .iter()
-                    .any(|item: &String| item.eq_ignore_ascii_case(trimmed))
-            {
-                continue;
-            }
-            restored.push(trimmed.to_string());
-            if restored.len() >= MAX_RECENT_QUERIES {
-                break;
-            }
-        }
-        self.recent_queries = restored;
-    }
-
-    pub(in crate::app) fn clear_recent_queries(&mut self) {
-        self.recent_queries.clear();
-    }
     pub(in crate::app) fn results(&self) -> Option<&SearchResults> {
-        self.results.as_ref()
+        self.results.as_ref().map(|(_, results)| results)
+    }
+
+    pub(super) fn loading_query(&self) -> Option<&str> {
+        self.submitted
+            .as_ref()
+            .filter(|_| self.loading())
+            .map(|(_, q)| q.as_str())
+    }
+
+    pub(super) fn failure(&self) -> Option<(LibraryRequest, &str, &str)> {
+        let error = self.load.error()?;
+        let (request, query) = self.submitted.as_ref()?;
+        Some((*request, query, error))
+    }
+
+    pub(super) fn retry_query(&self, request: LibraryRequest) -> Option<&str> {
+        let (failed, query, _) = self.failure()?;
+        (failed == request).then_some(query)
+    }
+
+    /// A failed refresh needs the old label even if both queries were identical.
+    pub(super) fn result_label(&self, draft: &str) -> Option<&str> {
+        let (query, _) = self.results.as_ref()?;
+        (self.loading() || self.failure().is_some() || query != draft.trim()).then_some(query)
     }
 
     pub(in crate::app) fn loading(&self) -> bool {
@@ -103,11 +90,18 @@ impl SearchState {
         // Empty input invalidates queued results as well as the displayed data.
         // The selected category persists for this server session.
         self.load = LibraryLoad::default();
+        self.submitted = None;
         self.results = None;
     }
 
-    pub(in crate::app) fn begin(&mut self, requests: &mut LibraryRequests) -> LibraryRequest {
-        self.load.begin(requests)
+    pub(in crate::app) fn begin(
+        &mut self,
+        query: &str,
+        requests: &mut LibraryRequests,
+    ) -> LibraryRequest {
+        let request = self.load.begin(requests);
+        self.submitted = Some((request, query.to_owned()));
+        request
     }
 
     pub(in crate::app) fn complete(
@@ -117,7 +111,8 @@ impl SearchState {
     ) -> Option<Result<(), &str>> {
         Some(match self.load.complete(request, result)? {
             Ok(results) => {
-                self.results = Some(results);
+                let (_, query) = self.submitted.take()?;
+                self.results = Some((query, results));
                 Ok(())
             }
             // A failed refresh leaves the last successful results available.

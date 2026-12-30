@@ -261,6 +261,7 @@ impl NavidromeApp {
             favorite_pop_revision: 0,
             import_ui: ImportUi::default(),
             search_input: search_input.clone(),
+            reset_search_input: false,
             settings_search_input: cx.new(|cx| {
                 InputState::new(window, cx)
                     .placeholder(t!("Search settings"))
@@ -347,9 +348,6 @@ impl NavidromeApp {
             ));
         }
         app.state.playback_modes = app.config.playback_modes;
-        app.state
-            .search
-            .restore_recent(app.config.recent_searches.clone());
         app.subscribe_lyrics_inputs(cx);
         app.subscribe_playlist_search(cx);
         app.subscribe_bilibili_folder_search(cx);
@@ -396,14 +394,25 @@ impl NavidromeApp {
                 }
             },
         ));
-        app._subscriptions.push(
-            cx.subscribe(&search_input, |this, _, event: &InputEvent, cx| {
-                if matches!(event, InputEvent::PressEnter { .. }) {
-                    this.submit_search(cx);
-                    cx.notify();
+        app._subscriptions.push(cx.subscribe(
+            &search_input,
+            |this, input, event: &InputEvent, cx| {
+                if this.state.view != View::Search
+                    || this.browsing_bilibili()
+                    || this.reset_search_input
+                {
+                    return;
                 }
-            }),
-        );
+                match event {
+                    InputEvent::PressEnter { .. } => this.submit_search(cx),
+                    InputEvent::Change if input.read(cx).value().trim().is_empty() => {
+                        this.state.clear_library_search();
+                    }
+                    _ => {}
+                }
+                cx.notify();
+            },
+        ));
         app._subscriptions.push(cx.subscribe(
             &playback_slider,
             |this, _, event: &SliderEvent, cx| {

@@ -40,8 +40,8 @@ fn selection(scope: SongScope) -> SongSelection {
 fn latest_search_replaces_all_categories_and_consumes_response_once() {
     let mut state = SearchState::default();
     let mut requests = LibraryRequests::default();
-    let old = state.begin(&mut requests);
-    let current = state.begin(&mut requests);
+    let old = state.begin("old", &mut requests);
+    let current = state.begin("current", &mut requests);
     assert_eq!(state.complete(old, Ok(results("old"))), None);
     assert_eq!(state.complete(old, Err("old failure".into())), None);
     assert!(state.loading());
@@ -64,10 +64,10 @@ fn latest_search_replaces_all_categories_and_consumes_response_once() {
 fn refresh_preserves_previous_results_on_failure_and_retry_replaces_them() {
     let mut state = SearchState::default();
     let mut requests = LibraryRequests::default();
-    let first = state.begin(&mut requests);
+    let first = state.begin("first", &mut requests);
     state.complete(first, Ok(results("previous")));
     state.set_filter(SearchFilter::Albums);
-    let refresh = state.begin(&mut requests);
+    let refresh = state.begin("refresh", &mut requests);
     assert!(state.loading());
     assert_results(&state, "previous");
     assert_eq!(
@@ -80,7 +80,7 @@ fn refresh_preserves_previous_results_on_failure_and_retry_replaces_them() {
     assert_eq!(state.complete(refresh, Ok(results("duplicate"))), None);
     assert_eq!(state.load.error(), Some("offline"));
 
-    let retry = state.begin(&mut requests);
+    let retry = state.begin("retry", &mut requests);
     assert!(state.load.error().is_none());
     assert_eq!(
         state.complete(refresh, Err("late refresh failure".into())),
@@ -95,10 +95,10 @@ fn refresh_preserves_previous_results_on_failure_and_retry_replaces_them() {
 fn clearing_search_discards_results_and_rejects_queued_responses_after_restart() {
     let mut state = SearchState::default();
     let mut requests = LibraryRequests::default();
-    let first = state.begin(&mut requests);
+    let first = state.begin("first", &mut requests);
     state.complete(first, Ok(results("previous")));
     state.set_filter(SearchFilter::Songs);
-    let pending = state.begin(&mut requests);
+    let pending = state.begin("pending", &mut requests);
     state.clear();
     assert!(state.results().is_none());
     assert!(!state.loading());
@@ -108,7 +108,7 @@ fn clearing_search_discards_results_and_rejects_queued_responses_after_restart()
         assert!(state.results().is_none());
         assert!(state.load.error().is_none());
     }
-    let current = state.begin(&mut requests);
+    let current = state.begin("current", &mut requests);
     assert_ne!(pending, current);
     assert_eq!(state.complete(pending, Ok(results("late"))), None);
     assert!(state.loading());
@@ -126,7 +126,7 @@ fn clearing_search_discards_results_and_rejects_queued_responses_after_restart()
 fn first_failure_and_empty_success_remain_distinct_from_a_cleared_search() {
     let mut state = SearchState::default();
     let mut requests = LibraryRequests::default();
-    let first = state.begin(&mut requests);
+    let first = state.begin("first", &mut requests);
     assert_eq!(
         state.complete(first, Err("offline".into())),
         Some(Err("offline"))
@@ -135,7 +135,7 @@ fn first_failure_and_empty_success_remain_distinct_from_a_cleared_search() {
     assert!(!state.loading());
     state.clear();
     assert!(state.load.error().is_none());
-    let retry = state.begin(&mut requests);
+    let retry = state.begin("retry", &mut requests);
     assert_eq!(
         state.complete(retry, Ok(SearchResults::default())),
         Some(Ok(()))
@@ -152,7 +152,7 @@ fn category_changes_do_not_consume_pending_request_or_discard_results() {
     let mut state = SearchState::default();
     let mut requests = LibraryRequests::default();
     assert!(!state.set_filter(SearchFilter::All));
-    let first = state.begin(&mut requests);
+    let first = state.begin("first", &mut requests);
     for filter in [
         SearchFilter::Artists,
         SearchFilter::Albums,
@@ -165,7 +165,7 @@ fn category_changes_do_not_consume_pending_request_or_discard_results() {
         assert!(state.results().is_none());
     }
     state.complete(first, Ok(results("all categories")));
-    let refresh = state.begin(&mut requests);
+    let refresh = state.begin("refresh", &mut requests);
     assert!(state.set_filter(SearchFilter::Songs));
     assert_results(&state, "all categories");
     assert_eq!(
@@ -180,11 +180,11 @@ fn category_changes_do_not_consume_pending_request_or_discard_results() {
 fn switching_servers_resets_filter_and_rejects_both_old_response_kinds() {
     let mut app = AppState::default();
     let mut requests = LibraryRequests::default();
-    let old = app.search.begin(&mut requests);
+    let old = app.search.begin("old", &mut requests);
     app.search.set_filter(SearchFilter::Artists);
     app = AppState::default();
     assert_eq!(app.search.filter(), SearchFilter::All);
-    let current = app.search.begin(&mut requests);
+    let current = app.search.begin("current", &mut requests);
     for result in [Ok(results("old server")), Err("old server failure".into())] {
         assert_eq!(app.complete_search(old, result), None);
         assert!(app.search.loading());
@@ -201,10 +201,10 @@ fn switching_servers_resets_filter_and_rejects_both_old_response_kinds() {
 fn only_accepted_success_clears_search_selection_and_projection_borrows_current_results() {
     let mut app = AppState::default();
     let mut requests = LibraryRequests::default();
-    let old = app.search.begin(&mut requests);
+    let old = app.search.begin("old", &mut requests);
     app.complete_search(old, Ok(results("previous")));
     app.song_selection = selection(SongScope::Search);
-    let current = app.search.begin(&mut requests);
+    let current = app.search.begin("current", &mut requests);
     for (request, result, expected) in [
         (old, Ok(results("old")), None),
         (old, Err("old failure".into()), None),
@@ -219,7 +219,7 @@ fn only_accepted_success_clears_search_selection_and_projection_borrows_current_
         assert_eq!(app.song_selection.cursor(), Some((SongScope::Search, 0)));
         assert_results(&app.search, "previous");
     }
-    let retry = app.search.begin(&mut requests);
+    let retry = app.search.begin("retry", &mut requests);
     assert_eq!(
         app.complete_search(retry, Ok(results("current"))),
         Some(Ok(()))
@@ -237,7 +237,7 @@ fn only_accepted_success_clears_search_selection_and_projection_borrows_current_
     assert!(app.song_selection.multi().is_some());
 
     app.song_selection = selection(SongScope::Favorites);
-    let next = app.search.begin(&mut requests);
+    let next = app.search.begin("next", &mut requests);
     assert_eq!(
         app.complete_search(next, Ok(SearchResults::default())),
         Some(Ok(()))
@@ -247,28 +247,6 @@ fn only_accepted_success_clears_search_selection_and_projection_borrows_current_
         SongScope::Favorites
     );
     assert!(app.songs_for_scope(SongScope::Search).unwrap().is_empty());
-}
-
-#[test]
-fn restoring_recent_searches_keeps_order_deduplicates_and_bounds_history() {
-    let mut state = SearchState::default();
-    state.restore_recent(vec![
-        "  first  ".into(),
-        "".into(),
-        "SECOND".into(),
-        "first".into(),
-        "third".into(),
-        "fourth".into(),
-        "fifth".into(),
-        "sixth".into(),
-        "seventh".into(),
-        "eighth".into(),
-        "ninth".into(),
-    ]);
-    assert_eq!(
-        state.recent_queries(),
-        ["first", "SECOND", "third", "fourth", "fifth", "sixth", "seventh", "eighth"]
-    );
 }
 
 #[test]
@@ -282,7 +260,7 @@ fn hiding_songs_clears_their_selection_and_rejects_hidden_row_actions() {
         };
         let mut requests = LibraryRequests::default();
         assert_eq!(app.active_song_list_scope(), None);
-        let request = app.search.begin(&mut requests);
+        let request = app.search.begin("request", &mut requests);
         app.complete_search(request, Ok(results("track")));
         app.song_selection = selection(SongScope::Search);
         let target = SongRowTarget::capture(&app, SongScope::Search, 0).unwrap();
@@ -317,7 +295,7 @@ fn hidden_results_do_not_steal_queue_or_history_selection() {
             ..Default::default()
         };
         let mut requests = LibraryRequests::default();
-        let request = app.search.begin(&mut requests);
+        let request = app.search.begin("request", &mut requests);
         app.complete_search(request, Ok(results("track")));
         assert!(app.set_search_filter(SearchFilter::Albums));
         assert_eq!(app.active_song_list_scope(), Some(scope));
@@ -326,4 +304,57 @@ fn hidden_results_do_not_steal_queue_or_history_selection() {
         app.queue_drawer_open = false;
         assert_eq!(app.active_song_list_scope(), None);
     }
+}
+
+#[test]
+fn draft_submission_and_snapshot_keep_distinct_query_names_through_retry() {
+    let mut state = SearchState::default();
+    let mut requests = LibraryRequests::default();
+    let first = state.begin("A", &mut requests);
+    state.complete(first, Ok(results("first")));
+    assert_eq!(state.result_label(" A "), None);
+    assert_eq!(state.result_label("B"), Some("A"));
+    let second = state.begin("B", &mut requests);
+    assert_eq!(state.loading_query(), Some("B"));
+    assert_eq!(state.result_label("C"), Some("A"));
+    assert_eq!(state.retry_query(second), None);
+    state.complete(second, Err("offline".into()));
+    assert_eq!(state.failure(), Some((second, "B", "offline")));
+    assert_eq!(state.result_label("C"), Some("A"));
+    assert_eq!(state.retry_query(first), None);
+    let retry = state.retry_query(second).unwrap().to_owned();
+    assert_eq!(retry, "B");
+    let current = state.begin(&retry, &mut requests);
+    assert!(state.retry_query(second).is_none());
+    assert!(state.complete(second, Ok(results("late"))).is_none());
+    assert_eq!(state.loading_query(), Some("B"));
+    assert_results(&state, "first");
+    state.complete(current, Ok(results("second")));
+    assert_eq!(state.result_label("C"), Some("B"));
+    assert_eq!(state.result_label("B"), None);
+    assert!(state.failure().is_none());
+    assert_results(&state, "second");
+}
+
+#[test]
+fn refreshing_the_same_query_marks_even_an_empty_snapshot_and_clear_invalidates_retry() {
+    let mut app = AppState::default();
+    let mut requests = LibraryRequests::default();
+    let first = app.search.begin("Jazz", &mut requests);
+    app.complete_search(first, Ok(SearchResults::default()));
+    let refresh = app.search.begin("Jazz", &mut requests);
+    assert_eq!(app.search.result_label("Jazz"), Some("Jazz"));
+    app.complete_search(refresh, Err("lost connection".into()));
+    assert_eq!(app.search.result_label("Jazz"), Some("Jazz"));
+    app.clear_library_search();
+    assert!(app.search.retry_query(refresh).is_none());
+    assert!(app.search.result_label("Jazz").is_none());
+    let failed = app.search.begin("New", &mut requests);
+    app.complete_search(failed, Err("timeout".into()));
+    assert_eq!(app.search.retry_query(failed), Some("New"));
+    app.reset_browsing();
+    let next = app.search.begin("New", &mut requests);
+    app.complete_search(next, Err("other source".into()));
+    assert!(app.search.retry_query(failed).is_none());
+    assert_eq!(app.search.failure(), Some((next, "New", "other source")));
 }

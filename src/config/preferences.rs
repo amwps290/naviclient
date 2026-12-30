@@ -48,6 +48,7 @@ fn read_config_at(path: &Path) -> Config {
     // 旧配置只有单个 server_url/username/password：收编成服务器列表的一条，
     // 并保证 active_server 指向它。
     config.sync_active_profile();
+    config.migrate_recent_searches();
     config
 }
 

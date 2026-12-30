@@ -149,7 +149,7 @@ fn device_discovery_and_library_requests_cannot_consume_each_others_responses() 
     let mut state = AppState::default();
     let mut requests = LibraryRequests::default();
     let device_request = state.output_devices.begin(&mut requests).unwrap();
-    let search_request = state.search.begin(&mut requests);
+    let search_request = state.search.begin("query", &mut requests);
     assert_eq!(
         state
             .output_devices

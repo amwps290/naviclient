@@ -72,7 +72,7 @@ fn scoped_lists_read_the_current_state_including_queue_and_history() {
     };
     state.album_details.select(Album::default());
     let mut requests = crate::app::library::requests::LibraryRequests::default();
-    let request = state.search.begin(&mut requests);
+    let request = state.search.begin("query", &mut requests);
     state.search.complete(
         request,
         Ok(SearchResults {
@@ -190,7 +190,7 @@ fn queue_multi_playback_targets_the_first_selected_occurrence_and_keeps_the_comp
 fn ordinary_multi_playback_projects_selected_songs_in_row_order_including_duplicates() {
     let mut state = AppState::default();
     let mut requests = LibraryRequests::default();
-    let request = state.search.begin(&mut requests);
+    let request = state.search.begin("query", &mut requests);
     state.complete_search(
         request,
         Ok(SearchResults {

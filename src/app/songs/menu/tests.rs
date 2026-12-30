@@ -220,7 +220,7 @@ fn playlist_menu_retains_its_original_order_and_owner_after_browsing_elsewhere()
 fn library_menu_snapshots_have_no_queue_edit_identity() {
     let mut state = AppState::default();
     let mut requests = LibraryRequests::default();
-    let request = state.search.begin(&mut requests);
+    let request = state.search.begin("query", &mut requests);
     state.search.complete(
         request,
         Ok(SearchResults {

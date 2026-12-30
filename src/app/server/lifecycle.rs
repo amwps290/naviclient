@@ -15,6 +15,7 @@ impl NavidromeApp {
     /// 断开当前服务器并重建连接与视图状态（切服务器、保存设置共用）。
     pub(in crate::app) fn reconnect_active_server(&mut self) {
         self.state.reset_browsing();
+        self.reset_search_input = true;
         self.playlist_ui.reset();
         self.import_ui.reset();
         self.state.albums_sort = self.config.albums_sort;

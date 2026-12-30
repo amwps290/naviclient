@@ -53,11 +53,8 @@ impl NavidromeApp {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let removing_active = self.config.active_source.as_ref()
-            == Some(&crate::source::SourceId::new(
-                crate::source::ProviderKind::OpenSubsonic,
-                id,
-            ));
+        let source = crate::source::SourceId::new(crate::source::ProviderKind::OpenSubsonic, id);
+        let removing_active = self.config.active_source.as_ref() == Some(&source);
         let Some(profile) = self
             .config
             .servers
@@ -74,23 +71,14 @@ impl NavidromeApp {
             self.notify_error(t!("Keep at least one music source configured"));
             return;
         }
-        self.retire_playback_source(&crate::source::SourceId::new(
-            crate::source::ProviderKind::OpenSubsonic,
-            id,
-        ));
+        self.retire_playback_source(&source);
         if clean_data {
-            self.server_cache_writer
-                .discard_source(&crate::source::SourceId::new(
-                    crate::source::ProviderKind::OpenSubsonic,
-                    id,
-                ));
+            self.config.clear_searches_for(&source);
+            self.server_cache_writer.discard_source(&source);
             if profile.password_in_keyring {
                 secrets::delete_password(id);
             }
-            let removed = config::remove_source_cache(&crate::source::SourceId::new(
-                crate::source::ProviderKind::OpenSubsonic,
-                id,
-            ));
+            let removed = config::remove_source_cache(&source);
             log::info!("removed {removed} scoped cache file(s) of server {id}");
         }
         if let Err(error) = config::save(&self.config) {

@@ -44,6 +44,12 @@ JavaScript runtime.
 - Home, artists, albums, playlists, and search views. Filtering search results to
   artists or albums clears the hidden song selection. List shortcuts such as
   `Enter` and `Ctrl+A` only target visible songs or the open queue drawer.
+  Library search labels the last successful results when the draft changes or
+  a request is pending or failed. **Retry** resubmits the failed query without
+  overwriting a newer draft. Each library keeps up to eight recent searches;
+  clearing them affects only that source. Legacy global history is adopted once
+  by the active library (the last configured Navidrome profile if browsing
+  Bilibili). Search terms are excluded from exported preferences.
 - Bilibili account sign-in by QR code and browsing your own favorite folders,
   usable without a Navidrome server. Folder pages and video parts appear in
   ordered batches, with loading feedback and Retry after a failure. Full-list

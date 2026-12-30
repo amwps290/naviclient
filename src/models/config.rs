@@ -10,6 +10,7 @@ use super::{
     ShortcutSettings, ThemePreference, TranscodingQuality, VolumeNormalization,
 };
 
+mod searches;
 mod sources;
 
 /// 一台配置好的服务端。`id` 由地址与用户名派生，用作缓存命名空间。
@@ -176,8 +177,15 @@ pub struct Config {
     pub shortcuts: ShortcutSettings,
     #[serde(default)]
     pub global_shortcuts: GlobalShortcutSettings,
-    #[serde(default)]
+    /// Read-only migration input from releases with one global history.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub recent_searches: Vec<String>,
+    #[serde(
+        default,
+        deserialize_with = "searches::deserialize",
+        skip_serializing_if = "std::collections::BTreeMap::is_empty"
+    )]
+    pub recent_searches_by_source: std::collections::BTreeMap<String, Vec<String>>,
 }
 
 impl Default for Config {
@@ -220,6 +228,7 @@ impl Default for Config {
             shortcuts: ShortcutSettings::default(),
             global_shortcuts: GlobalShortcutSettings::default(),
             recent_searches: Vec::new(),
+            recent_searches_by_source: Default::default(),
         }
     }
 }

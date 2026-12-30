@@ -1,5 +1,6 @@
 //! 全库搜索输入、分类筛选及结果渲染。
 
+use super::state::SearchState;
 use crate::app::prelude::*;
 use crate::app::widgets::shelf::shelf_section;
 use gpui_kit::Focusable;
@@ -17,7 +18,19 @@ impl NavidromeApp {
             .read(cx)
             .focus_handle(cx)
             .is_focused(window);
-        let has_query = !self.search_input.read(cx).value().trim().is_empty();
+        let draft = self.search_input.read(cx).value();
+        let query = draft.trim();
+        let has_query = !query.is_empty();
+        let search = &self.state.search;
+        let feedback = search_feedback(
+            search,
+            query,
+            |this, failed, cx| {
+                this.retry_search(failed);
+                cx.notify();
+            },
+            cx,
+        );
         let card_bg = tokens::card_surface(cx);
         let card_border = tokens::card_border(cx);
         let mut content = v_flex().w_full().gap(px(tokens::SECTION_GAP)).child(
@@ -73,10 +86,7 @@ impl NavidromeApp {
                                                 this.search_input.update(cx, |input, cx| {
                                                     input.set_value("", window, cx);
                                                 });
-                                                this.state.search.clear();
-                                                this.state.clear_song_selection_for_scope(
-                                                    SongScope::Search,
-                                                );
+                                                this.state.clear_library_search();
                                                 cx.notify();
                                             }),
                                         ),
@@ -88,17 +98,18 @@ impl NavidromeApp {
                                         .h(px(tokens::SEARCH_CONTROL_HEIGHT - 8.0))
                                         .px_5()
                                         .rounded(px(tokens::radius::FULL))
-                                        .disabled(!has_query)
-                                        .loading(self.state.search.loading())
+                                        .disabled(!has_query || self.api.is_none())
+                                        .loading(search.loading_query() == Some(query))
                                         .on_click(cx.listener(|this, _, _, cx| {
                                             this.submit_search(cx);
                                             cx.notify();
                                         })),
                                 ),
                         ),
-                ),
+                )
+                .children(feedback),
         );
-        if self.state.search.loading() && self.state.search.results().is_none() {
+        if search.loading() && search.results().is_none() {
             // Align the loading rows with the search column and the result
             // lists instead of stretching them across a very wide window.
             content = content.child(
@@ -108,8 +119,14 @@ impl NavidromeApp {
                     .child(self.render_list_skeleton(6, cx)),
             );
         }
-        if self.state.search.results().is_none() && !self.state.search.loading() {
-            if !self.state.search.recent_queries().is_empty() {
+        if search.results().is_none() && !search.loading() && search.failure().is_none() {
+            let recent = self
+                .config
+                .active_source
+                .as_ref()
+                .map(|owner| (owner, self.config.searches_for(owner)));
+            if let Some((source, queries)) = recent.filter(|(_, queries)| !queries.is_empty()) {
+                let clear_owner = source.clone();
                 content = content.child(
                     v_flex()
                         .w_full()
@@ -135,57 +152,60 @@ impl NavidromeApp {
                                     ghost_button("clear-recent-searches")
                                         .label(t!("Clear"))
                                         .dense_action()
-                                        .on_click(cx.listener(|this, _, _, cx| {
-                                            this.clear_recent_searches(cx);
+                                        .on_click(cx.listener(move |this, _, _, cx| {
+                                            this.clear_recent_searches(&clear_owner, cx);
                                         })),
                                 ),
                         )
                         .child(h_flex().flex_wrap().gap_2().children(
-                            self.state.search.recent_queries().iter().enumerate().map(
-                                |(index, query)| {
-                                    let query_click = query.clone();
-                                    pill_filter_button(
-                                        SharedString::from(format!("recent-search-{index}")),
-                                        query.clone(),
-                                        false,
-                                        cx,
-                                    )
-                                    .on_click(cx.listener(
-                                        move |this, _, window, cx| {
-                                            let q = query_click.clone();
-                                            this.search_input.update(cx, |input, cx| {
-                                                input.set_value(q, window, cx);
-                                            });
-                                            this.submit_search(cx);
-                                            cx.notify();
-                                        },
-                                    ))
-                                },
-                            ),
+                            queries.iter().enumerate().map(|(index, query)| {
+                                let owner = source.clone();
+                                let query_click = query.clone();
+                                pill_filter_button(
+                                    SharedString::from(format!("recent-search-{index}")),
+                                    query.clone(),
+                                    false,
+                                    cx,
+                                )
+                                .on_click(cx.listener(
+                                    move |this, _, window, cx| {
+                                        if this.config.active_source.as_ref() != Some(&owner) {
+                                            return;
+                                        }
+                                        let q = query_click.clone();
+                                        this.search_input.update(cx, |input, cx| {
+                                            input.set_value(q, window, cx);
+                                        });
+                                        this.submit_search(cx);
+                                        cx.notify();
+                                    },
+                                ))
+                            }),
                         )),
                 );
             } else {
+                let empty = empty_state(
+                    AppIcon::Albums,
+                    t!("Search your library"),
+                    Some(
+                        t!("Find songs, albums, and artists across the active music source.")
+                            .into(),
+                    ),
+                    cx,
+                );
                 content = content.child(
                     div()
                         .w_full()
                         .max_w(px(tokens::SEARCH_MAX_WIDTH))
-                        .child(empty_state(
-                        AppIcon::Albums,
-                        t!("Search your library"),
-                        Some(
-                            t!("Find songs, albums, and artists across the active music source.")
-                                .into(),
-                        ),
-                        cx,
-                    )),
+                        .child(empty),
                 );
             }
         }
-        if let Some(results) = self.state.search.results() {
+        if let Some(results) = search.results() {
             // 过滤只在有结果后出现；会话内状态，不持久化。
             content = content.child(h_flex().flex_wrap().items_center().gap_2().children(
                 SearchFilter::ALL.map(|filter| {
-                    let selected = self.state.search.filter() == filter;
+                    let selected = search.filter() == filter;
                     let count = match filter {
                         SearchFilter::All => {
                             results.artists.len() + results.albums.len() + results.songs.len()
@@ -242,9 +262,7 @@ impl NavidromeApp {
                         }))
                 }),
             ));
-        }
-        if let Some(results) = self.state.search.results() {
-            let filter = self.state.search.filter();
+            let filter = search.filter();
             let show_artists = filter == SearchFilter::All || filter == SearchFilter::Artists;
             let show_albums = filter == SearchFilter::All || filter == SearchFilter::Albums;
             let show_songs = filter.shows_songs();
@@ -309,3 +327,86 @@ impl NavidromeApp {
         content.into_any_element()
     }
 }
+
+/// Keep the failed request and the visible snapshot independently identifiable,
+/// even when a new draft has already been typed into the search field.
+fn search_feedback<V: 'static>(
+    search: &SearchState,
+    draft: &str,
+    retry: impl Fn(&mut V, LibraryRequest, &mut Context<V>) + 'static,
+    cx: &Context<V>,
+) -> Option<gpui_kit::AnyElement> {
+    let failure = search.failure();
+    let loading = search.loading_query();
+    let previous = search.result_label(draft);
+    if failure.is_none() && loading.is_none() && previous.is_none() {
+        return None;
+    }
+    let p = palette(cx);
+    let line = |id: &'static str, text: String| {
+        div()
+            .id(id)
+            .debug_selector(move || id.into())
+            .min_w_0()
+            .truncate()
+            .aria_label(text.clone())
+            .child(text.clone())
+            .tooltip(move |window, cx| Tooltip::new(text.clone()).build(window, cx))
+    };
+    let mut content = v_flex()
+        .w_full()
+        .min_w_0()
+        .max_w(px(tokens::SEARCH_MAX_WIDTH))
+        .gap_1p5()
+        .text_sm()
+        .text_color(p.text_secondary);
+    if let Some((request, query, error)) = failure {
+        content = content.child(
+            h_flex()
+                .w_full()
+                .gap_3()
+                .items_center()
+                .child(
+                    v_flex()
+                        .min_w_0()
+                        .flex_1()
+                        .gap_1()
+                        .child(
+                            line(
+                                "search-failed-query",
+                                t!("Search failed for “%{query}”", query = query).to_string(),
+                            )
+                            .font_weight(FontWeight::MEDIUM)
+                            .text_color(cx.theme().danger),
+                        )
+                        .child(line("search-failure-reason", error.to_owned()).text_xs()),
+                )
+                .child(
+                    ghost_button("retry-library-search")
+                        .debug_selector(|| "retry-library-search".into())
+                        .label(t!("Retry"))
+                        .dense_action()
+                        .flex_none()
+                        .on_click(cx.listener(move |this, _, _, cx| retry(this, request, cx))),
+                ),
+        );
+    } else if let Some(query) = loading {
+        content = content.child(line(
+            "search-loading-query",
+            t!("Searching for “%{query}”…", query = query).to_string(),
+        ));
+    }
+    if let Some(query) = previous {
+        content = content.child(
+            line(
+                "search-result-query",
+                t!("Showing results for “%{query}”", query = query).to_string(),
+            )
+            .font_weight(FontWeight::MEDIUM),
+        );
+    }
+    Some(content.into_any_element())
+}
+
+#[cfg(test)]
+mod tests;

@@ -57,7 +57,7 @@ fn connection_library_and_search_responses_are_independent() {
     let mut requests = LibraryRequests::default();
     let connection = state.connection.begin(&mut requests);
     let artists = state.artists.begin(&mut requests);
-    let search = state.search.begin(&mut requests);
+    let search = state.search.begin("query", &mut requests);
     assert!(state.artists.complete(connection, Ok(Vec::new())).is_none());
     assert!(state
         .connection
@@ -93,11 +93,11 @@ fn resetting_server_state_does_not_reuse_request_ids() {
     let mut requests = LibraryRequests::default();
     let old_connection = state.connection.begin(&mut requests);
     let old_artists = state.artists.begin(&mut requests);
-    let old_search = state.search.begin(&mut requests);
+    let old_search = state.search.begin("query", &mut requests);
     state = crate::app::AppState::default();
     let current_connection = state.connection.begin(&mut requests);
     let current_artists = state.artists.begin(&mut requests);
-    let current_search = state.search.begin(&mut requests);
+    let current_search = state.search.begin("query", &mut requests);
     assert!(state
         .connection
         .complete_ping(old_connection, Ok(ServerInfo::default()), &mut requests)

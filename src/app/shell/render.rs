@@ -15,6 +15,12 @@ impl Render for NavidromeApp {
                 log::warn!("failed to release cover thumbnail: {error}");
             }
         }
+        // Reconnect also runs without a Window. Clear both draft and text undo
+        // history before painting a different library, even if the field looks empty.
+        if std::mem::take(&mut self.reset_search_input) {
+            self.search_input
+                .update(cx, |input, cx| input.set_value("", window, cx));
+        }
         self.sync_lyrics_dialog(window, cx);
         self.sync_fullscreen_viewport(window);
         let playback = self.playback_for_display();

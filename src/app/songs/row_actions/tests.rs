@@ -178,7 +178,7 @@ fn queued_move_events_recompute_neighbors_and_reject_boundary_or_extreme_offsets
 fn library_rows_use_their_live_scoped_projection_and_cannot_edit_the_queue() {
     let mut state = state();
     let mut requests = crate::app::library::requests::LibraryRequests::default();
-    let request = state.search.begin(&mut requests);
+    let request = state.search.begin("query", &mut requests);
     state.search.complete(
         request,
         Ok(crate::models::SearchResults {
@@ -190,7 +190,7 @@ fn library_rows_use_their_live_scoped_projection_and_cannot_edit_the_queue() {
     assert_eq!(target.resolve(&state), Some((SongScope::Search, 1)));
     assert_eq!(target.queue_index(&state), None);
     assert_eq!(target.queue_move(&state, -1), None);
-    let request = state.search.begin(&mut requests);
+    let request = state.search.begin("query", &mut requests);
     state.search.complete(
         request,
         Ok(crate::models::SearchResults {
@@ -221,7 +221,7 @@ fn missing_scopes_and_invalid_rows_cannot_capture_a_target() {
 fn old_source_row_event_cannot_select_the_same_id_in_the_new_browsing_source() {
     let mut state = state();
     let mut requests = crate::app::library::requests::LibraryRequests::default();
-    let request = state.search.begin(&mut requests);
+    let request = state.search.begin("query", &mut requests);
     state.search.complete(
         request,
         Ok(crate::models::SearchResults {
@@ -237,7 +237,7 @@ fn old_source_row_event_cannot_select_the_same_id_in_the_new_browsing_source() {
     );
     let target = SongRowTarget::capture(&state, SongScope::Search, 0).unwrap();
     state.reset_browsing();
-    let request = state.search.begin(&mut requests);
+    let request = state.search.begin("query", &mut requests);
     state.search.complete(
         request,
         Ok(crate::models::SearchResults {
