@@ -41,7 +41,9 @@ JavaScript runtime.
   counts (e.g. a lost reply or interrupted submission) are never retried
   automatically: **Resend one** can double-count a play. If a local save fails,
   keep the app open and retry saving before exiting.
-- Home, artists, albums, playlists, and search views
+- Home, artists, albums, playlists, and search views. Filtering search results to
+  artists or albums clears the hidden song selection. List shortcuts such as
+  `Enter` and `Ctrl+A` only target visible songs or the open queue drawer.
 - Bilibili account sign-in by QR code and browsing your own favorite folders,
   usable without a Navidrome server. Folder pages and video parts appear in
   ordered batches, with loading feedback and Retry after a failure. Full-list

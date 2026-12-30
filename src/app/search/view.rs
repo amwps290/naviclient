@@ -247,7 +247,7 @@ impl NavidromeApp {
             let filter = self.state.search.filter();
             let show_artists = filter == SearchFilter::All || filter == SearchFilter::Artists;
             let show_albums = filter == SearchFilter::All || filter == SearchFilter::Albums;
-            let show_songs = filter == SearchFilter::All || filter == SearchFilter::Songs;
+            let show_songs = filter.shows_songs();
             if show_artists {
                 if !results.artists.is_empty() {
                     content = content.child(shelf_section(

@@ -209,6 +209,17 @@ impl AppState {
         }
     }
 
+    /// Resolve the drawer before checking page visibility. Hidden search results
+    /// must not own selection shortcuts or request offscreen artwork.
+    pub(in crate::app) fn active_song_list_scope(&self) -> Option<SongScope> {
+        let scope = SongScope::active(self.view, self.queue_drawer_open, self.queue_drawer_tab)?;
+        if scope == SongScope::Search && self.songs_for_scope(scope).is_none_or(SongList::is_empty)
+        {
+            return None;
+        }
+        Some(scope)
+    }
+
     /// 歌曲列表作用域对应的借用投影；列表滚动 / 事件处理时重新解析，
     /// 避免在每次渲染时克隆整个列表。
     pub(in crate::app) fn songs_for_scope(&self, scope: SongScope) -> Option<SongList<'_>> {
@@ -242,6 +253,7 @@ impl AppState {
             }
             SongScope::Favorites => Some(self.project_songs(scope, &self.favorites.items().songs)),
             SongScope::Folder => Some(self.project_songs(scope, self.folders.songs())),
+            SongScope::Search if !self.search.filter().shows_songs() => None,
             SongScope::Search => Some(self.project_songs(scope, &self.search.results()?.songs)),
             SongScope::Queue => Some(SongList::Queue(self.queue.entries())),
             SongScope::History => Some(SongList::Songs(self.listening.recent_songs())),
@@ -283,22 +295,13 @@ impl NavidromeApp {
             .clone()
     }
 
-    /// 当前页面主歌曲列表对应的作用域；无列表页面返回 None。
-    pub(in crate::app) fn active_song_list_scope(&self) -> Option<SongScope> {
-        SongScope::active(
-            self.state.view,
-            self.state.queue_drawer_open,
-            self.state.queue_drawer_tab,
-        )
-    }
-
     /// Shift+↑/↓ 移动键盘选中行；无选中时从首行/末行开始。
     /// 自动滚动到选中行。
     pub(in crate::app) fn move_song_selection(&mut self, delta: isize, cx: &mut Context<Self>) {
         if self.state.settings.open {
             return;
         }
-        let Some(scope) = self.active_song_list_scope() else {
+        let Some(scope) = self.state.active_song_list_scope() else {
             return;
         };
         let len = self.state.songs_for_scope(scope).map_or(0, SongList::len);
@@ -316,7 +319,7 @@ impl NavidromeApp {
         if self.state.settings.open {
             return;
         }
-        if let Some(scope) = self.active_song_list_scope() {
+        if let Some(scope) = self.state.active_song_list_scope() {
             if self.first_selected_index(scope).is_some() {
                 self.play_selected_songs(scope);
                 cx.notify();
@@ -326,7 +329,7 @@ impl NavidromeApp {
         let Some((scope, index)) = self.state.song_selection.cursor() else {
             return;
         };
-        if self.active_song_list_scope() != Some(scope) {
+        if self.state.active_song_list_scope() != Some(scope) {
             return;
         }
         let len = self.state.songs_for_scope(scope).map_or(0, SongList::len);
@@ -366,7 +369,7 @@ impl NavidromeApp {
         if self.state.settings.open {
             return;
         }
-        let Some(scope) = self.active_song_list_scope() else {
+        let Some(scope) = self.state.active_song_list_scope() else {
             return;
         };
         let len = self.state.songs_for_scope(scope).map_or(0, SongList::len);
@@ -422,7 +425,7 @@ impl NavidromeApp {
 
     /// 歌曲列表滚动时按需加载可见行的封面。
     pub(in crate::app) fn maybe_load_visible_song_covers(&mut self) {
-        let Some(scope) = self.active_song_list_scope() else {
+        let Some(scope) = self.state.active_song_list_scope() else {
             return;
         };
         self.load_visible_song_covers(scope);

@@ -3,6 +3,16 @@
 use crate::app::prelude::*;
 
 impl AppState {
+    pub(in crate::app) fn set_search_filter(&mut self, filter: SearchFilter) -> bool {
+        if !self.search.set_filter(filter) {
+            return false;
+        }
+        if !filter.shows_songs() {
+            self.song_selection.clear_scope(SongScope::Search);
+        }
+        true
+    }
+
     pub(in crate::app) fn complete_search(
         &mut self,
         request: LibraryRequest,
@@ -25,7 +35,7 @@ impl NavidromeApp {
         filter: SearchFilter,
         cx: &mut Context<Self>,
     ) {
-        if self.state.search.set_filter(filter) {
+        if self.state.set_search_filter(filter) {
             cx.notify();
         }
     }

@@ -270,3 +270,60 @@ fn restoring_recent_searches_keeps_order_deduplicates_and_bounds_history() {
         ["first", "SECOND", "third", "fourth", "fifth", "sixth", "seventh", "eighth"]
     );
 }
+
+#[test]
+fn hiding_songs_clears_their_selection_and_rejects_hidden_row_actions() {
+    use crate::app::shell::view_state::View;
+    use crate::app::songs::row_actions::SongRowTarget;
+    for hidden in [SearchFilter::Artists, SearchFilter::Albums] {
+        let mut app = AppState {
+            view: View::Search,
+            ..Default::default()
+        };
+        let mut requests = LibraryRequests::default();
+        assert_eq!(app.active_song_list_scope(), None);
+        let request = app.search.begin(&mut requests);
+        app.complete_search(request, Ok(results("track")));
+        app.song_selection = selection(SongScope::Search);
+        let target = SongRowTarget::capture(&app, SongScope::Search, 0).unwrap();
+        assert!(app.set_search_filter(SearchFilter::Songs));
+        assert_eq!(app.active_song_list_scope(), Some(SongScope::Search));
+        assert!(app.selected_playback(SongScope::Search).is_some());
+        assert!(app.set_search_filter(hidden));
+        assert_eq!(app.active_song_list_scope(), None);
+        assert!(app.song_selection.cursor().is_none());
+        assert!(app.song_selection.multi().is_none());
+        assert!(target.resolve(&app).is_none());
+        assert!(app.song_playback_at(SongScope::Search, 0).is_none());
+        assert!(app.set_search_filter(SearchFilter::All));
+        assert_eq!(app.active_song_list_scope(), Some(SongScope::Search));
+        assert!(app.selected_playback(SongScope::Search).is_none());
+        assert_results(&app.search, "track");
+    }
+}
+
+#[test]
+fn hidden_results_do_not_steal_queue_or_history_selection() {
+    use crate::app::shell::view_state::{QueueDrawerTab, View};
+    for (tab, scope) in [
+        (QueueDrawerTab::UpNext, SongScope::Queue),
+        (QueueDrawerTab::History, SongScope::History),
+    ] {
+        let mut app = AppState {
+            view: View::Search,
+            queue_drawer_open: true,
+            queue_drawer_tab: tab,
+            song_selection: selection(scope),
+            ..Default::default()
+        };
+        let mut requests = LibraryRequests::default();
+        let request = app.search.begin(&mut requests);
+        app.complete_search(request, Ok(results("track")));
+        assert!(app.set_search_filter(SearchFilter::Albums));
+        assert_eq!(app.active_song_list_scope(), Some(scope));
+        assert_eq!(app.song_selection.cursor(), Some((scope, 0)));
+        assert!(app.song_selection.contains(scope, 0));
+        app.queue_drawer_open = false;
+        assert_eq!(app.active_song_list_scope(), None);
+    }
+}

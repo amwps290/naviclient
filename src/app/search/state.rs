@@ -15,6 +15,10 @@ pub(in crate::app) enum SearchFilter {
 }
 
 impl SearchFilter {
+    pub(in crate::app) fn shows_songs(self) -> bool {
+        matches!(self, Self::All | Self::Songs)
+    }
+
     pub(in crate::app) fn label(self) -> std::borrow::Cow<'static, str> {
         match self {
             Self::All => t!("All"),
