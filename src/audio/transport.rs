@@ -2,7 +2,6 @@
 
 use std::sync::mpsc::{self, Sender};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
 
 use super::worker::Command;
 use super::{set_state, PlaybackState};
@@ -150,7 +149,10 @@ fn project(current: &PlaybackState, command: &Command) -> Option<PlaybackState> 
             playback.position = playback
                 .duration
                 .map_or(*position, |limit| (*position).min(limit));
-            playback.buffered = Duration::ZERO;
+            // Keep `buffered` across seeks of the same track so the progress
+            // bar's cached indicator does not flash empty while the decoder
+            // reopens the cached stream. `fully_buffered` still resets because
+            // it gates next-track preloading on the active decoder's state.
             playback.fully_buffered = false;
             playback.ended = false;
             playback.error = None;

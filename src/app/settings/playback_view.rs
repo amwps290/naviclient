@@ -52,6 +52,7 @@ impl NavidromeApp {
             )
             .child(
                 h_flex()
+                    .flex_wrap()
                     .w_full()
                     .min_w_0()
                     .items_center()
@@ -59,7 +60,7 @@ impl NavidromeApp {
                     .child(
                         div()
                             .flex_1()
-                            .min_w_0()
+                            .min_w(px(180.0))
                             .px_3()
                             .py_1p5()
                             .rounded(px(tokens::radius::CONTROL))

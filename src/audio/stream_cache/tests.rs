@@ -211,9 +211,38 @@ fn actual_transcode_end_updates_shared_progress_and_finalization_length() {
         progress.buffered_duration(Duration::from_secs(100)),
         Duration::from_secs(100)
     );
+    // Finalized immediately once complete, so a concurrent seek hits the cache
+    // before the previous reader finishes dropping.
+    assert!(stream.complete());
+    assert!(complete.exists());
+    assert!(!part.exists());
+    let mut reopened = StreamCache::open(&cache.0, "song", StreamControl::new(false)).unwrap();
+    assert!(reopened.complete());
+    assert_eq!(read_all(&mut reopened), [1; 95]);
+    assert_eq!(read_all(&mut stream), [1; 95]);
     drop(stream);
     assert!(!part.exists());
     assert_eq!(fs::read(complete).unwrap(), [1; 95]);
+}
+
+#[test]
+fn completed_non_speculative_append_finalizes_before_drop_for_seek_reuse() {
+    let cache = TestCache::new();
+    let (complete, part) = cache_paths(&cache.0, "song");
+    let mut stream = partial(&cache, StreamControl::new(false), Some(5));
+    stream.append(0, b"au");
+    assert!(!stream.complete());
+    assert!(!complete.exists());
+    stream.append(2, b"dio");
+    assert!(stream.complete());
+    assert!(complete.exists());
+    assert!(!part.exists());
+    // A new reader opened during a seek immediately gets a cache hit even
+    // while the previous stream is still alive.
+    let mut seek_reader = StreamCache::open(&cache.0, "song", StreamControl::new(false)).unwrap();
+    assert!(seek_reader.complete());
+    assert_eq!(read_all(&mut seek_reader), b"audio");
+    assert_eq!(read_all(&mut stream), b"audio");
 }
 
 #[test]

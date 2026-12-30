@@ -206,14 +206,20 @@ impl NavidromeApp {
                                 )),
                         )
                         .child(div().w(px(match (editable, compact_columns) {
-                            (true, true) | (false, true) => 60.0,
+                            (true, true) | (false, true) => 56.0,
                             (true, false) => 124.0,
                             (false, false) => 100.0,
                         }))),
                 )
             })
-            .child(list)
-            .child(Scrollbar::vertical(&handle))
+            .child(
+                v_flex()
+                    .relative()
+                    .w_full()
+                    .when(fill, |this| this.flex_1().min_h_0())
+                    .child(list)
+                    .child(Scrollbar::vertical(&handle)),
+            )
             .when(
                 scope == SongScope::PlaylistDetail
                     && (!self.state.playlists.search.ready()

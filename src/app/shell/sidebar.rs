@@ -229,7 +229,7 @@ impl NavidromeApp {
                         .tooltip(label)
                         .custom(soft_toggle_style(selected, cx))
                         .selected(selected)
-                        .rounded(px(tokens::radius::BUTTON))
+                        .rounded(px(tokens::radius::CONTROL))
                         .cursor_pointer()
                         .w_full()
                         .h(px(34.0)),
@@ -269,7 +269,7 @@ impl NavidromeApp {
                         .text_color(if selected { p.brand } else { p.text_secondary })
                         .when(selected, |this| this.bg(p.brand_soft))
                         .when(!selected, |this| {
-                            this.cursor_pointer().hover(|style| style.bg(p.sunken))
+                            this.cursor_pointer().hover(|style| style.bg(p.ghost_hover))
                         })
                         .aria_label(label.clone())
                         .aria_selected(selected)
@@ -341,16 +341,47 @@ impl NavidromeApp {
             .to_string()
         };
 
+        let show_offline_toggle = !self.browsing_local_folder() && self.api.is_some();
+        let offline_stats = self.offline_stats();
+        let offline_downloading = self.offline_downloading_count();
+        let offline_label = if offline_mode {
+            t!("Offline mode (%{count})", count = offline_stats.track_count).to_string()
+        } else if offline_downloading > 0 {
+            t!("Downloading (%{count})…", count = offline_downloading).to_string()
+        } else {
+            t!("Offline mode").to_string()
+        };
+
         if collapsed {
             return v_flex()
                 .mt_auto()
                 .mb(px(bottom_clearance))
                 .pt_2()
                 .border_t_1()
-                .border_color(p.border.opacity(0.45))
+                .border_color(tokens::divider(cx))
                 .w_full()
                 .items_center()
                 .gap_1()
+                .when(show_offline_toggle, |this| {
+                    this.child(
+                        Button::new("sidebar-offline-toggle")
+                            .icon(if offline_mode {
+                                AppIcon::ServerOff
+                            } else {
+                                AppIcon::Download
+                            })
+                            .tooltip(offline_label.clone())
+                            .custom(soft_toggle_style(offline_mode, cx))
+                            .selected(offline_mode)
+                            .rounded(px(tokens::radius::CONTROL))
+                            .cursor_pointer()
+                            .w_full()
+                            .h(px(34.0))
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.set_offline_mode(!offline_mode, cx);
+                            })),
+                    )
+                })
                 .child(
                     Button::new("sidebar-server")
                         .icon(if connected {
@@ -361,7 +392,7 @@ impl NavidromeApp {
                         .tooltip(tooltip)
                         .custom(soft_toggle_style(self.state.settings.open, cx))
                         .selected(self.state.settings.open)
-                        .rounded(px(tokens::radius::BUTTON))
+                        .rounded(px(tokens::radius::CONTROL))
                         .cursor_pointer()
                         .w_full()
                         .h(px(34.0))
@@ -378,25 +409,16 @@ impl NavidromeApp {
                 .into_any_element();
         }
 
-        let show_offline_toggle = !self.browsing_local_folder() && self.api.is_some();
         v_flex()
             .mt_auto()
             .mb(px(bottom_clearance))
             .pt_2()
             .border_t_1()
-            .border_color(p.border.opacity(0.45))
+            .border_color(tokens::divider(cx))
             .w_full()
             .gap_1()
             .when(show_offline_toggle, |this| {
-                let stats = self.offline_stats();
-                let downloading = self.offline_downloading_count();
-                let offline_label = if offline_mode {
-                    t!("Offline mode (%{count})", count = stats.track_count).to_string()
-                } else if downloading > 0 {
-                    t!("Downloading (%{count})…", count = downloading).to_string()
-                } else {
-                    t!("Offline mode").to_string()
-                };
+                let offline_tooltip = offline_label.clone();
                 this.child(
                     h_flex()
                         .id("sidebar-offline-toggle")
@@ -407,12 +429,21 @@ impl NavidromeApp {
                         .items_center()
                         .rounded(px(tokens::radius::CONTROL))
                         .cursor_pointer()
+                        .tooltip(move |window, cx| {
+                            Tooltip::new(offline_tooltip.clone()).build(window, cx)
+                        })
                         .bg(if offline_mode {
                             p.brand_soft
                         } else {
                             gpui_kit::transparent_black()
                         })
-                        .hover(|style| style.bg(p.sunken))
+                        .hover(move |style| {
+                            style.bg(if offline_mode {
+                                p.brand_soft_hover
+                            } else {
+                                p.ghost_hover
+                            })
+                        })
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.set_offline_mode(!offline_mode, cx);
                         }))
@@ -468,7 +499,7 @@ impl NavidromeApp {
                             .tooltip(move |window, cx| {
                                 Tooltip::new(tooltip.clone()).build(window, cx)
                             })
-                            .hover(|style| style.bg(p.sunken))
+                            .hover(|style| style.bg(p.ghost_hover))
                             .child(if self.browsing_local_folder() {
                                 Icon::new(AppIcon::Folder)
                                     .with_size(px(13.0))

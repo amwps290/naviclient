@@ -11,8 +11,10 @@ impl NavidromeApp {
         compact: bool,
         cx: &Context<Self>,
     ) -> gpui_kit::AnyElement {
+        let has_track = self.state.now_playing.is_some() || !self.state.queue.is_empty();
         h_flex()
-            .gap_3()
+            .when(compact, |this| this.gap_1p5())
+            .when(!compact, |this| this.gap_3())
             .items_center()
             .child(self.shuffle_button(cx))
             .child(
@@ -27,6 +29,7 @@ impl NavidromeApp {
                     ),
                     tokens::ICON_BUTTON_MD,
                 )
+                .disabled(!has_track)
                 .on_click(cx.listener(|this, _, _, cx| {
                     this.skip(-1);
                     cx.notify();
@@ -66,6 +69,7 @@ impl NavidromeApp {
                     },
                     cx,
                 )
+                .disabled(!has_track)
                 .on_click(cx.listener(|this, _, _, cx| {
                     this.toggle_playback();
                     cx.notify();
@@ -82,6 +86,7 @@ impl NavidromeApp {
                     ),
                     tokens::ICON_BUTTON_MD,
                 )
+                .disabled(!has_track)
                 .on_click(cx.listener(|this, _, _, cx| {
                     this.skip(1);
                     cx.notify();

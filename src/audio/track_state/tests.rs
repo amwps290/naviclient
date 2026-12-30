@@ -257,7 +257,7 @@ fn seek_after_gapless_keeps_occurrence_and_gain_but_replaces_decode_progress() {
     assert!(!state.output_connected);
     assert_eq!(state.position, Duration::from_secs(120));
     assert_eq!(state.transition_id, Some(7));
-    assert_eq!(state.buffered, Duration::ZERO);
+    assert_eq!(state.buffered, Duration::from_secs(30));
     assert!(!state.fully_buffered);
     assert_eq!((state.loudness_db, state.loudness_peak), (-12.0, 0.25));
     assert_eq!(track.gain(), 0.5);

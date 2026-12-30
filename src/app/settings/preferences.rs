@@ -222,6 +222,8 @@ impl NavidromeApp {
         mode: VolumeNormalization,
         cx: &mut Context<Self>,
     ) {
+        // 先同步可能刚发生的无缝切歌，避免把上一首的增益发给正在播的下一首。
+        self.sync_gapless_transition();
         self.cancel_next_preload();
         self.config.volume_normalization = mode;
         // 立即应用到正在播放的曲目，不再要求等下一首歌才能听到变化。

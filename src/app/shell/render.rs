@@ -18,24 +18,28 @@ impl Render for NavidromeApp {
         self.sync_lyrics_dialog(window, cx);
         self.sync_fullscreen_viewport(window);
         let playback = self.playback_for_display();
-        let cover = self
-            .state
-            .now_playing
-            .as_ref()
-            .and_then(|song| self.song_cover_image(song))
-            .cloned()
-            .unwrap_or_else(|| self.default_cover.clone());
-        self.mark_cover_image_used(&cover);
+        let turntable_needed =
+            self.fullscreen.is_active() || self.mini_window.is_mini() || self.turntable_visible(window);
+        if turntable_needed {
+            let cover = self
+                .state
+                .now_playing
+                .as_ref()
+                .and_then(|song| self.song_cover_image(song))
+                .cloned()
+                .unwrap_or_else(|| self.default_cover.clone());
+            self.mark_cover_image_used(&cover);
+            self.sync_turntable(cover.clone(), &playback, window);
+            let animate_cover = self
+                .playback_presentation()
+                .animate_cover(&playback, window.is_visible());
+            self.vinyl_cover
+                .prepare(cover, animate_cover, &self.runtime, window);
+        }
         self.ambient_palette.set_target(
             self.raw_now_playing_cover_palette(),
             std::time::Instant::now(),
         );
-        self.sync_turntable(cover.clone(), &playback, window);
-        let animate_cover = self
-            .playback_presentation()
-            .animate_cover(&playback, window.is_visible());
-        self.vinyl_cover
-            .prepare(cover, animate_cover, &self.runtime, window);
         let progress = playback
             .duration
             .filter(|duration| !duration.is_zero())

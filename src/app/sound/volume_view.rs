@@ -41,12 +41,13 @@ impl NavidromeApp {
                         v_flex()
                             .id("player-volume-panel")
                             .absolute()
-                            .bottom(px(56.0))
-                            .left(px(-13.0))
+                            .bottom(px(36.0))
+                            .left(px(-11.0))
                             .w(px(54.0))
                             .p_2()
                             .items_center()
                             .gap_1()
+                            .occlude()
                             .text_color(cx.theme().popover_foreground),
                         tokens::radius::COVER,
                         self.now_playing_cover_palette().map(|(base, _)| base),
@@ -102,7 +103,7 @@ impl NavidromeApp {
                         "player-volume-panel-enter",
                         Animation::new(motion::FAST).with_easing(ease_out_quint()),
                         |this, delta| {
-                            this.bottom(px(motion::lerp(48.0, 56.0, delta)))
+                            this.bottom(px(motion::lerp(30.0, 36.0, delta)))
                                 .opacity(delta)
                         },
                     ),

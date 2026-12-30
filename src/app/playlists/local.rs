@@ -932,6 +932,7 @@ impl NavidromeApp {
         let cover_id = cover_song.as_ref().and_then(|song| song.cover_art.clone());
         let subtitle = local_playlist_card_subtitle(playlist);
 
+        let play_id_collapsed = play_id.clone();
         let hero = self.render_detail_hero_for_scope(
             SongScope::LocalPlaylist,
             DetailHero {
@@ -999,6 +1000,22 @@ impl NavidromeApp {
                             })),
                     )
                     .into_any_element(),
+                collapsed_meta: None,
+                collapsed_actions: Some(
+                    round_play_button(
+                        "play-local-playlist-collapsed",
+                        PlayerIcon::Play,
+                        t!("Play all"),
+                        tokens::PLAY_BUTTON_COMPACT,
+                        cx,
+                    )
+                    .disabled(empty)
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.play_local_playlist(&play_id_collapsed, 0);
+                        cx.notify();
+                    }))
+                    .into_any_element(),
+                ),
             },
             window,
             cx,

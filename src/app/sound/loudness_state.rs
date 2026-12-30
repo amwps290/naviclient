@@ -13,6 +13,9 @@ pub(in crate::app) const REFINE_BLOCKS_INTERVAL: u32 = 150;
 /// 已有缓存中途细化时的最小触发变动，避免无意义写盘。
 const MIN_REFINE_DB_DELTA: f32 = 0.3;
 const MIN_REFINE_PEAK_DELTA: f32 = 0.02;
+/// 与响度计绝对门限对齐：低于此值说明没有任何有效发声块（如长静音前奏），
+/// 不应把底噪 `-100 dB` 落盘，否则下次播放会被无削波保护地放大到上限。
+pub(in crate::app) const MIN_VALID_RMS_DB: f32 = -70.0;
 
 #[derive(Default)]
 pub(in crate::app) struct LoudnessCache {
@@ -199,6 +202,7 @@ fn valid_measurement(song_id: &str, rms_db: f32, peak: f32) -> bool {
     !song_id.trim().is_empty()
         && rms_db != 0.0
         && rms_db.is_finite()
+        && rms_db > MIN_VALID_RMS_DB
         && peak.is_finite()
         && peak >= 0.0
 }

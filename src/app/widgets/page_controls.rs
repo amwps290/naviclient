@@ -10,10 +10,13 @@ impl NavidromeApp {
         cx: &Context<Self>,
     ) -> gpui_kit::AnyElement {
         v_flex()
+            .min_w_0()
             .gap_1()
-            .child(serif_heading(title, tokens::PAGE_TITLE, cx))
+            .child(serif_heading(title, tokens::PAGE_TITLE, cx).truncate())
             .child(
                 div()
+                    .min_w_0()
+                    .truncate()
                     .text_size(px(tokens::META))
                     .text_color(palette(cx).text_secondary)
                     .child(subtitle.into()),

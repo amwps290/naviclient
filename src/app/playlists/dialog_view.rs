@@ -272,7 +272,9 @@ impl NavidromeApp {
             .close_button(!busy)
             .keyboard(!busy)
             .on_ok(move |_, _, cx| {
-                let _ = submit.update(cx, |this, cx| this.submit_playlist_dialog(cx));
+                if !destructive {
+                    let _ = submit.update(cx, |this, cx| this.submit_playlist_dialog(cx));
+                }
                 false
             })
             .on_cancel(move |_, _, cx| {

@@ -25,6 +25,12 @@ impl NavidromeApp {
             .map_or("empty", |song| song.id.as_str());
         let translated = self.fullscreen.translated;
         let serif = crate::typography::serif_font_family(cx);
+        let manual_scroll_paused = synced
+            && self
+                .state
+                .lyrics
+                .is_manual_scroll_paused(std::time::Instant::now());
+        let spacer_height = layout.body_height * if layout.stacked { 0.24 } else { 0.42 };
         let body = if let Some(lyrics) = lyrics.filter(|lyrics| !lyrics.lines.is_empty()) {
             v_flex()
                 .id("fullscreen-lyrics-scroll")
@@ -41,7 +47,7 @@ impl NavidromeApp {
                     }
                 }))
                 // The spacers let the first and last cue reach the viewport center.
-                .child(div().h(px(layout.body_height * 0.48)).flex_none())
+                .child(div().h(px(spacer_height)).flex_none())
                 .children(lyrics.lines.iter().enumerate().map(|(index, line)| {
                     let current = synced && active == Some(index);
                     let distance = active.map_or(usize::MAX, |active| active.abs_diff(index));
@@ -69,7 +75,7 @@ impl NavidromeApp {
                     let translation = line
                         .translation
                         .clone()
-                        .filter(|text| translated && !text.is_empty() && (current || !synced));
+                        .filter(|text| translated && !text.is_empty());
 
                     let anchor_height = layout.active_lyric_size * 0.85;
                     let anchor_top = layout.active_lyric_size * 0.24;
@@ -139,11 +145,11 @@ impl NavidromeApp {
                                     p.text.opacity(if !synced {
                                         0.68
                                     } else if distance <= 1 {
-                                        0.52
+                                        0.56
                                     } else if distance == 2 {
-                                        0.28
+                                        0.36
                                     } else {
-                                        0.15
+                                        0.26
                                     })
                                 })
                                 .child(primary)
@@ -154,7 +160,15 @@ impl NavidromeApp {
                                             .text_size(px(if layout.compact { 13.0 } else { 16.0 }))
                                             .line_height(relative(1.45))
                                             .font_weight(FontWeight::NORMAL)
-                                            .text_color(p.secondary.opacity(0.85))
+                                            .text_color(p.secondary.opacity(if current {
+                                                0.85
+                                            } else if !synced {
+                                                0.62
+                                            } else if distance <= 1 {
+                                                0.48
+                                            } else {
+                                                0.26
+                                            }))
                                             .child(translation),
                                     )
                                 }),
@@ -173,7 +187,7 @@ impl NavidromeApp {
                         row.into_any_element()
                     }
                 }))
-                .child(div().h(px(layout.body_height * 0.48)).flex_none())
+                .child(div().h(px(spacer_height)).flex_none())
                 .into_any_element()
         } else {
             v_flex()
@@ -274,7 +288,26 @@ impl NavidromeApp {
                     .w_full()
                     .overflow_hidden()
                     .mt_2()
-                    .child(body),
+                    .child(body)
+                    .when(manual_scroll_paused, |this| {
+                        this.child(
+                            div()
+                                .absolute()
+                                .right_4()
+                                .bottom_4()
+                                .occlude()
+                                .child(
+                                    surface_button("fullscreen-lyrics-back-to-current")
+                                        .label(t!("Back to current line"))
+                                        .compact_action()
+                                        .rounded(px(tokens::radius::FULL))
+                                        .on_click(cx.listener(|this, _, _, cx| {
+                                            this.state.lyrics.resume_follow_now();
+                                            cx.notify();
+                                        })),
+                                ),
+                        )
+                    }),
             )
             .into_any_element()
     }

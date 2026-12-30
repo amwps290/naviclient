@@ -80,6 +80,8 @@ impl NavidromeApp {
                         cx,
                     ))
                     .into_any_element(),
+                collapsed_meta: None,
+                collapsed_actions: None,
             },
             window,
             cx,
@@ -216,6 +218,40 @@ impl NavidromeApp {
         let padding = layout.page_padding;
         let player_clearance = layout.player_clearance();
         let p = palette(cx);
+        let album_app = cx.entity().downgrade();
+        let show_album_offline = !self.browsing_local_folder();
+        let all_pinned =
+            !songs.is_empty() && songs.iter().all(|song| self.song_is_pinned_offline(song));
+        let any_downloading = songs.iter().any(|song| {
+            self.song_offline_status(song) == crate::offline::OfflineTrackStatus::Downloading
+        });
+        let offline_label: SharedString = if any_downloading {
+            t!("Downloading…")
+        } else if all_pinned {
+            t!("Saved offline")
+        } else {
+            t!("Download offline")
+        }
+        .into();
+        let offline_disabled =
+            actions_disabled || any_downloading || (self.offline_mode_active() && !all_pinned);
+        let playlists_editing = self.state.playlists.editing();
+        let collapsed_meta_parts = {
+            let mut parts = Vec::new();
+            if !album.artist.trim().is_empty() {
+                parts.push(album.artist.clone());
+            }
+            if let Some(year) = album.year {
+                parts.push(year.to_string());
+            }
+            if let Some(count) = track_count {
+                parts.push(t!("%{count} tracks", count = count).to_string());
+            }
+            if let Some(duration) = total_duration {
+                parts.push(format_duration(Some(duration)));
+            }
+            parts.join(" · ")
+        };
         let hero = self.render_detail_hero_for_scope(
             SongScope::AlbumDetail,
             DetailHero {
@@ -271,11 +307,11 @@ impl NavidromeApp {
                     .when_some(uniform_format, |this, format| {
                         this.child(
                             div()
-                                .px_1p5()
+                                .px_2()
                                 .py_0p5()
                                 .rounded_full()
                                 .bg(p.brand_soft)
-                                .text_size(px(11.0))
+                                .text_xs()
                                 .font_weight(FontWeight::MEDIUM)
                                 .text_color(p.brand)
                                 .child(format),
@@ -310,59 +346,109 @@ impl NavidromeApp {
                                 cx.notify();
                             })),
                     )
-                    .child(
-                        capsule_button("album-add-to-playlist")
-                            .label(t!("Add to playlist…"))
-                            .disabled_tonal(self.state.playlists.editing() || actions_disabled)
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                this.choose_playlist(
-                                    crate::playlist::song_ids(this.state.album_details.songs()),
-                                    window,
-                                    cx,
-                                );
-                            })),
-                    )
-                    .when(!self.browsing_local_folder(), |this| {
-                        let all_pinned = !songs.is_empty()
-                            && songs.iter().all(|song| self.song_is_pinned_offline(song));
-                        let any_downloading = songs.iter().any(|song| {
-                            self.song_offline_status(song)
-                                == crate::offline::OfflineTrackStatus::Downloading
-                        });
-                        let label = if any_downloading {
-                            t!("Downloading…")
-                        } else if all_pinned {
-                            t!("Saved offline")
-                        } else {
-                            t!("Download offline")
-                        };
-                        this.child(
-                            capsule_button("album-offline-pin")
-                                .icon(AppIcon::Download)
-                                .label(label)
-                                .disabled_tonal(
-                                    actions_disabled
-                                        || any_downloading
-                                        || (self.offline_mode_active() && !all_pinned),
-                                )
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    let tracks = this.state.album_details.songs().to_vec();
-                                    if all_pinned {
-                                        this.unpin_songs_offline(&tracks);
-                                    } else {
-                                        this.pin_songs_offline(tracks, None);
-                                    }
-                                    cx.notify();
-                                })),
-                        )
-                    })
                     .child(self.favorite_button_sized(
                         FavoriteKind::Album,
                         &album.id,
                         tokens::ICON_BUTTON_LG,
                         cx,
                     ))
+                    .child(
+                        icon_button(
+                            "album-more-actions",
+                            AppIcon::More,
+                            t!("More actions"),
+                            tokens::ICON_BUTTON_LG,
+                        )
+                        .dropdown_menu(move |menu, _, cx| {
+                            let offline_label = offline_label.clone();
+                            album_app
+                                .update(cx, |_, cx| {
+                                    let mut menu = menu.item(
+                                        gpui_kit::component::menu::PopupMenuItem::new(t!(
+                                            "Add to playlist…"
+                                        ))
+                                        .disabled(playlists_editing || actions_disabled)
+                                        .on_click(cx.listener(
+                                            |this, _, window, cx| {
+                                                this.choose_playlist(
+                                                    crate::playlist::song_ids(
+                                                        this.state.album_details.songs(),
+                                                    ),
+                                                    window,
+                                                    cx,
+                                                );
+                                            },
+                                        )),
+                                    );
+                                    if show_album_offline {
+                                        menu = menu.item(
+                                            gpui_kit::component::menu::PopupMenuItem::new(
+                                                offline_label,
+                                            )
+                                            .disabled(offline_disabled)
+                                            .on_click(cx.listener(
+                                                move |this, _, _, cx| {
+                                                    let tracks = this
+                                                        .state
+                                                        .album_details
+                                                        .songs()
+                                                        .to_vec();
+                                                    if all_pinned {
+                                                        this.unpin_songs_offline(&tracks);
+                                                    } else {
+                                                        this.pin_songs_offline(tracks, None);
+                                                    }
+                                                    cx.notify();
+                                                },
+                                            )),
+                                        );
+                                    }
+                                    menu
+                                })
+                                .expect("app owns album actions menu")
+                        }),
+                    )
                     .into_any_element(),
+                collapsed_meta: Some(div().truncate().child(collapsed_meta_parts).into_any_element()),
+                collapsed_actions: Some(
+                    h_flex()
+                        .gap_1p5()
+                        .items_center()
+                        .child(
+                            round_play_button(
+                                "play-album-collapsed",
+                                PlayerIcon::Play,
+                                t!("Play album"),
+                                tokens::PLAY_BUTTON_COMPACT,
+                                cx,
+                            )
+                            .disabled(actions_disabled)
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.play_song_at_scope(SongScope::AlbumDetail, 0);
+                                cx.notify();
+                            })),
+                        )
+                        .child(
+                            icon_button(
+                                "append-album-collapsed",
+                                AppIcon::Queue,
+                                t!("Append all"),
+                                tokens::ICON_BUTTON_MD,
+                            )
+                            .disabled(actions_disabled)
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.append_songs_at_scope(SongScope::AlbumDetail);
+                                cx.notify();
+                            })),
+                        )
+                        .child(self.favorite_button_sized(
+                            FavoriteKind::Album,
+                            &album.id,
+                            tokens::ICON_BUTTON_MD,
+                            cx,
+                        ))
+                        .into_any_element(),
+                ),
             },
             window,
             cx,
@@ -476,16 +562,12 @@ impl NavidromeApp {
                             cx.notify();
                         })),
                     )
-                    .child(self.render_playlist_search(window, cx))
-                    .when(self.state.playlists.search.expanded, |this| {
-                        this.child(self.render_playlist_search_feedback(cx))
-                    })
                     .child(
                         icon_button(
                             "playlist-more-actions",
                             AppIcon::More,
                             t!("More actions"),
-                            40.0,
+                            tokens::ICON_BUTTON_LG,
                         )
                         .dropdown_menu(move |menu, _, cx| {
                             let rename = rename.clone();
@@ -567,7 +649,45 @@ impl NavidromeApp {
                             .expect("app owns playlist actions menu")
                         }),
                     )
+                    .child(self.render_playlist_search(window, cx))
+                    .when(self.state.playlists.search.expanded, |this| {
+                        this.child(self.render_playlist_search_feedback(cx))
+                    })
                     .into_any_element(),
+                collapsed_meta: None,
+                collapsed_actions: Some(
+                    h_flex()
+                        .gap_1p5()
+                        .items_center()
+                        .child(
+                            round_play_button(
+                                "play-playlist-collapsed",
+                                PlayerIcon::Play,
+                                t!("Play all"),
+                                tokens::PLAY_BUTTON_COMPACT,
+                                cx,
+                            )
+                            .disabled(playback_disabled)
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.play_playlist_all();
+                                cx.notify();
+                            })),
+                        )
+                        .child(
+                            icon_button(
+                                "append-playlist-collapsed",
+                                AppIcon::Queue,
+                                t!("Append all"),
+                                tokens::ICON_BUTTON_MD,
+                            )
+                            .disabled(playback_disabled)
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.append_playlist_all();
+                                cx.notify();
+                            })),
+                        )
+                        .into_any_element(),
+                ),
             },
             window,
             cx,

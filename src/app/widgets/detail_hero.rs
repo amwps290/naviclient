@@ -13,6 +13,10 @@ pub(in crate::app) struct DetailHero {
     pub(in crate::app) wide_cover: bool,
     pub(in crate::app) meta: gpui_kit::AnyElement,
     pub(in crate::app) actions: gpui_kit::AnyElement,
+    /// Optional compact metadata shown when the sticky header collapses on scroll.
+    pub(in crate::app) collapsed_meta: Option<gpui_kit::AnyElement>,
+    /// Optional compact actions shown when the sticky header collapses on scroll.
+    pub(in crate::app) collapsed_actions: Option<gpui_kit::AnyElement>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -210,6 +214,8 @@ impl NavidromeApp {
         };
 
         let body: gpui_kit::AnyElement = if collapsed {
+            let compact_meta = hero.collapsed_meta.unwrap_or(hero.meta);
+            let compact_actions = hero.collapsed_actions.unwrap_or(hero.actions);
             // Compact single-row sticky bar: title + meta on the left, actions on the right.
             h_flex()
                 .flex_1()
@@ -226,18 +232,22 @@ impl NavidromeApp {
                         .child(
                             div()
                                 .min_w_0()
+                                .max_h(px(18.0))
+                                .overflow_hidden()
                                 .text_xs()
                                 .text_color(p.text_muted)
                                 .truncate()
-                                .child(hero.meta),
+                                .child(compact_meta),
                         ),
                 )
                 .child(
                     h_flex()
                         .flex_none()
+                        .max_w_full()
+                        .overflow_hidden()
                         .items_center()
                         .gap_2()
-                        .child(hero.actions),
+                        .child(compact_actions),
                 )
                 .into_any_element()
         } else {
@@ -292,7 +302,8 @@ impl NavidromeApp {
                     .from(0.0),
                 move |this, progress| {
                     let t = progress.clamp(0.0, 1.0);
-                    this.py(px(lerp(padding, 10.0, t)))
+                    this.pt(px(lerp(padding, 10.0, t)))
+                        .pb(px(lerp((padding * 0.6).max(14.0), 10.0, t)))
                         .gap(px(lerp(24.0, 12.0, t)))
                         .border_color(border_base.opacity(t))
                 },

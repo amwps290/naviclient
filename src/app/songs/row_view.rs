@@ -328,26 +328,42 @@ impl NavidromeApp {
                                     },
                                 ),
                         )
-                        .child(
-                            div()
-                                .text_size(px(tokens::META))
-                                .text_color(p.text_secondary)
-                                .line_height(rems(1.2))
-                                .when(queue_drawer && song.bilibili_part.is_none(), |this| {
-                                    this.child(self.song_artist_link(
-                                        SharedString::from(format!("song-row-artist-{key}")),
-                                        song,
-                                        cx,
-                                    ))
-                                })
-                                .when(!queue_drawer || song.bilibili_part.is_some(), |this| {
-                                    this.child(self.song_album_link(
-                                        SharedString::from(format!("song-row-album-{key}")),
-                                        album,
-                                        song,
-                                        cx,
-                                    ))
-                                }),
+                        .when(
+                            scope != SongScope::AlbumDetail
+                                || compact_columns
+                                || song.bilibili_part.is_some(),
+                            |this| {
+                                let show_artist = (queue_drawer
+                                    || (scope == SongScope::AlbumDetail && compact_columns))
+                                    && song.bilibili_part.is_none();
+                                this.child(
+                                    div()
+                                        .min_w_0()
+                                        .truncate()
+                                        .text_size(px(tokens::META))
+                                        .text_color(p.text_secondary)
+                                        .line_height(rems(1.2))
+                                        .when(show_artist, |this| {
+                                            this.child(self.song_artist_link(
+                                                SharedString::from(format!(
+                                                    "song-row-artist-{key}"
+                                                )),
+                                                song,
+                                                cx,
+                                            ))
+                                        })
+                                        .when(!show_artist, |this| {
+                                            this.child(self.song_album_link(
+                                                SharedString::from(format!(
+                                                    "song-row-album-{key}"
+                                                )),
+                                                album,
+                                                song,
+                                                cx,
+                                            ))
+                                        }),
+                                )
+                            },
                         ),
                 ),
         )
@@ -489,7 +505,7 @@ impl NavidromeApp {
                 })
                 .child(
                     div()
-                        .id("song-actions-trigger")
+                        .id(SharedString::from(format!("song-actions-trigger-{key}")))
                         .opacity(0.6)
                         .group_hover(row_group.clone(), |style| style.opacity(1.0))
                         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())

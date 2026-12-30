@@ -110,7 +110,7 @@ fn pipeline_matches_the_previous_inline_order_and_gain_clamping_sample_for_sampl
             let reference = prepared(input.clone(), channels, rate, None);
             let metered = LoudnessMeter::new(reference.source, Loudness::default());
             let equalized = Equalizer::new(
-                metered.amplify(gain.clamp(0.1, 4.0)),
+                metered.amplify(clamp_gain(gain)),
                 new_eq_handle(settings.clone()),
             );
             let expected: Vec<_> = normalize_for_output(equalized, format_channels, format_rate)
@@ -227,4 +227,18 @@ fn live_gain_update_ramps_smoothly_without_affecting_raw_loudness() {
     let (db, peak) = info.loudness.lock().unwrap().reading();
     assert!((db - 20.0 * 0.5f32.log10()).abs() < 0.01);
     assert!((peak - 0.5).abs() < 1e-5);
+}
+
+#[test]
+fn gain_handle_sanitizes_non_finite_values() {
+    let handle = GainHandle::new(f32::NAN);
+    assert_eq!(handle.get(), 1.0);
+    handle.set(f32::INFINITY);
+    assert_eq!(handle.get(), 1.0);
+    handle.set(f32::NEG_INFINITY);
+    assert_eq!(handle.get(), 1.0);
+    handle.set(0.01);
+    assert_eq!(handle.get(), 0.1);
+    handle.set(10.0);
+    assert_eq!(handle.get(), 4.0);
 }

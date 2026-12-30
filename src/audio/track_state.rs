@@ -1,15 +1,17 @@
 //! Current-track source, diagnostics, logical clock, and playback-state projection.
 
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use super::error::FailureError;
 use super::gapless::AutoTrack;
 use super::http_stream::logical_playback_position;
 use super::loudness_meter::Loudness;
-use super::output_track::TrackInfo;
+use super::output_track::{clamp_gain, TrackInfo};
 use super::preparation::StreamRequest;
 use super::preparation_state::PreparationState;
+use super::stream_cache::BufferProgress;
 use super::track_transition::TrackTransition;
 use super::PlaybackState;
 
@@ -25,6 +27,7 @@ pub(super) struct TrackState {
     source: Option<TrackSource>,
     duration: Option<Duration>,
     info: Option<TrackInfo>,
+    buffer: Option<Arc<BufferProgress>>,
     loudness: Option<Loudness>,
     startup_error: Option<FailureError>,
     position_offset: Duration,
@@ -39,6 +42,7 @@ impl Default for TrackState {
             source: None,
             duration: None,
             info: None,
+            buffer: None,
             loudness: None,
             startup_error: None,
             position_offset: Duration::ZERO,
@@ -63,7 +67,7 @@ impl TrackState {
             source: Some(TrackSource {
                 url,
                 cache_key,
-                gain: gain.clamp(0.1, 4.0),
+                gain: clamp_gain(gain),
             }),
             duration,
             position_offset: position,
@@ -107,11 +111,7 @@ impl TrackState {
     /// 响度归一模式变化时立即更新当前曲目增益（同时写入 `source.gain`
     /// 供后续 seek 沿用，并热更新正在出声的输出源）。
     pub(super) fn set_gain(&mut self, gain: f32) {
-        let clamped = if gain.is_finite() {
-            gain.clamp(0.1, 4.0)
-        } else {
-            1.0
-        };
+        let clamped = clamp_gain(gain);
         if let Some(source) = self.source.as_mut() {
             source.gain = clamped;
         }
@@ -122,6 +122,7 @@ impl TrackState {
 
     pub(super) fn accept_ready(&mut self, info: TrackInfo) {
         self.duration = info.duration;
+        self.buffer = Some(info.buffer.clone());
         self.loudness = Some(info.loudness.clone());
         self.info = Some(info);
     }
@@ -215,8 +216,8 @@ impl TrackState {
         let position = self.position(output.position);
         let buffered = self
             .duration
-            .zip(self.info.as_ref())
-            .map(|(duration, info)| info.buffer.buffered_duration(duration))
+            .zip(self.buffer.as_ref())
+            .map(|(duration, buffer)| buffer.buffered_duration(duration))
             .unwrap_or_default();
         let stall = stall_duration(
             preparation.elapsed(now),
@@ -228,7 +229,7 @@ impl TrackState {
             .loudness
             .as_ref()
             .and_then(|loudness| {
-                loudness.lock().ok().map(|acc| {
+                loudness.lock().ok().map(|mut acc| {
                     let (db, peak) = acc.reading();
                     (db, peak, acc.measured_blocks())
                 })

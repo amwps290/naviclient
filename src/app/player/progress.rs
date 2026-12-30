@@ -69,6 +69,7 @@ impl NavidromeApp {
                 div()
                     .relative()
                     .flex_1()
+                    .min_w_0()
                     .mx_1()
                     .h_6()
                     .child(
@@ -97,7 +98,7 @@ impl NavidromeApp {
                     .cursor_pointer()
                     .rounded(px(tokens::radius::CONTROL))
                     .px_1()
-                    .hover(|style| style.bg(palette(cx).sunken))
+                    .hover(|style| style.bg(palette(cx).ghost_hover))
                     .tooltip(move |window, cx| {
                         Tooltip::new(duration_tooltip.clone()).build(window, cx)
                     })

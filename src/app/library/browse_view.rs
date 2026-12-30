@@ -86,7 +86,7 @@ impl NavidromeApp {
                         .w_full()
                         .items_end()
                         .gap_3()
-                        .child(div().flex_1().child(self.page_header(
+                        .child(div().flex_1().min_w_0().child(self.page_header(
                             t!("Artists"),
                             t!(
                                 "%{count} artists in your library",
@@ -98,7 +98,7 @@ impl NavidromeApp {
                         .child(self.header_refresh_button(
                             "refresh-artists",
                             t!("Refresh artists"),
-                            self.state.artists.loading() && self.state.artists.is_empty(),
+                            self.state.artists.loading(),
                             cx,
                             |this, _cx| this.load_artists(),
                         )),
@@ -106,6 +106,13 @@ impl NavidromeApp {
                 .child(
                     if self.state.artists.is_empty() && self.state.artists.loading() {
                         self.render_artist_skeleton_grid(window, cx)
+                    } else if self.state.artists.is_empty() {
+                        empty_state(
+                            AppIcon::Artists,
+                            t!("No artists yet"),
+                            Some(t!("Refresh your library or check the active music source.").into()),
+                            cx,
+                        )
                     } else {
                         self.render_virtual_artist_grid(ArtistGridSource::Artists, cx, window)
                     },
@@ -119,7 +126,7 @@ impl NavidromeApp {
                             .w_full()
                             .items_end()
                             .gap_3()
-                            .child(div().flex_1().child(self.page_header(
+                            .child(div().flex_1().min_w_0().child(self.page_header(
                                 t!("Albums"),
                                 t!(
                                     "%{count} albums in your library",
@@ -139,6 +146,13 @@ impl NavidromeApp {
                     .child(
                         if self.state.albums.is_empty() && self.state.albums.loading() {
                             self.render_album_skeleton_grid(window, cx)
+                        } else if self.state.albums.is_empty() {
+                            empty_state(
+                                AppIcon::Albums,
+                                t!("No albums yet"),
+                                Some(t!("Refresh your library or check the active music source.").into()),
+                                cx,
+                            )
                         } else {
                             self.render_virtual_album_grid(AlbumGridSource::Albums, cx, window)
                         },

@@ -29,6 +29,21 @@ fn playing() -> PlaybackState {
 }
 
 #[test]
+fn seek_projection_preserves_buffered_progress_while_clearing_fully_buffered() {
+    let (audio, _rx) = handle(PlaybackState {
+        buffered: Duration::from_secs(90),
+        fully_buffered: true,
+        ..playing()
+    });
+    audio.seek(Duration::from_secs(45));
+    let projected = audio.state();
+    assert_eq!(projected.position, Duration::from_secs(45));
+    assert_eq!(projected.buffered, Duration::from_secs(90));
+    assert!(!projected.fully_buffered);
+    assert!(!projected.output_connected);
+}
+
+#[test]
 fn older_seek_acknowledgement_cannot_clear_a_newer_pending_target() {
     let (audio, rx) = handle(playing());
     audio.seek(Duration::from_secs(25));

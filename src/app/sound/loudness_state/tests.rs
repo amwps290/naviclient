@@ -290,3 +290,32 @@ fn mid_playback_coverage_records_new_songs_refines_provisionally_and_protects_ex
     assert!(cache.record_measured("jingle", -15.0, 0.8, 20, Some(2), true));
     assert_eq!(cache.measurement("jingle"), Some((-15.0, 0.8)));
 }
+
+#[test]
+fn sub_gate_silence_readings_are_never_cached_or_restored() {
+    let mut cache = LoudnessCache::default();
+    // 5 秒静音前奏读出的 -100 dB 不应落库，否则下次播放会被无保护放大到上限。
+    assert!(!cache.record_measured(
+        "silent-intro",
+        -100.0,
+        0.0,
+        MIN_MID_PLAYBACK_BLOCKS,
+        Some(180),
+        false
+    ));
+    assert!(!cache.record("silent-intro", MIN_VALID_RMS_DB, 0.001));
+    assert_eq!(cache.measurement("silent-intro"), None);
+
+    // 磁盘里若残留历史静音脏条目，恢复时也应剔除。
+    cache.restore(
+        Some("server"),
+        HashMap::from([
+            ("silent".into(), (-100.0, 0.0)),
+            ("boundary".into(), (MIN_VALID_RMS_DB, 0.001)),
+            ("audible".into(), (-69.5, 0.002)),
+        ]),
+    );
+    assert_eq!(cache.measurement("silent"), None);
+    assert_eq!(cache.measurement("boundary"), None);
+    assert_eq!(cache.measurement("audible"), Some((-69.5, 0.002)));
+}

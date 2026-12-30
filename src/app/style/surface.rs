@@ -99,10 +99,7 @@ pub(in crate::app) fn cover_shadow(hovered: bool, cx: &App) -> Vec<BoxShadow> {
 /// Dialogs are raised surfaces; the kit's large radius token already gives 20px.
 pub(in crate::app) fn raised_dialog(dialog: Dialog, cx: &App) -> Dialog {
     let p = palette(cx);
-    let dialog = dialog.bg(p.raised);
-    if cx.theme().is_dark() {
-        dialog.border_color(p.border)
-    } else {
-        dialog.border_color(p.raised)
-    }
+    dialog
+        .bg(p.raised)
+        .border_color(super::tokens::floating_border(cx))
 }

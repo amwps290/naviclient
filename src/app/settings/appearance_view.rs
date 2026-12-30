@@ -107,7 +107,7 @@ impl NavidromeApp {
             .child(
                 settings_card(cx)
                     .p_3()
-                    .child(h_flex().w_full().gap_3().children(cards)),
+                    .child(h_flex().flex_wrap().w_full().gap_3().children(cards)),
             )
             .into_any_element()
     }

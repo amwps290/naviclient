@@ -88,30 +88,14 @@ impl NavidromeApp {
                                         .h(px(tokens::SEARCH_CONTROL_HEIGHT - 8.0))
                                         .px_5()
                                         .rounded(px(tokens::radius::FULL))
+                                        .disabled(!has_query)
                                         .loading(self.state.search.loading())
                                         .on_click(cx.listener(|this, _, _, cx| {
                                             this.submit_search(cx);
                                             cx.notify();
                                         })),
                                 ),
-                        )
-                        .when(self.state.search.results().is_some(), |this| {
-                            this.child(
-                                icon_button(
-                                    "refresh-search",
-                                    AppIcon::Refresh,
-                                    t!("Run search again"),
-                                    tokens::ICON_BUTTON_LG,
-                                )
-                                .loading(self.state.search.loading())
-                                .on_click(cx.listener(
-                                    |this, _, _, cx| {
-                                        this.submit_search(cx);
-                                        cx.notify();
-                                    },
-                                )),
-                            )
-                        }),
+                        ),
                 ),
         );
         if self.state.search.loading() && self.state.search.results().is_none() {
@@ -124,15 +108,13 @@ impl NavidromeApp {
                     .child(self.render_list_skeleton(6, cx)),
             );
         }
-        if self.state.search.results().is_none()
-            && !self.state.search.loading()
-            && !self.state.search.recent_queries().is_empty()
-        {
-            content = content.child(
-                v_flex()
-                    .w_full()
-                    .max_w(px(tokens::SEARCH_MAX_WIDTH))
-                    .p_4()
+        if self.state.search.results().is_none() && !self.state.search.loading() {
+            if !self.state.search.recent_queries().is_empty() {
+                content = content.child(
+                    v_flex()
+                        .w_full()
+                        .max_w(px(tokens::SEARCH_MAX_WIDTH))
+                        .p_4()
                     .gap_3()
                     .rounded(px(tokens::radius::COVER))
                     .bg(card_bg)
@@ -181,7 +163,23 @@ impl NavidromeApp {
                             },
                         ),
                     )),
-            );
+                );
+            } else {
+                content = content.child(
+                    div()
+                        .w_full()
+                        .max_w(px(tokens::SEARCH_MAX_WIDTH))
+                        .child(empty_state(
+                            AppIcon::Albums,
+                            t!("Search your library"),
+                            Some(
+                                t!("Find songs, albums, and artists across the active music source.")
+                                    .into(),
+                            ),
+                            cx,
+                        )),
+                );
+            }
         }
         if let Some(results) = self.state.search.results() {
             // 过滤只在有结果后出现；会话内状态，不持久化。

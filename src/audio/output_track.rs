@@ -18,22 +18,26 @@ type OutputSource = Box<dyn Source<Item = Sample> + Send>;
 /// 切换响度归一模式时的平滑过渡样本数（48 kHz 立体声约 5 ms），避免爆音。
 const GAIN_RAMP_SAMPLES: usize = 512;
 
+/// 归一化增益安全夹逼，避免 NaN 或极端值破坏音频输出。
+pub(super) fn clamp_gain(gain: f32) -> f32 {
+    if gain.is_finite() {
+        gain.clamp(0.1, 4.0)
+    } else {
+        1.0
+    }
+}
+
 /// 可在播放中途热更新的 ReplayGain 增益句柄，不中断当前输出流。
 #[derive(Clone)]
 pub(super) struct GainHandle(Arc<AtomicU32>);
 
 impl GainHandle {
     pub(super) fn new(gain: f32) -> Self {
-        Self(Arc::new(AtomicU32::new(gain.clamp(0.1, 4.0).to_bits())))
+        Self(Arc::new(AtomicU32::new(clamp_gain(gain).to_bits())))
     }
 
     pub(super) fn set(&self, gain: f32) {
-        let clamped = if gain.is_finite() {
-            gain.clamp(0.1, 4.0)
-        } else {
-            1.0
-        };
-        self.0.store(clamped.to_bits(), Ordering::Relaxed);
+        self.0.store(clamp_gain(gain).to_bits(), Ordering::Relaxed);
     }
 
     #[cfg(test)]

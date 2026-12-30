@@ -10,6 +10,8 @@ use rodio::{ChannelCount, Sample, SampleRate, Source};
 const BLOCK: Duration = Duration::from_millis(100);
 /// 绝对门限（dBFS）：低于此值的块按静音处理，不参与平均。
 const ABSOLUTE_GATE_DB: f32 = -70.0;
+/// 绝对门限对应的线性功率（10^(-70/10)）。
+const ABSOLUTE_GATE_POWER: f32 = 1e-7;
 /// 相对门限（dB）：比整体平均低 10 dB 以上的块剔除。
 /// 少了这一层，安静前奏/间奏/尾奏会把整首拉低，导致过度放大。
 const RELATIVE_GATE_DB: f32 = -10.0;
@@ -17,7 +19,11 @@ const RELATIVE_GATE_DB: f32 = -10.0;
 const MAX_BLOCKS: usize = 12_000;
 
 fn power(loudness_db: f32) -> f32 {
-    10f32.powf(loudness_db / 10.0)
+    if loudness_db <= ABSOLUTE_GATE_DB {
+        0.0
+    } else {
+        10f32.powf(loudness_db / 10.0)
+    }
 }
 
 fn power_db(power: f32) -> f32 {
@@ -35,25 +41,42 @@ fn power_db(power: f32) -> f32 {
 /// 尾奏时整首会被算成 -34 dB，下次播放就被放大到上限。
 #[derive(Debug, Default)]
 pub(super) struct LoudnessAccumulator {
-    blocks: Vec<f32>,
+    /// 每个条目存 `(线性平均功率, 所代表的原始 100 ms 块权重)`。
+    /// 直接存线性功率避免每次读数重复做 `powf`，带权重使超长音轨压缩后
+    /// 前后段保持等权。
+    blocks: Vec<(f32, u32)>,
     peak: f32,
     /// 实际分析过的原始 100 ms 块总数（压缩时不减半），用于判断测量覆盖度。
     total_blocks: u32,
+    /// 缓存最近一次门限计算结果，避免 50 ms 状态轮询在无新块时重复扫描。
+    cached_db: f32,
+    dirty: bool,
 }
 
 impl LoudnessAccumulator {
     pub(super) fn push_block(&mut self, loudness_db: f32, peak: f32) {
         self.peak = self.peak.max(peak);
         self.total_blocks = self.total_blocks.saturating_add(1);
-        self.blocks.push(loudness_db);
+        self.blocks.push((power(loudness_db), 1));
+        self.dirty = true;
         if self.blocks.len() > MAX_BLOCKS {
-            self.blocks = self
-                .blocks
-                .as_chunks::<2>()
-                .0
-                .iter()
-                .map(|&[a, b]| power_db((power(a) + power(b)) * 0.5))
+            let chunks = self.blocks.chunks_exact(2);
+            let remainder = chunks.remainder().first().copied();
+            let mut compacted: Vec<(f32, u32)> = chunks
+                .map(|pair| {
+                    let (p0, w0) = pair[0];
+                    let (p1, w1) = pair[1];
+                    let weight = w0.saturating_add(w1).max(1);
+                    let avg_power = ((f64::from(p0) * f64::from(w0)
+                        + f64::from(p1) * f64::from(w1))
+                        / f64::from(weight)) as f32;
+                    (avg_power, weight)
+                })
                 .collect();
+            if let Some(last) = remainder {
+                compacted.push(last);
+            }
+            self.blocks = compacted;
         }
     }
 
@@ -62,42 +85,49 @@ impl LoudnessAccumulator {
     }
 
     /// 门限后的整首响度（dBFS）与峰值；还没有任何块时返回 `(0.0, 0.0)`。
-    pub(super) fn reading(&self) -> (f32, f32) {
+    pub(super) fn reading(&mut self) -> (f32, f32) {
         if self.blocks.is_empty() {
             return (0.0, 0.0);
         }
-        // 第一遍：绝对门限内的平均功率，作为相对门限的基准。
-        let (mut sum, mut count) = (0.0f32, 0usize);
-        for &block in &self.blocks {
-            if block > ABSOLUTE_GATE_DB {
-                sum += power(block);
-                count += 1;
+        if !self.dirty {
+            return (self.cached_db, self.peak);
+        }
+        // 第一遍：绝对门限内的加权平均功率，作为相对门限的基准。
+        let (mut sum, mut weight_sum) = (0.0f64, 0u64);
+        for &(block_power, weight) in &self.blocks {
+            if block_power > ABSOLUTE_GATE_POWER {
+                sum += f64::from(block_power) * f64::from(weight);
+                weight_sum += u64::from(weight);
             }
         }
-        if count == 0 {
+        if weight_sum == 0 {
+            self.cached_db = -100.0;
+            self.dirty = false;
             return (-100.0, self.peak);
         }
-        let mean = sum / count as f32;
-        let relative_gate = mean * power(RELATIVE_GATE_DB);
-        // 第二遍：剔除远低于平均的块后再求平均。
-        let (mut gated_sum, mut gated_count) = (0.0f32, 0usize);
-        for &block in &self.blocks {
-            if block <= ABSOLUTE_GATE_DB {
+        let mean = sum / weight_sum as f64;
+        let relative_gate = mean * 10f64.powf(f64::from(RELATIVE_GATE_DB) / 10.0);
+        // 第二遍：剔除远低于平均的块后再求加权平均。
+        let (mut gated_sum, mut gated_weight) = (0.0f64, 0u64);
+        for &(block_power, weight) in &self.blocks {
+            if block_power <= ABSOLUTE_GATE_POWER {
                 continue;
             }
-            let block_power = power(block);
-            if block_power < relative_gate {
+            let bp = f64::from(block_power);
+            if bp < relative_gate {
                 continue;
             }
-            gated_sum += block_power;
-            gated_count += 1;
+            gated_sum += bp * f64::from(weight);
+            gated_weight += u64::from(weight);
         }
-        let gated = if gated_count == 0 {
+        let gated = if gated_weight == 0 {
             mean
         } else {
-            gated_sum / gated_count as f32
+            gated_sum / gated_weight as f64
         };
-        (power_db(gated), self.peak)
+        self.cached_db = power_db(gated as f32);
+        self.dirty = false;
+        (self.cached_db, self.peak)
     }
 
     #[cfg(test)]
@@ -108,7 +138,7 @@ impl LoudnessAccumulator {
     }
 
     #[cfg(test)]
-    pub(super) fn blocks(&self) -> &[f32] {
+    pub(super) fn blocks(&self) -> &[(f32, u32)] {
         &self.blocks
     }
 }

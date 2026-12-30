@@ -323,6 +323,9 @@ impl StreamCache {
                 );
             }
         }
+        if !self.control.is_speculative() && total > 0 && self.cached_len >= total {
+            self.maybe_finalize(true);
+        }
     }
 
     pub(super) fn finish_estimated_stream(&mut self, actual_len: u64) {
@@ -334,6 +337,43 @@ impl StreamCache {
             "audio cache progress; cached_bytes={} total_bytes={actual_len} percent=100",
             self.cached_len
         );
+        if !self.control.is_speculative() {
+            self.maybe_finalize(true);
+        }
+    }
+
+    fn maybe_finalize(&mut self, reopen_for_read: bool) {
+        if self.temporary_limit.is_some() || self.complete {
+            return;
+        }
+        let total = self.progress.total_bytes.load(Ordering::Relaxed);
+        let fully_cached = total > 0 && self.cached_len >= total;
+        let unverified_preload = self.control.is_speculative() && !self.control.fully_decoded();
+        if !fully_cached || unverified_preload {
+            return;
+        }
+        // Close the file before renaming it, including on Windows.
+        self.file.take();
+        if let Err(error) = fs::rename(&self.partial_path, &self.complete_path) {
+            log::warn!("failed to finalize audio cache: {error}");
+            if reopen_for_read {
+                self.file = OpenOptions::new()
+                    .read(true)
+                    .write(true)
+                    .open(&self.partial_path)
+                    .ok();
+            }
+            return;
+        }
+        self.complete = true;
+        log::info!(
+            "audio cache finalized; file={} bytes={}",
+            self.complete_path.display(),
+            self.cached_len
+        );
+        if reopen_for_read {
+            self.file = OpenOptions::new().read(true).open(&self.complete_path).ok();
+        }
     }
 }
 
@@ -348,25 +388,12 @@ impl Drop for StreamCache {
         if self.complete {
             return;
         }
-        // Close the file before renaming or deleting it, including on Windows.
-        self.file.take();
-        let total = self.progress.total_bytes.load(Ordering::Relaxed);
-        let fully_cached = total > 0 && self.cached_len >= total;
-        let unverified_preload = self.control.is_speculative() && !self.control.fully_decoded();
-        if !fully_cached || unverified_preload {
+        self.maybe_finalize(false);
+        if !self.complete {
+            self.file.take();
             if self.control.is_speculative() {
                 let _ = fs::remove_file(&self.partial_path);
             }
-            return;
-        }
-        if let Err(error) = fs::rename(&self.partial_path, &self.complete_path) {
-            log::warn!("failed to finalize audio cache: {error}");
-        } else {
-            log::info!(
-                "audio cache finalized; file={} bytes={}",
-                self.complete_path.display(),
-                self.cached_len
-            );
         }
     }
 }

@@ -97,9 +97,24 @@ fn compaction_keeps_the_block_count_bounded_without_drifting() {
         accumulator.push_block(-20.0, 0.5 + (index % 2) as f32 * 0.1);
     }
     assert!(accumulator.blocks().len() <= MAX_BLOCKS);
+    let total_weight: u32 = accumulator.blocks().iter().map(|&(_, weight)| weight).sum();
+    assert_eq!(total_weight, (MAX_BLOCKS + 1) as u32);
     let (db, peak) = accumulator.reading();
     assert!((db - -20.0).abs() < 0.01, "got {db}");
     assert!((peak - 0.6).abs() < 0.001);
+
+    // 压缩后再追加同等时长但更响的后半段，前后两段权重应保持 1:1，不被压缩稀释。
+    for _ in 0..(MAX_BLOCKS + 1) {
+        accumulator.push_block(-14.0, 0.8);
+    }
+    let expected = power_db((power(-20.0) + power(-14.0)) * 0.5);
+    let (mixed_db, _) = accumulator.reading();
+    assert!(
+        (mixed_db - expected).abs() < 0.05,
+        "expected weighted mean {expected}, got {mixed_db}"
+    );
+    // 无新块时重复读取直接命中缓存且结果一致。
+    assert_eq!(accumulator.reading(), (mixed_db, 0.8));
 }
 
 #[test]

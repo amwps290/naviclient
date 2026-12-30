@@ -55,7 +55,7 @@ impl NavidromeApp {
         compact_player: bool,
         cx: &Context<Self>,
     ) -> gpui_kit::AnyElement {
-        let song_info_width = if compact_player { 200.0 } else { 260.0 };
+        let song_info_width = if compact_player { 188.0 } else { 260.0 };
         let player_cover_size = if compact_player { 40.0 } else { 48.0 };
         if let Some(song) = &self.state.now_playing {
             // 悬停提示显示完整标题/艺人（长标题被截断时也能看全文），
@@ -90,13 +90,13 @@ impl NavidromeApp {
                 .items_center()
                 .cursor_pointer()
                 .rounded(px(tokens::radius::COVER))
-                .hover(|style| style.bg(palette(cx).sunken))
+                .hover(|style| style.bg(palette(cx).ghost_hover))
                 .aria_label(tooltip_text.clone())
                 .tooltip(move |window, cx| Tooltip::new(tooltip_text.clone()).build(window, cx))
                 .child(self.render_song_cover_styled(
                     song,
                     player_cover_size,
-                    tokens::radius::COVER,
+                    tokens::radius::CONTROL,
                     cover_shadow(false, cx),
                 ))
                 .child(
@@ -193,7 +193,7 @@ impl NavidromeApp {
         accent: Hsla,
         cx: &Context<Self>,
     ) -> gpui_kit::AnyElement {
-        let right_controls_width = if compact_player { 180.0 } else { 260.0 };
+        let right_controls_width = if compact_player { 188.0 } else { 260.0 };
         let queue_open = self.state.queue_drawer_open;
         let action_gap = if compact_player { px(4.0) } else { px(8.0) };
         h_flex()

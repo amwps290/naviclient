@@ -65,6 +65,7 @@ impl NavidromeApp {
             return dialog;
         };
         let footer = h_flex()
+            .flex_wrap()
             .justify_end()
             .gap_2()
             .child(
@@ -94,19 +95,13 @@ impl NavidromeApp {
                         window.close_dialog(cx);
                     })),
             );
-        let ok_app = cx.entity().downgrade();
         dialog
             .title(t!("Remove server?"))
             .w(px(480.0))
             .overlay_closable(false)
             .keyboard(true)
-            // Enter 芓当于“只移除”，保守默认不清理本地数据。
-            .on_ok(move |_, window, cx| {
-                let _ = ok_app.update(cx, |this, cx| {
-                    this.submit_remove_server(false, window, cx)
-                });
-                true
-            })
+            // 破坏性删除不绑定 Enter 自动执行，避免误触回车直接移除服务器。
+            .on_ok(|_, _, _| false)
             .on_close(cx.listener(|this, _, _, cx| {
                 this.cancel_remove_server(cx);
             }))

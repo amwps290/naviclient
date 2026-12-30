@@ -144,13 +144,18 @@ impl NavidromeApp {
         let artist_for_menu = artist.clone();
         let artist_id_for_hover = key.clone();
         let menu_app = cx.entity().downgrade();
+        let key_cover = SharedString::from(format!("{key}-cover"));
+        let key_play = SharedString::from(format!("{key}-play"));
+        let key_open = SharedString::from(format!("{key}-open"));
+        let key_title = SharedString::from(format!("{key}-title"));
         v_flex()
             .id(SharedString::from(key))
+            .w(px(width))
             .min_w_0()
             .gap_1()
             .child(
                 div()
-                    .id(SharedString::from(format!("artist-cover-{}", artist.id)))
+                    .id(key_cover)
                     .relative()
                     .w(px(width))
                     .h(px(width))
@@ -191,7 +196,7 @@ impl NavidromeApp {
                                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                                 .child(
                                     round_play_button(
-                                        SharedString::from(format!("artist-play-{}", artist.id)),
+                                        key_play,
                                         PlayerIcon::Play,
                                         t!("Play all"),
                                         tokens::HOVER_PLAY_BUTTON,
@@ -210,7 +215,7 @@ impl NavidromeApp {
             )
             .child(
                 div()
-                    .id(SharedString::from(format!("artist-{}", artist.id)))
+                    .id(key_open)
                     .min_w_0()
                     .cursor_pointer()
                     .aria_label(artist.name.clone())
@@ -221,12 +226,14 @@ impl NavidromeApp {
                     .child(self.render_scrolling_title(
                         artist.name.clone().into(),
                         width,
-                        SharedString::from(format!("artist-title-{}", artist.id)),
+                        key_title,
                         window,
                     )),
             )
             .child(
                 div()
+                    .min_w_0()
+                    .truncate()
                     .text_size(px(tokens::META))
                     .text_color(p.text_secondary)
                     .child(

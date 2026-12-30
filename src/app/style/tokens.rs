@@ -139,10 +139,12 @@ impl PaletteHex {
 }
 
 pub(in crate::app) fn palette(cx: &App) -> Palette {
+    static DARK_PALETTE: std::sync::OnceLock<Palette> = std::sync::OnceLock::new();
+    static LIGHT_PALETTE: std::sync::OnceLock<Palette> = std::sync::OnceLock::new();
     if cx.theme().is_dark() {
-        DARK.resolve()
+        *DARK_PALETTE.get_or_init(|| DARK.resolve())
     } else {
-        LIGHT.resolve()
+        *LIGHT_PALETTE.get_or_init(|| LIGHT.resolve())
     }
 }
 
@@ -155,6 +157,7 @@ pub(in crate::app) const CAPTION: f32 = 12.0;
 
 pub(in crate::app) mod radius {
     pub(in crate::app) const CONTROL: f32 = 8.0;
+    #[allow(dead_code)]
     pub(in crate::app) const BUTTON: f32 = 10.0;
     pub(in crate::app) const ROW: f32 = 10.0;
     pub(in crate::app) const COVER: f32 = 12.0;

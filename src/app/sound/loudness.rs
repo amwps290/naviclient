@@ -1,6 +1,6 @@
 //! Applying playback loudness preferences and persisting local measurements.
 
-use super::loudness_state::{MIN_MID_PLAYBACK_BLOCKS, REFINE_BLOCKS_INTERVAL};
+use super::loudness_state::{MIN_MID_PLAYBACK_BLOCKS, MIN_VALID_RMS_DB, REFINE_BLOCKS_INTERVAL};
 use crate::app::prelude::*;
 
 impl NavidromeApp {
@@ -62,11 +62,14 @@ impl NavidromeApp {
 
     /// 切歌或停止播放前抢救当前曲目已经分析出的响度，不再因未播完而丢弃。
     pub(in crate::app) fn cache_current_loudness(&mut self) {
-        if self.start_resolution.pending() || self.state.now_playing.is_none() {
+        if self.state.now_playing.is_none() {
             return;
         }
         let playback = self.audio.state();
-        if !playback.output_connected || playback.loudness_blocks < MIN_MID_PLAYBACK_BLOCKS {
+        if !playback.active
+            || playback.loudness_blocks < MIN_MID_PLAYBACK_BLOCKS
+            || playback.loudness_db <= MIN_VALID_RMS_DB
+        {
             return;
         }
         self.cache_measured_loudness(
@@ -83,7 +86,10 @@ impl NavidromeApp {
             return;
         }
         let playback = self.audio.state();
-        if !playback.output_connected || playback.loudness_blocks < MIN_MID_PLAYBACK_BLOCKS {
+        if !playback.output_connected
+            || playback.loudness_blocks < MIN_MID_PLAYBACK_BLOCKS
+            || playback.loudness_db <= MIN_VALID_RMS_DB
+        {
             return;
         }
         let Some(occurrence) = self.state.occurrence.id() else {

@@ -74,7 +74,7 @@ impl Transition {
         let (loudness_db, loudness_peak, loudness_blocks) = previous
             .lock()
             .ok()
-            .map(|acc| {
+            .map(|mut acc| {
                 let (db, peak) = acc.reading();
                 (db, peak, acc.measured_blocks())
             })

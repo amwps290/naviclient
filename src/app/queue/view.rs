@@ -50,7 +50,7 @@ impl NavidromeApp {
                 this.child(
                     v_flex()
                         .flex_1()
-                        .min_h(px(200.0))
+                        .min_h_0()
                         .pt_1()
                         .child(self.render_song_list(SongScope::Queue, cx)),
                 )
@@ -66,7 +66,7 @@ impl NavidromeApp {
                 this.child(
                     v_flex()
                         .flex_1()
-                        .min_h(px(200.0))
+                        .min_h_0()
                         .pt_1()
                         .child(self.render_song_list(SongScope::History, cx)),
                 )

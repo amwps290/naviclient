@@ -178,9 +178,9 @@ impl NavidromeApp {
             let app_for_line_menu = cx.entity().downgrade();
             let active_color = if dark { p.text } else { p.brand };
             let word_base_color = if dark {
-                p.text.opacity(0.42)
+                p.text.opacity(0.68)
             } else {
-                p.text.opacity(0.45)
+                p.text.opacity(0.65)
             };
             div()
                 .relative()
@@ -278,11 +278,10 @@ impl NavidromeApp {
                                             .text_color(if current {
                                                 p.text_secondary
                                             } else if synced {
-                                                p.text_secondary.opacity(
-                                                    (lyric_opacity(distance) + 0.12).min(0.9),
-                                                )
+                                                p.text_secondary
+                                                    .opacity((lyric_opacity(distance) * 0.85).max(0.24))
                                             } else {
-                                                p.text_secondary.opacity(0.82)
+                                                p.text_secondary.opacity(0.76)
                                             })
                                             .child(translation),
                                     )
@@ -695,9 +694,9 @@ impl NavidromeApp {
 fn lyric_opacity(distance: usize) -> f32 {
     match distance {
         1 => 0.62,
-        2 => 0.42,
-        3 => 0.30,
-        _ => 0.22,
+        2 => 0.44,
+        3 => 0.34,
+        _ => 0.28,
     }
 }
 

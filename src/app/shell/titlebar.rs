@@ -149,8 +149,9 @@ impl NavidromeApp {
             .pr_2()
             .child(
                 h_flex()
-                    .w(px(190.0))
+                    .w(px(140.0))
                     .flex_none()
+                    .min_w_0()
                     .items_center()
                     .gap_1()
                     .occlude()
@@ -168,6 +169,8 @@ impl NavidromeApp {
                     )
                     .child(
                         div()
+                            .min_w_0()
+                            .truncate()
                             .text_sm()
                             .font_weight(FontWeight::SEMIBOLD)
                             .child(t!("Now Playing")),
@@ -184,11 +187,17 @@ impl NavidromeApp {
                     .truncate()
                     .child(track_label),
             )
-            .child(div().flex_none().child(self.render_titlebar_actions(
-                "now-playing-mini-player",
-                "now-playing-settings",
-                cx,
-            )))
+            .child(
+                h_flex()
+                    .w(px(140.0))
+                    .flex_none()
+                    .justify_end()
+                    .child(self.render_titlebar_actions(
+                        "now-playing-mini-player",
+                        "now-playing-settings",
+                        cx,
+                    )),
+            )
             .into_any_element()
     }
 }
