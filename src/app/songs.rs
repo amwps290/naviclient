@@ -3,6 +3,7 @@
 pub(in crate::app) mod info_view;
 pub(in crate::app) mod list;
 pub(in crate::app) mod menu;
+mod multi_bar;
 pub(in crate::app) mod playback;
 pub(in crate::app) mod row_actions;
 pub(in crate::app) mod row_view;

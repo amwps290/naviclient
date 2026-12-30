@@ -293,7 +293,11 @@ JavaScript runtime.
   A floating action bar offers play / play-next / add-to-queue / add-to-
   playlist / favorite (smart direction) for the whole selection, and Enter
   plays it. Queue batch play and Enter jump to the first selected position and
-  preserve the complete queue. Selection follows queue entries through
+  preserve the complete queue. In Up Next and History the compact selection bar
+  keeps the count, Play and Clear visible. Up Next also exposes Remove. Open
+  **More actions** for play-next, append, playlist and favorite actions. Mixed
+  selections can still be saved to a local playlist.
+  Selection follows queue entries through
   insertions and reordering, including duplicate songs; removing selected entries
   keeps the surviving selections and clears a removed cursor
 - Shift+Up/Down extends the multi-selection around its anchor (folding back past

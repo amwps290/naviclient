@@ -36,6 +36,7 @@ impl NavidromeApp {
                 cx,
             );
         }
+        let selected = self.multi_selection_count(scope);
         let handle = self.song_list_scroll(scope);
         let list_width = f32::from(self.content_scroll_handle.bounds().size.width);
         let queue_drawer = scope.is_drawer() && self.state.queue_drawer_open;
@@ -98,8 +99,8 @@ impl NavidromeApp {
                     )
             })
             .when(fill, |this| this.flex_1().min_h_0())
-            .when(self.multi_selection_count(scope) > 0, |this| {
-                this.child(self.render_multi_action_bar(scope, cx))
+            .when(selected > 0, |this| {
+                this.child(self.render_multi_action_bar(scope, selected, cx))
             })
             .when(!queue_drawer, |this| {
                 let p = palette(cx);
@@ -236,171 +237,6 @@ impl NavidromeApp {
                 },
             )
             .into_any_element()
-    }
-
-    /// 多选操作条：显示所选数量与批量动作。收藏按钮按“是否全部
-    /// 已收藏”智能切换方向。所有动作复用单曲操作的批量版本。
-    pub(in crate::app) fn render_multi_action_bar(
-        &self,
-        scope: SongScope,
-        cx: &Context<Self>,
-    ) -> gpui_kit::AnyElement {
-        let summary = self.state.selection_summary(scope);
-        let selected_owner = self
-            .state
-            .selected_song_iter(scope)
-            .all(|song| self.browsing_owns_song(song));
-        let all_favorited = selected_owner && summary.all_favorited;
-        let favorite_icon = if all_favorited {
-            AppIcon::HeartFilled
-        } else {
-            AppIcon::Heart
-        };
-        let favorite_label = if all_favorited {
-            t!("Unfavorite selected")
-        } else {
-            t!("Favorite selected")
-        };
-        let capabilities = self
-            .api
-            .as_ref()
-            .map(MusicSource::capabilities)
-            .unwrap_or_default();
-        let add_disabled =
-            self.state.playlists.editing() || !selected_owner || !capabilities.playlist_write;
-        raised_surface(
-            h_flex()
-                .relative()
-                .h(px(44.0))
-                .flex_none()
-                .m_2()
-                .px_3()
-                .gap_2()
-                .items_center(),
-            tokens::radius::LARGE,
-            cx,
-        )
-        .child(
-            div()
-                .text_size(px(tokens::BODY))
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(palette(cx).brand)
-                .child(t!("%{count} selected", count = summary.count)),
-        )
-        .child(div().flex_1())
-        .child(
-            icon_button(
-                SharedString::from(format!("multi-play-{scope}")),
-                PlayerIcon::Play,
-                t!("Play selected (Enter)"),
-                tokens::ICON_BUTTON_SM,
-            )
-            .disabled(!self.state.song_scope_ready(scope))
-            .on_click(cx.listener(move |this, _, _, cx| {
-                this.play_selected_songs(scope);
-                cx.notify();
-            })),
-        )
-        .child(
-            icon_button(
-                SharedString::from(format!("multi-next-{scope}")),
-                PlayerIcon::Next,
-                t!("Play selected next"),
-                tokens::ICON_BUTTON_SM,
-            )
-            .disabled(!self.state.song_scope_ready(scope))
-            .on_click(cx.listener(move |this, _, _, cx| {
-                this.selected_play_next(scope);
-                cx.notify();
-            })),
-        )
-        .child(
-            icon_button(
-                SharedString::from(format!("multi-queue-{scope}")),
-                AppIcon::Queue,
-                t!("Add selected to queue"),
-                tokens::ICON_BUTTON_SM,
-            )
-            .disabled(!self.state.song_scope_ready(scope))
-            .on_click(cx.listener(move |this, _, _, cx| {
-                this.selected_to_queue(scope);
-                cx.notify();
-            })),
-        )
-        .child(
-            ghost_button(SharedString::from(format!("multi-local-playlist-{scope}")))
-                .label(t!("Add to local playlist…"))
-                .compact_action()
-                .on_click(cx.listener(move |this, _, window, cx| {
-                    let songs = this.selected_songs(scope);
-                    this.choose_local_playlist(songs, window, cx);
-                })),
-        )
-        .when(capabilities.playlist_write, |this| {
-            this.child(
-                ghost_button(SharedString::from(format!("multi-playlist-{scope}")))
-                    .label(t!("Add to playlist…"))
-                    .disabled(add_disabled)
-                    .compact_action()
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        if this
-                            .state
-                            .selected_song_iter(scope)
-                            .all(|song| this.browsing_owns_song(song))
-                        {
-                            let ids = this.state.selected_song_ids(scope);
-                            this.choose_playlist(ids, window, cx);
-                        }
-                    })),
-            )
-        })
-        .when(capabilities.favorite_write, |this| {
-            this.child(
-                icon_button(
-                    SharedString::from(format!("multi-favorite-{scope}")),
-                    favorite_icon,
-                    favorite_label,
-                    tokens::ICON_BUTTON_SM,
-                )
-                .disabled(!selected_owner || !capabilities.favorite_write)
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.favorite_selected(scope);
-                    cx.notify();
-                })),
-            )
-        })
-        .when(scope == SongScope::Queue, |this| {
-            this.child(
-                icon_button(
-                    "multi-remove-queue",
-                    AppIcon::Trash,
-                    t!("Remove selected from queue (Delete)"),
-                    tokens::ICON_BUTTON_SM,
-                )
-                .on_click(cx.listener(|this, _, _, cx| {
-                    this.remove_selected_from_queue();
-                    cx.notify();
-                })),
-            )
-        })
-        .child(
-            icon_button(
-                SharedString::from(format!("multi-clear-{scope}")),
-                AppIcon::Close,
-                t!("Clear selection (Esc)"),
-                tokens::ICON_BUTTON_SM,
-            )
-            .on_click(cx.listener(move |this, _, _, cx| {
-                this.clear_song_multi();
-                cx.notify();
-            })),
-        )
-        .with_animation(
-            SharedString::from(format!("multi-action-bar-{scope}")),
-            Animation::new(motion::FAST).with_easing(ease_out_quint()),
-            |this, delta| this.top(px(motion::lerp(-8.0, 0.0, delta))).opacity(delta),
-        )
-        .into_any_element()
     }
 }
 
