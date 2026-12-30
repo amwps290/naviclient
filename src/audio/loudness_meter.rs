@@ -60,12 +60,10 @@ impl LoudnessAccumulator {
         self.blocks.push((power(loudness_db), 1));
         self.dirty = true;
         if self.blocks.len() > MAX_BLOCKS {
-            let chunks = self.blocks.chunks_exact(2);
-            let remainder = chunks.remainder().first().copied();
-            let mut compacted: Vec<(f32, u32)> = chunks
-                .map(|pair| {
-                    let (p0, w0) = pair[0];
-                    let (p1, w1) = pair[1];
+            let (pairs, remainder) = self.blocks.as_chunks::<2>();
+            let mut compacted: Vec<(f32, u32)> = pairs
+                .iter()
+                .map(|&[(p0, w0), (p1, w1)]| {
                     let weight = w0.saturating_add(w1).max(1);
                     let avg_power = ((f64::from(p0) * f64::from(w0)
                         + f64::from(p1) * f64::from(w1))
@@ -73,9 +71,7 @@ impl LoudnessAccumulator {
                     (avg_power, weight)
                 })
                 .collect();
-            if let Some(last) = remainder {
-                compacted.push(last);
-            }
+            compacted.extend_from_slice(remainder);
             self.blocks = compacted;
         }
     }
