@@ -23,6 +23,12 @@ JavaScript runtime.
   address and account. Switching the browsing source keeps the current music
   and queue playing. Starting music from another source saves the outgoing
   session and commits the new queue after the audio command is accepted.
+  When browsing and playback differ, the player identifies the track's source;
+  hover the title to see both libraries. The queue drawer shows the current
+  queue, including a separate label for mixed queues. Adding tracks from a
+  different library or choosing Play next edits that source's **saved queue**,
+  not the live one. The notification names the destination and track count;
+  playback and the current queue stay unchanged.
   To favorite the playing track, browse its source first. The heart button and
   the favorite shortcut (`Ctrl+L` by default) are available only when that
   source supports song favorites. A delayed click cannot write to another source.

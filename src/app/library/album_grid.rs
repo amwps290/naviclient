@@ -298,6 +298,10 @@ impl NavidromeApp {
                         let play = album.clone();
                         let next = album.clone();
                         let append = album.clone();
+                        let next_owner = this.api.as_ref().map(|api| api.id().clone());
+                        let append_owner = next_owner.clone();
+                        let (next_label, append_label) =
+                            this.queue_action_labels(next_owner.as_ref());
                         let key = FavoriteKey::new(FavoriteKind::Album, &album.id);
                         let mut menu = menu
                             .item(PopupMenuItem::new(t!("Play album")).on_click(cx.listener(
@@ -309,14 +313,23 @@ impl NavidromeApp {
                                     cx.notify();
                                 },
                             )))
-                            .item(PopupMenuItem::new(t!("Play next")).on_click(cx.listener(
+                            .item(PopupMenuItem::new(next_label).on_click(cx.listener(
                                 move |this, _, _, cx| {
+                                    if this.api.as_ref().map(MusicSource::id) != next_owner.as_ref()
+                                    {
+                                        return;
+                                    }
                                     this.queue_album(next.clone(), LibraryQueueAction::PlayNext);
                                     cx.notify();
                                 },
                             )))
-                            .item(PopupMenuItem::new(t!("Add to queue")).on_click(cx.listener(
+                            .item(PopupMenuItem::new(append_label).on_click(cx.listener(
                                 move |this, _, _, cx| {
+                                    if this.api.as_ref().map(MusicSource::id)
+                                        != append_owner.as_ref()
+                                    {
+                                        return;
+                                    }
                                     this.queue_album(append.clone(), LibraryQueueAction::Append);
                                     cx.notify();
                                 },

@@ -392,13 +392,17 @@ impl NavidromeApp {
                                         ))
                                     }),
                             )
-                            .child(
+                            .child(crate::app::player::bar::source_metadata(
                                 div()
                                     .text_size(px(14.0))
                                     .text_color(p.secondary)
                                     .truncate()
-                                    .child(artist),
-                            )
+                                    .child(artist)
+                                    .into_any_element(),
+                                self.other_playback_label().as_deref(),
+                                false,
+                                p.accent,
+                            ))
                             .when_some(song.and_then(Song::bilibili_subtitle), |this, subtitle| {
                                 this.child(
                                     div()

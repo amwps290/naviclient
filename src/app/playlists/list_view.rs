@@ -139,6 +139,18 @@ impl NavidromeApp {
                                 .update(cx, |this, cx| {
                                     let play = playlist.clone();
                                     let append = playlist.clone();
+                                    let append_owner =
+                                        this.api.as_ref().map(|api| api.id().clone());
+                                    let append_label =
+                                        this.saved_queue_label(append_owner.as_ref()).map_or_else(
+                                            || t!("Append all"),
+                                            |source| {
+                                                t!(
+                                                    "Append all to the “%{source}” queue",
+                                                    source = source
+                                                )
+                                            },
+                                        );
                                     let rename = playlist.clone();
                                     let delete = playlist.clone();
                                     let editable = !this.browsing_bilibili()
@@ -157,8 +169,13 @@ impl NavidromeApp {
                                                 cx.notify();
                                             }),
                                         ))
-                                        .item(PopupMenuItem::new(t!("Append all")).on_click(
+                                        .item(PopupMenuItem::new(append_label).on_click(
                                             cx.listener(move |this, _, _, cx| {
+                                                if this.api.as_ref().map(MusicSource::id)
+                                                    != append_owner.as_ref()
+                                                {
+                                                    return;
+                                                }
                                                 this.queue_playlist(
                                                     append.clone(),
                                                     LibraryQueueAction::Append,

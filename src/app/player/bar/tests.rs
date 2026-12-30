@@ -9,6 +9,7 @@ struct DockProbe {
     slider: Entity<SliderState>,
     playback: PlaybackState,
     favorite: bool,
+    source: Option<String>,
     retries: usize,
     opened: usize,
 }
@@ -28,10 +29,15 @@ impl Render for DockProbe {
             cx,
         )
         .unwrap_or_else(|| {
-            div()
-                .truncate()
-                .child("艺术家 · Artist".repeat(12))
-                .into_any_element()
+            source_metadata(
+                div()
+                    .truncate()
+                    .child("艺术家 · Artist".repeat(12))
+                    .into_any_element(),
+                self.source.as_deref(),
+                layout == PlayerBarLayout::Narrow,
+                accent,
+            )
         });
         let track = track_content(
             layout
@@ -122,6 +128,7 @@ fn harness(cx: &mut TestAppContext) -> (Entity<DockProbe>, VisualTestContext) {
                 ..Default::default()
             },
             favorite: true,
+            source: None,
             retries: 0,
             opened: 0,
         });
@@ -253,4 +260,41 @@ fn retry_does_not_open_track_and_overflow_actions_remain_reachable(cx: &mut Test
     let panel = visual.debug_bounds("eq-viewport").unwrap();
     assert!(panel.left() >= px(0.) && panel.right() <= px(440.));
     assert!(panel.top() >= px(0.) && panel.bottom() <= eq.top());
+}
+
+#[gpui_kit::test]
+fn cross_source_badge_never_displaces_the_title_controls_or_status(cx: &mut TestAppContext) {
+    let (probe, mut visual) = harness(cx);
+    for width in [320., 480., 760., 960., 1200.] {
+        visual.simulate_resize(size(px(width), px(480.)));
+        probe.update(&mut visual, |probe, cx| {
+            probe.source = None;
+            probe.playback = PlaybackState::default();
+            cx.notify();
+        });
+        draw(&mut visual);
+        assert!(visual.debug_bounds("player-track-source").is_none());
+        let title = visual.debug_bounds("dock-title").unwrap();
+        let transport = visual.debug_bounds("dock-transport").unwrap();
+        probe.update(&mut visual, |probe, cx| {
+            probe.source = Some("家庭音乐库 · Long library name ".repeat(10));
+            cx.notify();
+        });
+        draw(&mut visual);
+        let badge = visual.debug_bounds("player-track-source").unwrap();
+        assert!(
+            badge.size.width > px(20.) && badge.right() <= title.right() + px(1.),
+            "{width} {badge:?} {title:?}"
+        );
+        assert!(badge.top() >= title.bottom());
+        assert_eq!(visual.debug_bounds("dock-title"), Some(title));
+        assert_eq!(visual.debug_bounds("dock-transport"), Some(transport));
+        probe.update(&mut visual, |probe, cx| {
+            probe.playback.error = Some("Failed".into());
+            cx.notify();
+        });
+        draw(&mut visual);
+        assert!(visual.debug_bounds("player-track-source").is_none());
+        assert!(visual.debug_bounds("player-retry").is_some());
+    }
 }

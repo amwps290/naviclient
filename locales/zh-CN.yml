@@ -459,8 +459,21 @@
 "unable to switch audio output: %{error}": "无法切换音频输出：%{error}"
 "—": "—"
 
-"Added to the selected source's queue": "已加入所选音源的队列"
-"A queue can only contain tracks from one source": "一个队列只能包含同一音源的曲目"
+"1 track": "1 首歌曲"
+"Added %{tracks} to the “%{source}” queue. Current queue unchanged.": "已将 %{tracks} 加入“%{source}”的队列，当前队列未变。"
+"Queued %{tracks} next in “%{source}”. Current queue unchanged.": "已将 %{tracks} 插入“%{source}”队列的下一首位置，当前队列未变。"
+"Play next in “%{source}”": "在“%{source}”队列中下一首播放"
+"Add to the “%{source}” queue": "加入“%{source}”的队列"
+"Append all to the “%{source}” queue": "全部加入“%{source}”的队列"
+"Cannot edit the queue. The track’s source is unavailable.": "无法修改队列，请检查歌曲所属音源是否可用。"
+"Mixed queue": "混合音源队列"
+"Current queue: %{source}": "当前队列：%{source}"
+"Playing from %{source}": "播放来源：%{source}"
+"Playing from %{source} · Browsing %{library}": "播放来源：%{source} · 正在浏览：%{library}"
+"Browse “%{source}” for library actions": "请切换到“%{source}”操作该音乐库"
+"Browse “%{source}” to change favorites.": "请切换到“%{source}”后再修改收藏。"
+"Select tracks from a single source for this queue action.": "请从同一音源选择歌曲后再加入队列。"
+"The saved queue contains tracks from another source. No tracks were added.": "已保存的队列包含其他音源的歌曲，本次未添加。"
 
 # Bilibili account authorization.
 "Bilibili account connected": "B 站账号已连接"

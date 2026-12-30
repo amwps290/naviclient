@@ -12,6 +12,53 @@ mod tests;
 use layout::DockContent;
 pub(in crate::app) use layout::PlayerBarLayout;
 
+/// Show the source only for a cross-library track. It shares the metadata
+/// line, never the title, status/retry slot or transport controls.
+pub(super) fn source_metadata(
+    metadata: gpui_kit::AnyElement,
+    source: Option<&str>,
+    source_only: bool,
+    accent: Hsla,
+) -> gpui_kit::AnyElement {
+    let Some(source) = source else {
+        return metadata;
+    };
+    let hint = t!("Playing from %{source}", source = source).into_owned();
+    let badge = h_flex()
+        .id("player-track-source")
+        .debug_selector(|| "player-track-source".into())
+        .aria_label(hint.clone())
+        .tooltip(move |window, cx| Tooltip::new(hint.clone()).build(window, cx))
+        .min_w_0()
+        .max_w_full()
+        .when(!source_only, |this| this.max_w(relative(0.55)))
+        .h(px(16.0))
+        .gap(px(3.0))
+        .px(px(4.0))
+        .rounded(px(5.0))
+        .bg(accent.opacity(0.10))
+        .text_color(accent)
+        .child(Icon::new(AppIcon::Waveform).with_size(px(11.0)))
+        .child(
+            div()
+                .min_w_0()
+                .truncate()
+                .text_size(px(11.0))
+                .line_height(px(16.0))
+                .font_weight(FontWeight::MEDIUM)
+                .child(source.to_owned()),
+        );
+    h_flex()
+        .w_full()
+        .min_w_0()
+        .gap(px(5.0))
+        .child(badge)
+        .when(!source_only, |row| {
+            row.child(div().flex_1().min_w_0().truncate().child(metadata))
+        })
+        .into_any_element()
+}
+
 /// The title and subtitle share the same shrinking column in all dock sizes.
 fn track_content(
     cover: Option<gpui_kit::AnyElement>,
@@ -32,7 +79,16 @@ fn track_content(
                 .truncate()
                 .child(title),
         )
-        .child(div().w_full().min_w_0().text_xs().child(subtitle));
+        // The source badge, ordinary metadata and retry control have different
+        // intrinsic heights. Keep one baseline when the browsing source changes.
+        .child(
+            h_flex()
+                .w_full()
+                .min_w_0()
+                .h(px(20.0))
+                .text_xs()
+                .child(div().w_full().min_w_0().child(subtitle)),
+        );
     let text = if let Some(id) = animation_id {
         text.with_animation(
             id,
@@ -143,6 +199,7 @@ impl NavidromeApp {
         cx: &Context<Self>,
     ) -> gpui_kit::AnyElement {
         let song = self.state.now_playing.as_ref();
+        let source = self.other_playback_label();
         let cover = layout.cover_size().map(|size| match song {
             Some(song) => self.render_song_cover_styled(
                 song,
@@ -177,10 +234,15 @@ impl NavidromeApp {
                         .child(t!("Choose a song from your library."))
                         .into_any_element(),
                 };
-                div()
-                    .text_color(cx.theme().muted_foreground)
-                    .child(metadata)
-                    .into_any_element()
+                source_metadata(
+                    div()
+                        .text_color(cx.theme().muted_foreground)
+                        .child(metadata)
+                        .into_any_element(),
+                    source.as_deref(),
+                    layout == PlayerBarLayout::Narrow,
+                    palette(cx).brand,
+                )
             });
         let track = track_content(
             cover,
@@ -209,6 +271,16 @@ impl NavidromeApp {
                     artist = tooltip_artist
                 )
                 .to_string()
+            };
+            let tooltip_text = if let Some(source) = source {
+                let context = t!(
+                    "Playing from %{source} · Browsing %{library}",
+                    source = source,
+                    library = self.active_server_label()
+                );
+                format!("{context}\n{tooltip_text}")
+            } else {
+                tooltip_text
             };
             track
                 .id("now-playing-info")
@@ -272,6 +344,12 @@ impl NavidromeApp {
                     cx.notify();
                 })),
             );
+            if let Some(source) = self.other_playback_label() {
+                menu = menu.label(t!(
+                    "Browse “%{source}” for library actions",
+                    source = source
+                ));
+            }
             let add_song = song.clone();
             menu = menu.item(
                 PopupMenuItem::new(t!("Add to playlist…"))

@@ -283,3 +283,55 @@ fn mixed_queue_opt_in_survives_external_tracks_but_not_deleted_sources() {
     assert!(restored.playback_source.is_none());
     assert!(!restored.resume_mixed_queue);
 }
+
+#[test]
+fn labels_follow_the_requested_profile_and_compare_qualified_ids_not_names() {
+    let mut config = with_servers();
+    let nas = SourceId::new(ProviderKind::OpenSubsonic, &config.servers[0].id);
+    config.servers[0].name = "  Home  ".into();
+    config.active_source = Some(nas.clone());
+    let local = SourceId::new(ProviderKind::LocalFolder, &nas.profile_id);
+    config.sources.push(SourceProfile::LocalFolder {
+        id: local.profile_id.clone(),
+        name: "Home".into(),
+        roots: vec![],
+    });
+    let video = SourceId::new(ProviderKind::Bilibili, &nas.profile_id);
+    let mut profile = bilibili(&video.profile_id);
+    if let SourceProfile::Bilibili { name, .. } = &mut profile {
+        *name = "  音乐收藏  ".into();
+    }
+    config.sources.push(profile);
+    assert_eq!(config.other_source_label(&nas), None);
+    assert_eq!(config.other_source_label(&local).as_deref(), Some("Home"));
+    assert_eq!(config.source_label(&video), "Bilibili · 音乐收藏");
+    config.active_source = Some(local.clone());
+    assert_eq!(config.other_source_label(&local), None);
+    assert_eq!(config.other_source_label(&nas).as_deref(), Some("Home"));
+    config.active_source = None;
+    assert_eq!(config.other_source_label(&nas), None);
+}
+
+#[test]
+fn unnamed_network_sources_only_display_host_and_port() {
+    let url = "https://listener@music.example:8443/private/library?mode=demo";
+    let server = ServerProfile::new(url, "listener", "");
+    let id = SourceId::new(ProviderKind::OpenSubsonic, &server.id);
+    let dav = SourceId::new(ProviderKind::WebDav, &server.id);
+    let config = Config {
+        servers: vec![server],
+        sources: vec![SourceProfile::WebDav {
+            id: dav.profile_id.clone(),
+            name: "".into(),
+            base_url: url.into(),
+            root_path: "/private".into(),
+            username: "listener".into(),
+            password: String::new(),
+            password_in_keyring: false,
+        }],
+        ..Default::default()
+    };
+    for source in [id, dav] {
+        assert_eq!(config.source_label(&source), "music.example:8443");
+    }
+}

@@ -182,6 +182,19 @@ impl NavidromeApp {
                         FavoriteKey::new(FavoriteKind::Song, target.remote_id),
                     );
                     cx.notify();
+                } else if let Some(source) = self.other_playback_label() {
+                    if self
+                        .state
+                        .now_playing
+                        .as_ref()
+                        .and_then(|song| song.source.as_ref())
+                        .is_some_and(|id| id.provider.capabilities().favorite_write)
+                    {
+                        self.notify_warning(t!(
+                            "Browse “%{source}” to change favorites.",
+                            source = source
+                        ));
+                    }
                 }
             }
             ShortcutAction::ToggleShuffle => {

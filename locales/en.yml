@@ -459,8 +459,21 @@
 "unable to switch audio output: %{error}": "unable to switch audio output: %{error}"
 "—": "—"
 
-"Added to the selected source's queue": "Added to the selected source's queue"
-"A queue can only contain tracks from one source": "A queue can only contain tracks from one source"
+"1 track": "1 track"
+"Added %{tracks} to the “%{source}” queue. Current queue unchanged.": "Added %{tracks} to the “%{source}” queue. Current queue unchanged."
+"Queued %{tracks} next in “%{source}”. Current queue unchanged.": "Queued %{tracks} next in “%{source}”. Current queue unchanged."
+"Play next in “%{source}”": "Play next in “%{source}”"
+"Add to the “%{source}” queue": "Add to the “%{source}” queue"
+"Append all to the “%{source}” queue": "Append all to the “%{source}” queue"
+"Cannot edit the queue. The track’s source is unavailable.": "Cannot edit the queue. The track’s source is unavailable."
+"Mixed queue": "Mixed queue"
+"Current queue: %{source}": "Current queue: %{source}"
+"Playing from %{source}": "Playing from %{source}"
+"Playing from %{source} · Browsing %{library}": "Playing from %{source} · Browsing %{library}"
+"Browse “%{source}” for library actions": "Browse “%{source}” for library actions"
+"Browse “%{source}” to change favorites.": "Browse “%{source}” to change favorites."
+"Select tracks from a single source for this queue action.": "Select tracks from a single source for this queue action."
+"The saved queue contains tracks from another source. No tracks were added.": "The saved queue contains tracks from another source. No tracks were added."
 
 # Bilibili account authorization.
 "Bilibili account connected": "Bilibili account connected"

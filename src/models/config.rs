@@ -68,19 +68,20 @@ impl ServerProfile {
     }
 
     pub fn host(&self) -> String {
-        normalize_server_url(&self.url)
-            .split_once("://")
-            .map(|(_, rest)| rest)
-            .unwrap_or(self.url.trim())
-            .split('/')
-            .next()
-            .unwrap_or_default()
-            .to_string()
+        display_host(&self.url).unwrap_or_default()
     }
 
     pub fn is_configured(&self) -> bool {
         !self.url.trim().is_empty() && !self.username.trim().is_empty()
     }
+}
+
+// Labels may be shown in a notification or on the player. Do not include
+// userinfo, paths or query parameters from a configured endpoint.
+fn display_host(raw: &str) -> Option<String> {
+    let url = url::Url::parse(&normalize_server_url(raw)).ok()?;
+    url.host_str()?;
+    Some(url[url::Position::BeforeHost..url::Position::AfterPort].to_owned())
 }
 
 fn normalize_server_url(url: &str) -> String {

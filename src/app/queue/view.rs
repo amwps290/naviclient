@@ -2,6 +2,7 @@
 //! `views.rs`; this module owns the drawer-specific header, tabs, empty states
 //! and queue actions so the main view router does not absorb another large UI.
 
+use super::source_queue::queue_owner_label;
 use crate::app::prelude::*;
 use crate::app::widgets::segmented_pill::{
     sliding_segmented_control, SegmentedItem, SegmentedStyle,
@@ -216,11 +217,13 @@ impl NavidromeApp {
             )
             .child(
                 div()
+                    .id("queue-owner-summary")
                     .px_0p5()
                     .text_xs()
                     .text_color(p.text_muted)
                     .truncate()
-                    .child(subtitle),
+                    .child(subtitle.clone())
+                    .tooltip(move |window, cx| Tooltip::new(subtitle.clone()).build(window, cx)),
             )
             .into_any_element()
     }
@@ -377,10 +380,14 @@ impl NavidromeApp {
     }
 
     fn queue_drawer_subtitle(&self, tab: QueueDrawerTab, visible_count: usize) -> String {
-        let mut parts = vec![
-            self.playback_source_label(),
-            t!("%{count} tracks", count = visible_count).to_string(),
-        ];
+        let mut parts = Vec::new();
+        parts.extend(queue_owner_label(
+            &self.config,
+            self.playback_source.as_ref().map(MusicSource::id),
+            self.session.mixed(),
+            tab,
+        ));
+        parts.push(t!("%{count} tracks", count = visible_count).to_string());
         if tab == QueueDrawerTab::UpNext && visible_count > 0 {
             let total_secs = self.state.queue.total_duration_secs();
             if total_secs > 0 {

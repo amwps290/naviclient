@@ -119,6 +119,7 @@ impl NavidromeApp {
             .as_ref()
             .map(|song| song.title.clone())
             .unwrap_or_else(|| t!("No track playing").to_string());
+        let source = self.other_playback_label();
         let active_lyric = (self.config.mini_show_lyrics && is_playing)
             .then(|| {
                 self.state
@@ -139,7 +140,8 @@ impl NavidromeApp {
         } else if let Some(lyric) = active_lyric {
             lyric
         } else {
-            song.as_ref()
+            let metadata = song
+                .as_ref()
                 .map(|song| {
                     if let Some(part) = &song.bilibili_part {
                         song.bilibili_subtitle().unwrap_or_else(|| {
@@ -149,7 +151,12 @@ impl NavidromeApp {
                         song.artist.clone()
                     }
                 })
-                .unwrap_or_else(|| t!("Choose a song").to_string())
+                .unwrap_or_else(|| t!("Choose a song").to_string());
+            match source.as_deref() {
+                Some(name) if !metadata.trim().is_empty() => format!("{name} · {metadata}"),
+                Some(name) => name.to_owned(),
+                None => metadata,
+            }
         };
 
         // Wheel changes briefly replace both time and progress with volume.
@@ -182,7 +189,16 @@ impl NavidromeApp {
             .unwrap_or_default();
         let title_id = SharedString::from(format!("mini-title-{track_id}"));
         let artist_id = SharedString::from(format!("mini-artist-{track_id}"));
-        let title_tooltip = title.clone();
+        let title_tooltip = if let Some(source) = source {
+            let context = t!(
+                "Playing from %{source} · Browsing %{library}",
+                source = source,
+                library = self.active_server_label()
+            );
+            format!("{title}\n{context}")
+        } else {
+            title.clone()
+        };
         let artist_tooltip = artist.clone();
 
         let controls = h_flex()

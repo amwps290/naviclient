@@ -191,8 +191,13 @@ impl NavidromeApp {
                     cx.notify();
                 })),
         );
-        let next = song.clone();
-        menu = menu.item(PopupMenuItem::new(t!("Play next")).on_click(cx.listener(
+        let (next_label, append_label) = self.queue_action_labels(song.source.as_ref());
+        let mut next = song.clone();
+        if next.source.is_none() {
+            next.source = self.api.as_ref().map(|api| api.id().clone());
+        }
+        let append = next.clone();
+        menu = menu.item(PopupMenuItem::new(next_label).on_click(cx.listener(
             move |this, _, _, cx| {
                 if !playlist_target.is_none_or(|target| target.is_current(&this.state)) {
                     return;
@@ -201,8 +206,7 @@ impl NavidromeApp {
                 cx.notify();
             },
         )));
-        let append = song.clone();
-        menu = menu.item(PopupMenuItem::new(t!("Add to queue")).on_click(cx.listener(
+        menu = menu.item(PopupMenuItem::new(append_label).on_click(cx.listener(
             move |this, _, _, cx| {
                 if !playlist_target.is_none_or(|target| target.is_current(&this.state)) {
                     return;
@@ -286,8 +290,19 @@ impl NavidromeApp {
                     cx.notify();
                 })),
             );
+            menu = menu.separator();
+            if let Some(source) = song
+                .source
+                .as_ref()
+                .and_then(|id| self.config.other_source_label(id))
+            {
+                menu = menu.label(t!(
+                    "Browse “%{source}” for library actions",
+                    source = source
+                ));
+            }
             let add = song.clone();
-            menu = menu.separator().item(
+            menu = menu.item(
                 PopupMenuItem::new(t!("Add to playlist…"))
                     .disabled(
                         self.state.playlists.editing()

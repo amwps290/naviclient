@@ -3,6 +3,7 @@
 use std::collections::HashSet;
 
 use super::{Config, ProviderKind, SourceId, SourceProfile};
+use rust_i18n::t;
 use serde::Deserialize;
 
 /// A damaged new source entry must not discard legacy server credentials or
@@ -36,6 +37,67 @@ where
 }
 
 impl Config {
+    /// Resolve the requested profile, never the active profile by accident.
+    pub(crate) fn source_label(&self, source: &SourceId) -> String {
+        let id = &source.profile_id;
+        match source.provider {
+            ProviderKind::OpenSubsonic => self
+                .servers
+                .iter()
+                .find(|server| server.id == *id)
+                .map(|server| server.label())
+                .unwrap_or_else(|| "OpenSubsonic".into()),
+            ProviderKind::Bilibili => self
+                .sources
+                .iter()
+                .find_map(|profile| match profile {
+                    SourceProfile::Bilibili { id: key, name, .. } if key == id => {
+                        let name = name.trim();
+                        (!name.is_empty() && !name.eq_ignore_ascii_case("Bilibili"))
+                            .then(|| format!("Bilibili · {name}"))
+                    }
+                    _ => None,
+                })
+                .unwrap_or_else(|| "Bilibili".into()),
+            ProviderKind::LocalFolder => self
+                .sources
+                .iter()
+                .find_map(|profile| match profile {
+                    SourceProfile::LocalFolder { id: key, name, .. }
+                        if key == id && !name.trim().is_empty() =>
+                    {
+                        Some(name.trim().to_owned())
+                    }
+                    _ => None,
+                })
+                .unwrap_or_else(|| t!("Local music").into_owned()),
+            ProviderKind::WebDav => self
+                .sources
+                .iter()
+                .find_map(|profile| match profile {
+                    SourceProfile::WebDav {
+                        id: key,
+                        name,
+                        base_url,
+                        ..
+                    } if key == id => {
+                        if name.trim().is_empty() {
+                            super::display_host(base_url)
+                        } else {
+                            Some(name.trim().to_owned())
+                        }
+                    }
+                    _ => None,
+                })
+                .unwrap_or_else(|| "WebDAV".into()),
+        }
+    }
+
+    /// Compare the complete identity, even if the two profiles have the same name.
+    pub(crate) fn other_source_label(&self, owner: &SourceId) -> Option<String> {
+        (self.active_source.as_ref()? != owner).then(|| self.source_label(owner))
+    }
+
     pub(crate) fn sync_sources(&mut self) {
         let mut identities = HashSet::new();
         self.sources.retain(|source| {

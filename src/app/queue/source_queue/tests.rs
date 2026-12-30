@@ -140,3 +140,125 @@ fn damaged_stored_indices_do_not_overflow_or_resume_a_new_track_at_an_old_positi
     assert_eq!(result.shuffle_played, [1]);
     assert!(result.shuffle_forward.is_empty());
 }
+
+fn sources() -> (Config, SourceId, SourceId) {
+    let playing = SourceId::new(ProviderKind::OpenSubsonic, "same");
+    let target = SourceId::new(ProviderKind::LocalFolder, "same");
+    let config = Config {
+        playback_source: Some(playing.clone()),
+        active_source: Some(target.clone()),
+        servers: vec![ServerProfile {
+            id: playing.profile_id.clone(),
+            name: "Media server".into(),
+            ..Default::default()
+        }],
+        sources: vec![crate::source::SourceProfile::LocalFolder {
+            id: target.profile_id.clone(),
+            name: "Laptop".into(),
+            roots: vec![],
+        }],
+        ..Default::default()
+    };
+    (config, playing, target)
+}
+
+#[test]
+fn only_foreign_additions_use_the_saved_queue() {
+    let (_, playing, target) = sources();
+    assert!(!targets_saved_queue(None, &target));
+    assert!(!targets_saved_queue(Some(&playing), &playing));
+    assert!(targets_saved_queue(Some(&playing), &target));
+    assert!(targets_saved_queue(
+        Some(&source("account-a")),
+        &source("account-b")
+    ));
+}
+
+#[test]
+fn saved_receipts_name_the_target_and_count_only_the_new_occurrences() {
+    let (config, _, target) = sources();
+    for (edit, count) in [
+        (SourceQueueEdit::Append(QueueOrigin::Playlist), 3),
+        (SourceQueueEdit::InsertNext, 1),
+    ] {
+        let session = PlaybackSession {
+            source: Some(target.clone()),
+            queue: vec![song("one"), song("two")],
+            queue_index: Some(0),
+            position_secs: 17.0,
+            ..Default::default()
+        };
+        let message = submit_saved_queue(
+            &config,
+            &target,
+            session,
+            vec![song("copy"); count],
+            edit,
+            |owner, saved| {
+                assert_eq!(owner, &target);
+                assert_eq!(saved.position_secs, 17.0);
+                assert_eq!(saved.queue_index, Some(0));
+                assert_eq!(saved.queue.len(), 2 + count);
+                assert_eq!(saved.queue[1].id, if count == 1 { "copy" } else { "two" });
+                Ok(())
+            },
+        )
+        .unwrap();
+        assert!(
+            message.contains("Laptop") && message.contains(&count.to_string()),
+            "{message}"
+        );
+        assert!(!message.contains("Media server") && !message.contains("%{"));
+    }
+}
+
+#[test]
+fn rejected_saved_queue_never_returns_a_success_message() {
+    let (config, playing, target) = sources();
+    let edit = SourceQueueEdit::Append(QueueOrigin::Manual);
+    let wrong = PlaybackSession {
+        source: Some(playing),
+        ..Default::default()
+    };
+    assert!(submit_saved_queue(
+        &config,
+        &target,
+        wrong,
+        vec![song("a")],
+        edit,
+        |_, _| panic!("foreign snapshot must not be submitted")
+    )
+    .is_err());
+    let error = submit_saved_queue(
+        &config,
+        &target,
+        PlaybackSession::default(),
+        vec![song("a")],
+        edit,
+        |_, _| Err("writer stopped".into()),
+    )
+    .unwrap_err();
+    assert!(error.contains("writer stopped"));
+}
+
+#[test]
+fn mixed_queue_label_does_not_relabel_the_playback_sources_history() {
+    let (config, playing, target) = sources();
+    let label = |id, mixed, tab| queue_owner_label(&config, id, mixed, tab);
+    assert_eq!(label(None, false, QueueDrawerTab::UpNext), None);
+    assert_eq!(
+        label(Some(&target), false, QueueDrawerTab::UpNext).unwrap(),
+        "Laptop"
+    );
+    assert!(label(Some(&playing), false, QueueDrawerTab::UpNext)
+        .unwrap()
+        .contains("Media server"));
+    assert_eq!(
+        label(Some(&playing), true, QueueDrawerTab::UpNext).unwrap(),
+        t!("Mixed queue")
+    );
+    assert_eq!(
+        label(Some(&playing), true, QueueDrawerTab::History).unwrap(),
+        "Media server"
+    );
+}

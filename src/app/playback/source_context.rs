@@ -253,48 +253,14 @@ impl NavidromeApp {
         palette
     }
 
-    pub(in crate::app) fn playback_source_label(&self) -> String {
-        let Some(api) = self.playback_source.as_ref() else {
-            return String::new();
-        };
-        match api.id().provider {
-            crate::source::ProviderKind::OpenSubsonic => self
-                .config
-                .servers
-                .iter()
-                .find(|server| server.id == api.id().profile_id)
-                .map(ServerProfile::label)
-                .unwrap_or_else(|| "OpenSubsonic".to_string()),
-            crate::source::ProviderKind::Bilibili => "Bilibili".to_string(),
-            crate::source::ProviderKind::LocalFolder => self
-                .config
-                .sources
-                .iter()
-                .find(|profile| profile.id() == *api.id())
-                .and_then(|profile| match profile {
-                    crate::source::SourceProfile::LocalFolder { name, .. }
-                        if !name.trim().is_empty() =>
-                    {
-                        Some(name.trim().to_string())
-                    }
-                    _ => None,
-                })
-                .unwrap_or_else(|| t!("Local music").to_string()),
-            crate::source::ProviderKind::WebDav => self
-                .config
-                .sources
-                .iter()
-                .find(|profile| profile.id() == *api.id())
-                .and_then(|profile| match profile {
-                    crate::source::SourceProfile::WebDav { name, .. }
-                        if !name.trim().is_empty() =>
-                    {
-                        Some(name.trim().to_string())
-                    }
-                    _ => None,
-                })
-                .unwrap_or_else(|| "WebDAV".to_string()),
-        }
+    /// The active row of a mixed queue, not the library being browsed, owns playback.
+    pub(in crate::app) fn other_playback_label(&self) -> Option<String> {
+        let song = self.state.now_playing.as_ref()?;
+        let owner = song
+            .source
+            .as_ref()
+            .or_else(|| self.playback_source.as_ref().map(MusicSource::id))?;
+        self.config.other_source_label(owner)
     }
 
     pub(in crate::app) fn playback_source_key(&self) -> String {

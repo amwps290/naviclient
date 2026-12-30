@@ -98,59 +98,10 @@ impl NavidromeApp {
 
     /// 当前服务器的显示名（侧边栏与设置页顶部共用）。
     pub(in crate::app) fn active_server_label(&self) -> String {
-        if self.browsing_bilibili() {
-            return self
-                .config
-                .sources
-                .iter()
-                .find(|profile| Some(profile.id()) == self.config.active_source)
-                .and_then(|profile| match profile {
-                    crate::source::SourceProfile::Bilibili { name, .. } => {
-                        Some(format!("Bilibili · {name}"))
-                    }
-                    _ => None,
-                })
-                .unwrap_or_else(|| "Bilibili".into());
-        }
-        if self.browsing_local_folder() {
-            return self
-                .config
-                .sources
-                .iter()
-                .find(|profile| Some(profile.id()) == self.config.active_source)
-                .and_then(|profile| match profile {
-                    crate::source::SourceProfile::LocalFolder { name, .. }
-                        if !name.trim().is_empty() =>
-                    {
-                        Some(name.trim().to_string())
-                    }
-                    _ => None,
-                })
-                .unwrap_or_else(|| t!("Local music").to_string());
-        }
-        if self.browsing_webdav() {
-            return self
-                .config
-                .sources
-                .iter()
-                .find(|profile| Some(profile.id()) == self.config.active_source)
-                .and_then(|profile| match profile {
-                    crate::source::SourceProfile::WebDav { name, base_url, .. } => {
-                        if !name.trim().is_empty() {
-                            Some(name.trim().to_string())
-                        } else if !base_url.trim().is_empty() {
-                            Some(base_url.trim().to_string())
-                        } else {
-                            None
-                        }
-                    }
-                    _ => None,
-                })
-                .unwrap_or_else(|| "WebDAV".to_string());
-        }
         self.config
-            .active_profile()
-            .map(|profile| profile.label())
+            .active_source
+            .as_ref()
+            .map(|id| self.config.source_label(id))
             .unwrap_or_else(|| t!("No server").to_string())
     }
 }
