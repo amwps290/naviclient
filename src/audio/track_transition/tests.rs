@@ -136,12 +136,10 @@ fn concurrent_start_attempts_retain_only_the_winners_boundary_and_loudness() {
                 let values = (-(index as f32), index as f32 / 10.0);
                 let previous = reading(Some(values));
                 barrier.wait();
-                transition.start(boundary, &previous).then_some((
-                    15,
-                    boundary,
-                    values.0.to_bits(),
-                    values.1.to_bits(),
-                ))
+                transition.start(boundary, &previous).then(|| {
+                    let (db, peak) = reported(values);
+                    (15, boundary, db.to_bits(), peak.to_bits())
+                })
             })
         })
         .collect();
