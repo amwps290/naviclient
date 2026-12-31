@@ -52,7 +52,7 @@ pub(in crate::app) use crate::models::{
     Album, AlbumSort, Artist, ArtistSort, Config, EqSettings, FavoriteKey, FavoriteKind, Favorites,
     Genre, LanguagePreference, PlayModes, PlaybackQueue, PlaybackSession, Playlist, QueueEntry,
     QueueOrigin, RepeatMode, SearchResults, ServerInfo, ServerProfile, ShortcutAction, Song,
-    ThemePreference, TranscodingQuality, VolumeNormalization,
+    SongListDensity, ThemePreference, TranscodingQuality, VolumeNormalization,
 };
 pub(in crate::app) use crate::msg::{error_message, Msg};
 pub(in crate::app) use crate::notify;

@@ -249,10 +249,11 @@ pub(in crate::app) fn render_playlist_search_feedback(
 
 pub(in crate::app) fn render_playlist_search_empty(
     playlists: &PlaylistLibrary,
+    density: SongListDensity,
     cx: &App,
 ) -> gpui_kit::AnyElement {
     if playlists.songs().is_empty() || !playlists.detail_ready() {
-        return super::detail_view::render_playlist_placeholder(playlists, cx);
+        return super::detail_view::render_playlist_placeholder(playlists, density, cx);
     }
     let title = if playlists.search.pending() {
         t!("Filtering tracks…")

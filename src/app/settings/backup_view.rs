@@ -779,7 +779,9 @@ impl NavidromeApp {
         }
         if config_changed {
             config::save(&next_config)?;
+            let previous_density = self.config.song_list_density;
             self.config = next_config;
+            self.sync_song_list_density(previous_density);
             self.audio.set_equalizer(self.config.equalizer.clone());
         }
 

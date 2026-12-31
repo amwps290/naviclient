@@ -3,7 +3,7 @@ use crate::app::playlists::{
     library::PlaylistLibrary,
     search_view::{render_playlist_search_controls, render_playlist_search_feedback},
 };
-use crate::app::shell::{layout::ShellLayout, view_helpers::SONG_ROW_HEIGHT};
+use crate::app::shell::layout::ShellLayout;
 use gpui_kit::component::{Root, TITLE_BAR_HEIGHT};
 use gpui_kit::{size, TestAppContext, VisualTestContext};
 
@@ -159,7 +159,7 @@ impl Render for HeaderProbe {
                     self.rows,
                     cx.processor(|_, range: Range<usize>, _, _| {
                         range
-                            .map(|_| div().h(px(SONG_ROW_HEIGHT)))
+                            .map(|_| div().h(px(SongListDensity::Standard.row_height())))
                             .collect::<Vec<_>>()
                     }),
                 )
@@ -210,7 +210,7 @@ fn laptop_headers_show_more_full_rows_and_keep_large_artwork_on_desktop(cx: &mut
         let header = visual.debug_bounds("detail-header").unwrap();
         let rows = visual.debug_bounds("hero-rows").unwrap();
         assert_eq!(
-            (f32::from(rows.size.height) / SONG_ROW_HEIGHT) as usize,
+            (f32::from(rows.size.height) / SongListDensity::Standard.row_height()) as usize,
             expected,
             "{width}×{height} {header:?} {rows:?}"
         );

@@ -107,6 +107,11 @@ JavaScript runtime.
   if a `t!()` key is missing from any catalog, is no longer used, or changes its
   placeholder set
 - Responsive album and artist grids with virtualized-ready component foundations
+- In **Settings → Appearance → Song list → Row density**, choose Comfortable
+  (64px), Standard (56px, the default) or Compact (48px). This changes row
+  height and cover size across song lists, the queue and history. Switching
+  density keeps your selection and scroll position, adjusting only as needed
+  to keep a visible cursor in view or fit the end of the list.
 - Album, artist and playlist headers scale artwork, serif titles and spacing
   to fit the window. On narrow screens actions move below the cover and title.
   Hover over a truncated title to read the full name. Album and playlist
@@ -681,8 +686,9 @@ acquire/release ordering for completion and relaxed ordering for byte progress.
 - `src/app/queue/navigation.rs` - borrowed queue progression, controllable shuffle choices and prepared forward/backward history shared with preload targeting
 - `src/app/playback/modes.rs` - shared shuffle/repeat edits and mode-only persistence, retaining requested runtime modes on save failure and avoiding unchanged radio saves
 - `src/app/songs/selection.rs` - scoped cursor, multi-selection, fixed range anchors and bounded remapping after list changes
-- `src/app/songs/scope.rs` - seven typed list scopes shared by rendering, selection, scrolling, playback and menus, with stable IDs, page/drawer routing and layout rules
+- `src/app/songs/scope.rs` - nine typed list scopes shared by rendering, selection, scrolling, playback and menus, with stable IDs, page/drawer routing and layout rules
 - `src/app/songs/playback.rs` - shared row, detail-page and multi-selection queue actions, validated playback plans and existing queue targeting; full-list appends retain scope origins while selected appends remain manual
+- `src/app/songs/density.rs` - shared row and artwork sizes, cover prefetch ranges and scroll anchoring across density changes
 - `src/app/songs/view.rs` and `src/app/songs/row_view.rs` - virtualized list layout with its multi-selection toolbar, and individual song rows with their playing/hover indicators
 - `src/app/songs/row_actions.rs` - shared row event dispatch with queue occurrence resolution for delayed clicks, moves, removals and menu opening
 - `src/playlist/loading.rs`, `src/source/bilibili/library.rs` and `src/source/bilibili/library/batches.rs` - bounded playlist updates, page-by-page favorites traversal and an ordered four-video window; the first batch is immediate, later batches contain at most 128 tracks and use a 100 ms flush timer while waiting for video details

@@ -20,6 +20,29 @@ impl ThemePreference {
     }
 }
 
+/// Global row spacing for library tracks, the queue and playback history.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SongListDensity {
+    Comfortable,
+    Compact,
+    #[default]
+    #[serde(other)]
+    Standard,
+}
+
+impl SongListDensity {
+    pub const ALL: [Self; 3] = [Self::Comfortable, Self::Standard, Self::Compact];
+
+    pub fn label(self) -> std::borrow::Cow<'static, str> {
+        match self {
+            Self::Comfortable => t!("Comfortable"),
+            Self::Standard => t!("Standard"),
+            Self::Compact => t!("Compact"),
+        }
+    }
+}
+
 /// 界面语言偏好。`System` 跟随操作系统；检测失败时回退英文。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

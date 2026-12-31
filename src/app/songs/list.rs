@@ -1,7 +1,6 @@
 //! Borrowed song projections, scoped selection, keyboard navigation and scrolling.
 
 use crate::app::prelude::*;
-use crate::app::shell::view_helpers::SONG_ROW_HEIGHT;
 use crate::models::{QueueEntry, Song};
 
 /// Reads regular lists and queue occurrences without copying songs for rendering.
@@ -437,11 +436,13 @@ impl NavidromeApp {
         let base = handle.0.borrow().base_handle.clone();
         let offset = f32::from(-base.offset().y).max(0.0);
         let viewport = f32::from(base.bounds().size.height).max(0.0);
-        // 额外预取约两个视口的封面。
-        let row_height = SONG_ROW_HEIGHT;
-        let first = ((offset / row_height) as usize).min(songs.len());
-        let lookahead = ((viewport / row_height) as usize).saturating_mul(2).max(40);
-        let last = first.saturating_add(lookahead).min(songs.len());
+        let Range {
+            start: first,
+            end: last,
+        } = self
+            .config
+            .song_list_density
+            .cover_range(songs.len(), offset, viewport);
         // 先收集需要加载的封面 id，避免在借用期间修改 self。
         let pending: Vec<Song> = songs
             .iter()

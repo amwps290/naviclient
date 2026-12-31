@@ -1,5 +1,4 @@
 use super::*;
-use crate::app::shell::view_helpers::SONG_ROW_HEIGHT;
 use crate::playlist::loading::{
     PlaylistFailureKind, PlaylistLoadError, PlaylistProgress, PlaylistUpdate,
 };
@@ -75,7 +74,7 @@ impl PreviewProbe {
 impl Render for PreviewProbe {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let body = if self.playlists.songs().is_empty() {
-            render_playlist_placeholder(&self.playlists, cx)
+            render_playlist_placeholder(&self.playlists, SongListDensity::Standard, cx)
         } else {
             uniform_list(
                 "playlist-preview-list",
@@ -88,7 +87,7 @@ impl Render for PreviewProbe {
                                 .id(SharedString::from(format!("preview-row-{index}")))
                                 .debug_selector(move || format!("preview-row-{index}"))
                                 .w_full()
-                                .h(px(SONG_ROW_HEIGHT))
+                                .h(px(SongListDensity::Standard.row_height()))
                                 .child(probe.playlists.songs()[index].title.clone())
                         })
                         .collect::<Vec<_>>()
@@ -248,12 +247,10 @@ fn appending_and_completing_a_preview_preserve_scroll_and_render_only_visible_ro
     draw(&mut visual);
     visual.update(|_, cx| {
         probe.update(cx, |probe, cx| {
-            probe
-                .scroll
-                .0
-                .borrow()
-                .base_handle
-                .set_offset(point(px(0.0), px(-5.0 * SONG_ROW_HEIGHT)));
+            probe.scroll.0.borrow().base_handle.set_offset(point(
+                px(0.0),
+                px(-5.0 * SongListDensity::Standard.row_height()),
+            ));
             cx.notify();
         });
     });

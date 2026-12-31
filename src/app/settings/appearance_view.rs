@@ -1,4 +1,4 @@
-//! Theme and interface language preferences.
+//! Theme, song list density, motion and interface language preferences.
 
 use super::components::{
     settings_card, settings_group, settings_group_header, settings_inline_picker, settings_row,
@@ -14,6 +14,11 @@ impl NavidromeApp {
     ) -> Vec<gpui_kit::AnyElement> {
         vec![
             self.render_theme_settings(cx),
+            density_settings(
+                self.config.song_list_density,
+                Self::set_song_list_density,
+                cx,
+            ),
             self.render_motion_settings(cx),
             self.render_language_settings(cx),
         ]
@@ -273,3 +278,44 @@ impl NavidromeApp {
         )
     }
 }
+
+fn density_settings<V: 'static>(
+    current: SongListDensity,
+    change: fn(&mut V, SongListDensity, &mut Context<V>),
+    cx: &Context<V>,
+) -> gpui_kit::AnyElement {
+    let app = cx.entity().downgrade();
+    let picker = settings_inline_picker("song-list-density", current.label(), cx)
+        .debug_selector(|| "song-list-density".into())
+        .dropdown_menu(move |menu, _, cx| {
+            app.update(cx, |_, cx| {
+                SongListDensity::ALL
+                    .into_iter()
+                    .fold(menu, |menu, density| {
+                        menu.item(
+                            PopupMenuItem::new(density.label())
+                                .checked(current == density)
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    change(this, density, cx);
+                                })),
+                        )
+                    })
+            })
+            .expect("app owns density menu")
+        });
+    settings_group(
+        Some(t!("Song list").into()),
+        None,
+        vec![settings_row_with_help(
+            t!("Row density"),
+            "help-song-list-density",
+            t!("Adjust row height and cover size in song lists, the queue and history."),
+            picker.into_any_element(),
+            cx,
+        )],
+        cx,
+    )
+}
+
+#[cfg(test)]
+mod tests;

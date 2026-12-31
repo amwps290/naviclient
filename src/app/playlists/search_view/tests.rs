@@ -96,7 +96,7 @@ impl Render for SearchProbe {
                     .tab_index(0)
                     .flex_1()
                     .child(if self.playlists.search.filtered() {
-                        render_playlist_search_empty(&self.playlists, cx)
+                        render_playlist_search_empty(&self.playlists, SongListDensity::Standard, cx)
                     } else {
                         div().into_any_element()
                     }),

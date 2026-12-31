@@ -241,6 +241,7 @@ pub fn apply_preferences_backup(current: &Config, incoming: &Config) -> Config {
     let incoming = sanitize_config_for_backup(incoming);
     let mut next = current.clone();
     next.theme = incoming.theme;
+    next.song_list_density = incoming.song_list_density;
     next.language = incoming.language;
     next.transcoding_quality = incoming.transcoding_quality;
     next.audio_cache_limit_mb = incoming.audio_cache_limit_mb;

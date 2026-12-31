@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use super::source::{ProviderKind, SourceId, SourceProfile};
 use super::{
     AlbumSort, ArtistSort, EqSettings, GlobalShortcutSettings, LanguagePreference, PlayModes,
-    ShortcutSettings, ThemePreference, TranscodingQuality, VolumeNormalization,
+    ShortcutSettings, SongListDensity, ThemePreference, TranscodingQuality, VolumeNormalization,
 };
 
 mod searches;
@@ -133,6 +133,8 @@ pub struct Config {
     #[serde(default)]
     pub theme: ThemePreference,
     #[serde(default)]
+    pub song_list_density: SongListDensity,
+    #[serde(default)]
     pub language: LanguagePreference,
     #[serde(default)]
     pub cache_dir: Option<PathBuf>,
@@ -205,6 +207,7 @@ impl Default for Config {
             playback_source: None,
             resume_mixed_queue: false,
             theme: ThemePreference::Light,
+            song_list_density: SongListDensity::default(),
             language: LanguagePreference::System,
             cache_dir: None,
             audio_cache_limit_mb: default_audio_cache_limit_mb(),

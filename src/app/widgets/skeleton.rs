@@ -121,7 +121,7 @@ impl NavidromeApp {
         rows: usize,
         cx: &Context<Self>,
     ) -> gpui_kit::AnyElement {
-        render_list_skeleton(rows, cx)
+        render_list_skeleton(rows, self.config.song_list_density, cx)
     }
 
     /// 艺术家网格骨架屏：与艺术家页的圆形图片一致。
@@ -159,20 +159,25 @@ impl NavidromeApp {
     }
 }
 
-pub(in crate::app) fn render_list_skeleton(rows: usize, cx: &App) -> gpui_kit::AnyElement {
+pub(in crate::app) fn render_list_skeleton(
+    rows: usize,
+    density: SongListDensity,
+    cx: &App,
+) -> gpui_kit::AnyElement {
     let sunken = palette(cx).sunken;
     v_flex()
         .w_full()
-        .gap_2()
         .children((0..rows).map(|i| {
             h_flex()
                 .w_full()
+                .flex_none()
+                .h(px(density.row_height()))
                 .gap_3()
                 .items_center()
                 .child(skeleton_bar(
                     format!("skel-list-cover-{i}"),
-                    px(40.0),
-                    px(40.0),
+                    px(density.cover_size()),
+                    px(density.cover_size()),
                     px(tokens::radius::CONTROL),
                     sunken,
                 ))

@@ -7,6 +7,7 @@ struct RowProbe {
     state: AppState,
     scope: SongScope,
     actions: Vec<SongRowClickAction>,
+    density: SongListDensity,
 }
 
 impl Render for RowProbe {
@@ -22,6 +23,7 @@ impl Render for RowProbe {
                 ..Default::default()
             },
             window.last_input_was_keyboard(),
+            self.density,
         );
         div().pt(px(40.)).w(px(320.)).child(
             row.surface(
@@ -46,7 +48,12 @@ impl Render for RowProbe {
                 cx.new(|_| SongDragPreview { label: "A".into() })
             })
             .gap(px(8.0))
-            .child(div().size(px(42.0)).flex_none())
+            .child(
+                div()
+                    .size(px(self.density.cover_column()))
+                    .debug_selector(|| "row-cover".into())
+                    .flex_none(),
+            )
             .child(
                 track_text(
                     "一首名字很长的歌曲 · live recording".repeat(4),
@@ -89,6 +96,7 @@ fn harness(cx: &mut TestAppContext) -> (Entity<RowProbe>, VisualTestContext) {
             },
             scope: SongScope::Queue,
             actions: Vec::new(),
+            density: SongListDensity::Standard,
         });
         probe = Some(entity.clone());
         gpui_kit::component::Root::new(entity, window, cx)
@@ -286,5 +294,39 @@ fn long_titles_keep_their_own_line_in_a_compact_drawer_with_two_badges(cx: &mut 
     assert!(artist.size.width >= px(45.), "{artist:?}");
     assert!(artist.top() >= title.bottom() && origin.top() >= title.bottom());
     assert!(artist.right() <= origin.left() && origin.right() <= body.right());
-    assert!(body.size.height <= px(crate::app::shell::view_helpers::SONG_ROW_HEIGHT));
+    assert!(body.size.height <= px(SongListDensity::Standard.row_height()));
+}
+
+#[gpui_kit::test]
+fn density_keeps_drawer_metadata_and_play_target_inside_each_row(cx: &mut TestAppContext) {
+    let (probe, mut visual) = harness(cx);
+    for density in SongListDensity::ALL {
+        visual.simulate_mouse_move(point(px(0.), px(0.)), None, Modifiers::default());
+        probe.update(&mut visual, |this, cx| {
+            this.density = density;
+            cx.notify();
+        });
+        draw(&mut visual);
+        let row = visual.debug_bounds("probe-row").unwrap();
+        let cover = visual.debug_bounds("row-cover").unwrap();
+        let body = visual.debug_bounds("row-body").unwrap();
+        let title = visual.debug_bounds("row-title").unwrap();
+        let artist = visual.debug_bounds("row-artist").unwrap();
+        let origin = visual.debug_bounds("row-origin").unwrap();
+        assert_eq!(row.size.height, px(density.row_height()));
+        assert_eq!(cover.size.width, px(density.cover_column()));
+        assert_eq!(cover.center().y, row.center().y);
+        assert!(cover.right() <= body.left());
+        assert!(title.bottom() <= artist.top() && artist.right() <= origin.left());
+        assert!(
+            title.top() >= row.top()
+                && artist.bottom() <= row.bottom()
+                && origin.bottom() <= row.bottom()
+        );
+        let play = hover(&mut visual);
+        assert_eq!(play.y, row.center().y);
+        visual.simulate_click(play, Modifiers::default());
+        draw(&mut visual);
+    }
+    visual.update(|_, cx| assert_eq!(probe.read(cx).actions, [SongRowClickAction::Play; 3]));
 }

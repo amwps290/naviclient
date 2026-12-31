@@ -21,7 +21,7 @@ impl SettingsSection {
             Self::Playback => "playback audio cache streaming offline sync 离线 同步 離線 output equalizer normalization volume 播放 音频 缓存 输出 均衡器 音量",
             Self::Lyrics => "lyrics translation online lrclib kugou netease overlay 歌词 翻译 在线 桌面歌词",
             Self::Desktop => "desktop notifications close minimizes tray backup restore 桌面 通知 托盘 备份 恢复",
-            Self::Appearance => "appearance theme language motion reduce motion 外观 主题 语言 动效",
+            Self::Appearance => "appearance theme language motion reduce motion song list density row density comfortable standard compact 外观 主题 语言 动效 歌曲列表密度 歌曲清單密度 行高 舒适 舒適 标准 標準 紧凑 緊湊",
             Self::Shortcuts => "shortcuts keyboard global hotkeys 快捷键 键盘 全局",
             Self::Logs => "logs diagnostics debug 日志 诊断",
         };

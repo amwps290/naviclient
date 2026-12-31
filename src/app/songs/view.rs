@@ -1,7 +1,27 @@
 //! Virtualized song lists, headers, scroll layout and multi-selection toolbar.
 
 use crate::app::prelude::*;
-use crate::app::shell::view_helpers::{compact_song_columns, SONG_HEADER_HEIGHT, SONG_ROW_HEIGHT};
+use crate::app::shell::view_helpers::{compact_song_columns, SONG_HEADER_HEIGHT};
+
+// A wheel event runs before GPUI commits the new offset. Keyboard navigation
+// and explicit jumps instead commit their target during prepaint.
+fn after_scroll(app: gpui_kit::WeakEntity<NavidromeApp>, scope: SongScope, cx: &mut App) {
+    cx.defer(move |cx| {
+        let _ = app.update(cx, |this, cx| {
+            if this.state.active_song_list_scope() != Some(scope) {
+                return;
+            }
+            this.load_visible_song_covers(scope);
+            if matches!(
+                scope,
+                SongScope::PlaylistDetail | SongScope::LocalPlaylist | SongScope::AlbumDetail
+            ) && this.sync_detail_hero_collapse(scope)
+            {
+                cx.notify();
+            }
+        });
+    });
+}
 
 impl NavidromeApp {
     pub(in crate::app) fn render_song_list(
@@ -11,6 +31,7 @@ impl NavidromeApp {
     ) -> gpui_kit::AnyElement {
         // uniform_list 视口虚拟化：只构建可见行，长列表不再一次性挂载全部元素，
         // 滚动多久元素树就只有多大，与列表总长度无关。
+        let density = self.config.song_list_density;
         let Some(songs) = self.state.songs_for_scope(scope) else {
             return div().into_any_element();
         };
@@ -24,6 +45,7 @@ impl NavidromeApp {
                     .child(
                         crate::app::playlists::search_view::render_playlist_search_empty(
                             &self.state.playlists,
+                            density,
                             cx,
                         ),
                     )
@@ -37,6 +59,7 @@ impl NavidromeApp {
         }
         let selected = self.multi_selection_count(scope);
         let handle = self.song_list_scroll(scope);
+        let jumping = handle.0.borrow().deferred_scroll_to_item.is_some();
         let list_width = f32::from(self.content_scroll_handle.bounds().size.width);
         let queue_drawer = scope.is_drawer() && self.state.queue_drawer_open;
         let compact_columns = queue_drawer || compact_song_columns(list_width);
@@ -62,40 +85,15 @@ impl NavidromeApp {
                 })
                 .collect::<Vec<_>>()
         });
-        // 限高模式：显式给出列表高度 min(行数×行高, 视口)，不依赖 max_h。
-        // taffy 计算自动高度父容器的内容尺寸时会忽略 max 约束（ContentSize
-        // 模式不套用 min/max），Infer+max_h 会让列表按全部内容高度参与布局。
-        let viewport = self.content_scroll_handle.bounds().size.height;
-        let cap = if viewport > px(0.0) {
-            (viewport - px(32.0)).max(px(300.0))
-        } else {
-            px(600.0)
-        };
-        let capped_height = px((songs.len() as f32 * SONG_ROW_HEIGHT).min(f32::from(cap)));
-        let list = uniform_list(
-            SharedString::from(format!("song-list-{scope}")),
-            songs.len(),
-            rows,
-        )
-        .track_scroll(&handle)
-        .on_scroll(cx.listener(move |this, _: &ScrollEvent, _, cx| {
-            this.maybe_load_visible_song_covers();
-            if matches!(
-                scope,
-                SongScope::PlaylistDetail | SongScope::LocalPlaylist | SongScope::AlbumDetail
-            ) {
-                let entity = cx.entity().downgrade();
-                cx.defer(move |cx| {
-                    let _ = entity.update(cx, |this, cx| {
-                        if this.sync_detail_hero_collapse(scope) {
-                            cx.notify();
-                        }
-                    });
-                });
-            }
-        }))
-        .when(fill, |list| list.flex_1().min_h_0())
-        .when(!fill, |list| list.h(capped_height));
+        let capped_height =
+            density.capped_height(songs.len(), self.content_scroll_handle.bounds().size.height);
+        let list = uniform_list(density.list_id(scope), songs.len(), rows)
+            .track_scroll(&handle)
+            .on_scroll(cx.listener(move |_, _: &ScrollEvent, _, cx| {
+                after_scroll(cx.weak_entity(), scope, cx);
+            }))
+            .when(fill, |list| list.flex_1().min_h_0())
+            .when(!fill, |list| list.h(capped_height));
         v_flex()
             .relative()
             .w_full()
@@ -183,7 +181,7 @@ impl NavidromeApp {
                                 )),
                         )
                         .when(scope.shows_row_cover(), |this| {
-                            this.child(div().w(px(42.0)))
+                            this.child(div().flex_none().w(px(density.cover_column())))
                         })
                         .child(div().flex_1().flex_grow(3.0).min_w_0().child(sort_header(
                             super::sort::SongSortColumn::Title,
@@ -230,6 +228,16 @@ impl NavidromeApp {
                     .relative()
                     .w_full()
                     .when(fill, |this| this.flex_1().min_h_0())
+                    .when(jumping, |column| {
+                        let app = cx.weak_entity();
+                        let base = handle.0.borrow().base_handle.clone();
+                        let before = base.offset();
+                        column.on_children_prepainted(move |_, _, cx| {
+                            if base.offset() != before {
+                                after_scroll(app.clone(), scope, cx);
+                            }
+                        })
+                    })
                     .child(list)
                     .child(Scrollbar::vertical(&handle)),
             )

@@ -267,3 +267,27 @@ fn video_search_does_not_receive_or_duplicate_legacy_library_history() {
     loaded.migrate_recent_searches();
     assert_eq!(loaded.searches_for(&library), ["new", "旧搜索"]);
 }
+
+#[test]
+fn song_list_density_is_backward_compatible_and_round_trips() {
+    use crate::models::SongListDensity;
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("config.json");
+    for text in [
+        r#"{"volume":0.25}"#,
+        r#"{"volume":0.25,"song_list_density":"future"}"#,
+    ] {
+        fs::write(&path, text).unwrap();
+        let config = read_config_at(&path);
+        assert_eq!(config.song_list_density, SongListDensity::Standard);
+        assert_eq!(config.volume, 0.25);
+    }
+    for density in SongListDensity::ALL {
+        let config = Config {
+            song_list_density: density,
+            ..Config::default()
+        };
+        write_json_atomic(&path, &config, "config").unwrap();
+        assert_eq!(read_config_at(&path).song_list_density, density);
+    }
+}

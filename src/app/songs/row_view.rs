@@ -117,7 +117,8 @@ impl NavidromeApp {
         let key = item_instance_key(scope.id(), "song", original_index, &media_id);
         let menu_app = cx.entity().downgrade();
         let button_menu_app = menu_app.clone();
-        let row_state = RowState::new(&self.state, scope, index, song, playback, keyboard);
+        let density = self.config.song_list_density;
+        let row_state = RowState::new(&self.state, scope, index, song, playback, keyboard, density);
         let current = row_state.current;
         let p = palette(cx);
         let dark = cx.theme().is_dark();
@@ -196,8 +197,7 @@ impl NavidromeApp {
         row.when(scope.shows_row_cover(), |row| {
             row.child(
                 div()
-                    .w(px(42.0))
-                    .h(px(42.0))
+                    .size(px(density.cover_column()))
                     .flex_none()
                     .rounded(px(tokens::radius::CONTROL))
                     .border_1()
@@ -207,7 +207,7 @@ impl NavidromeApp {
                     .justify_center()
                     .child(self.render_song_cover_styled(
                         song,
-                        40.0,
+                        density.cover_size(),
                         tokens::radius::CONTROL - 1.0,
                         Vec::new(),
                     )),

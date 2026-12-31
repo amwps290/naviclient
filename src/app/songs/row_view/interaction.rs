@@ -1,7 +1,7 @@
 //! Independent playback, selection and keyboard-cursor presentation for a row.
 
 use crate::app::prelude::*;
-use crate::app::shell::view_helpers::{song_row_click_action, SongRowClickAction, SONG_ROW_HEIGHT};
+use crate::app::shell::view_helpers::{song_row_click_action, SongRowClickAction};
 use gpui_kit::{ClickEvent, Div, Role, Stateful};
 
 pub(super) struct RowState {
@@ -12,6 +12,7 @@ pub(super) struct RowState {
     // None = ordinary list, Some(false) = unselected row during multi-select.
     checked: Option<bool>,
     ready: bool,
+    density: SongListDensity,
 }
 
 impl RowState {
@@ -22,6 +23,7 @@ impl RowState {
         song: &Song,
         playback: &PlaybackState,
         keyboard: bool,
+        density: SongListDensity,
     ) -> Self {
         let current = state
             .now_playing
@@ -43,6 +45,7 @@ impl RowState {
                 .filter(|m| m.scope == scope)
                 .map(|_| selection.contains(scope, index)),
             ready: state.song_scope_ready(scope),
+            density,
         }
     }
 
@@ -153,7 +156,7 @@ impl RowState {
             .aria_label(label)
             .aria_selected(self.selected())
             .w_full()
-            .h(px(SONG_ROW_HEIGHT))
+            .h(px(self.density.row_height()))
             .px_3()
             .relative()
             .rounded(px(tokens::radius::ROW))

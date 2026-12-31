@@ -1,5 +1,6 @@
 //! Scoped song lists, selection, row actions, menus and metadata dialogs.
 
+mod density;
 pub(in crate::app) mod info_view;
 pub(in crate::app) mod list;
 pub(in crate::app) mod menu;

@@ -9,7 +9,8 @@ use crate::lyrics::cache::LyricsCache;
 use crate::lyrics::Document;
 use crate::models::network::ProxyProfile;
 use crate::models::{
-    Config, CustomEqPreset, ListeningEvent, Lyrics, ServerProfile, Song, ThemePreference,
+    Config, CustomEqPreset, ListeningEvent, Lyrics, ServerProfile, Song, SongListDensity,
+    ThemePreference,
 };
 use crate::source::{MediaKey, ProviderKind, SourceId, SourceProfile};
 
@@ -116,6 +117,7 @@ fn full_bundle_roundtrip_merge_overwrite_and_safety_snapshot() {
 
     let mut cfg = Config {
         theme: ThemePreference::Dark,
+        song_list_density: SongListDensity::Compact,
         ..Default::default()
     };
     cfg.equalizer.custom_presets.push(CustomEqPreset {
@@ -188,6 +190,7 @@ fn full_bundle_roundtrip_merge_overwrite_and_safety_snapshot() {
     assert_eq!(restored_cfg.servers[0].password, "kept-local-secret");
     assert!(restored_cfg.servers[0].password_in_keyring);
     assert_eq!(restored_cfg.theme, ThemePreference::Dark);
+    assert_eq!(restored_cfg.song_list_density, SongListDensity::Compact);
 
     let merged_eq = apply_equalizer_backup(
         &existing_cfg.equalizer,
@@ -219,6 +222,7 @@ fn full_bundle_roundtrip_merge_overwrite_and_safety_snapshot() {
 fn restoring_sources_only_preserves_local_theme_and_reads_v1_archives() {
     let mut backup_cfg = Config {
         theme: ThemePreference::Dark,
+        song_list_density: SongListDensity::Compact,
         ..Default::default()
     };
     backup_cfg.store_active("https://nas.example.com", "alice", "secret");
@@ -233,6 +237,7 @@ fn restoring_sources_only_preserves_local_theme_and_reads_v1_archives() {
     let (merged, added) = apply_sources_backup(&local_cfg, &sources_backup, RestoreMode::Merge);
     assert_eq!(added, 1);
     assert_eq!(merged.theme, ThemePreference::Light);
+    assert_eq!(merged.song_list_density, SongListDensity::Standard);
     assert!(merged
         .servers
         .iter()

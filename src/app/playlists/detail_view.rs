@@ -6,6 +6,7 @@ use crate::app::songs::view::render_empty_song_list;
 
 pub(in crate::app) fn render_playlist_placeholder(
     playlists: &PlaylistLibrary,
+    density: SongListDensity,
     cx: &App,
 ) -> gpui_kit::AnyElement {
     if !playlists.detail_ready() && playlists.detail_error().is_none() {
@@ -16,7 +17,9 @@ pub(in crate::app) fn render_playlist_placeholder(
             .flex_1()
             .min_h_0()
             .overflow_hidden()
-            .child(crate::app::widgets::skeleton::render_list_skeleton(6, cx))
+            .child(crate::app::widgets::skeleton::render_list_skeleton(
+                6, density, cx,
+            ))
             .into_any_element();
     }
     let (title, description) = if playlists.detail_error().is_some() {

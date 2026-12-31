@@ -275,6 +275,28 @@ impl NavidromeApp {
         cx.notify();
     }
 
+    pub(in crate::app) fn set_song_list_density(
+        &mut self,
+        density: SongListDensity,
+        cx: &mut Context<Self>,
+    ) {
+        let previous = self.config.song_list_density;
+        if previous == density {
+            return;
+        }
+        self.config.song_list_density = density;
+        if let Err(error) = config::save(&self.config) {
+            self.config.song_list_density = previous;
+            self.notify_error(t!(
+                "Config save failed: %{error}",
+                error = format!("{error:#}")
+            ));
+        } else {
+            self.sync_song_list_density(previous);
+        }
+        cx.notify();
+    }
+
     pub(in crate::app) fn set_reduce_motion(&mut self, enabled: bool, cx: &mut Context<Self>) {
         if self.config.reduce_motion == enabled {
             return;

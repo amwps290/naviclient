@@ -24,7 +24,7 @@ pub use media::{
 pub use playback::{
     PlayModes, PlaybackId, PlaybackMode, RepeatMode, TranscodingQuality, VolumeNormalization,
 };
-pub use preferences::{LanguagePreference, ThemePreference};
+pub use preferences::{LanguagePreference, SongListDensity, ThemePreference};
 pub use queue::{PlaybackQueue, PlaybackSession, QueueEntry, QueueEntryId, QueueOrigin};
 pub use server::{CapabilitySupport, OpenSubsonicExtension, ServerCapabilities, ServerInfo};
 pub use shortcuts::{GlobalShortcutSettings, ShortcutAction, ShortcutSettings};
