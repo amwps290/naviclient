@@ -1,7 +1,6 @@
 //! Resolve visible row events before applying selection or queue operations.
 
 use super::scope::SongScope;
-use crate::app::prelude::{Context, PlaylistEditOrigin, SharedString};
 use crate::app::shell::state::AppState;
 use crate::app::shell::view_helpers::SongRowClickAction;
 use crate::app::NavidromeApp;
@@ -9,7 +8,8 @@ use crate::models::QueueEntryId;
 
 #[derive(Clone, Copy)]
 enum RowPosition {
-    Queue(QueueEntryId),
+    Queue { entry: QueueEntryId, index: usize },
+    Local { revision: u64, index: usize },
     List(usize),
 }
 
@@ -36,10 +36,16 @@ impl SongRowTarget {
         } else {
             None
         };
-        let position = if scope == SongScope::Queue {
-            RowPosition::Queue(state.queue.entry_id(index)?)
-        } else {
-            RowPosition::List(index)
+        let position = match scope {
+            SongScope::Queue => RowPosition::Queue {
+                entry: state.queue.entry_id(index)?,
+                index,
+            },
+            SongScope::LocalPlaylist => RowPosition::Local {
+                revision: state.active_local_revision,
+                index,
+            },
+            _ => RowPosition::List(index),
         };
         Some(Self {
             scope,
@@ -58,7 +64,10 @@ impl SongRowTarget {
             return None;
         }
         let index = match self.position {
-            RowPosition::Queue(entry) => state.queue.index_of(entry)?,
+            RowPosition::Queue { .. } => self.queue_index(state)?,
+            RowPosition::Local { revision, index } => {
+                (state.active_local_revision == revision).then_some(index)?
+            }
             RowPosition::List(index) => index,
         };
         let song = state.songs_for_scope(self.scope)?.get(index)?;
@@ -70,8 +79,11 @@ impl SongRowTarget {
 
     fn queue_index(self, state: &AppState) -> Option<usize> {
         match self.position {
-            RowPosition::Queue(entry) => state.queue.index_of(entry),
-            RowPosition::List(_) => None,
+            RowPosition::Queue { entry, index } if state.queue.entry_id(index) == Some(entry) => {
+                Some(index)
+            }
+            RowPosition::Queue { entry, .. } => state.queue.index_of(entry),
+            _ => None,
         }
     }
 
@@ -80,13 +92,6 @@ impl SongRowTarget {
         let to = from.checked_add_signed(delta)?;
         (to < state.queue.len() && from != to).then_some((from, to))
     }
-}
-
-#[derive(Clone)]
-pub(in crate::app) struct SongDrag {
-    pub(in crate::app) target: SongRowTarget,
-    pub(in crate::app) label: SharedString,
-    pub(in crate::app) local_playlist_id: Option<String>,
 }
 
 impl NavidromeApp {
@@ -109,64 +114,6 @@ impl NavidromeApp {
     pub(in crate::app) fn move_queue_row(&mut self, target: SongRowTarget, delta: isize) {
         if let Some((from, to)) = target.queue_move(&self.state, delta) {
             self.move_queue_item(from, to);
-        }
-    }
-
-    pub(in crate::app) fn drop_song_on_row(
-        &mut self,
-        drag: &SongDrag,
-        target: SongRowTarget,
-        cx: &mut Context<Self>,
-    ) {
-        let Some((from_scope, from)) = drag.target.resolve(&self.state) else {
-            return;
-        };
-        let Some((to_scope, to)) = target.resolve(&self.state) else {
-            return;
-        };
-        if from_scope != to_scope || from == to {
-            return;
-        }
-        match from_scope {
-            SongScope::Queue => {
-                self.move_queue_item(from, to);
-                cx.notify();
-            }
-            SongScope::LocalPlaylist => {
-                let Some(id) = drag.local_playlist_id.as_deref() else {
-                    return;
-                };
-                self.move_local_playlist_song(id, from, to);
-                cx.notify();
-            }
-            SongScope::PlaylistDetail => {
-                if self.offline_mode_active()
-                    || self.state.playlists.search.filtered()
-                    || self.state.song_sort.is_sorted(SongScope::PlaylistDetail)
-                    || self.state.playlists.editing()
-                    || self.state.playlists.detail_loading()
-                {
-                    return;
-                }
-                let Some(playlist) = self.state.playlists.playlist().cloned() else {
-                    return;
-                };
-                if !crate::playlist::can_edit(&playlist, &self.config.username) {
-                    return;
-                }
-                let expected = crate::playlist::song_ids(self.state.playlists.songs());
-                self.start_playlist_edit(
-                    crate::playlist::PlaylistEdit::Move {
-                        id: playlist.id,
-                        expected,
-                        from,
-                        to,
-                    },
-                    PlaylistEditOrigin::Menu,
-                    cx,
-                );
-            }
-            _ => {}
         }
     }
 

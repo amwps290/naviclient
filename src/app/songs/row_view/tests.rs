@@ -2,6 +2,13 @@ use super::*;
 use crate::app::shell::view_helpers::SongRowClickAction;
 use gpui_kit::{Modifiers, MouseDownEvent, MouseUpEvent, Point, TestAppContext, VisualTestContext};
 
+struct TestPreview;
+impl Render for TestPreview {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div()
+    }
+}
+
 const INDEX: usize = 1;
 struct RowProbe {
     state: AppState,
@@ -47,9 +54,7 @@ impl Render for RowProbe {
                 },
             )
             .debug_selector(|| "probe-row".into())
-            .on_drag((), |_, _, _, cx| {
-                cx.new(|_| SongDragPreview { label: "A".into() })
-            })
+            .on_drag((), |_, _, _, cx| cx.new(|_| TestPreview))
             .gap(px(8.0))
             .child(
                 div()

@@ -73,6 +73,7 @@ impl NavidromeApp {
         // 收藏与搜索页的歌曲表格与其他分区共存，限制高度独立滚动。
         let fill = scope.fills_viewport();
         let mixed = self.state.mixed_song_list(scope);
+        let reorder = self.song_reorder(scope);
         let rows = cx.processor(move |this, range: Range<usize>, window, cx| {
             let keyboard = window.last_input_was_keyboard()
                 && window.is_window_active()
@@ -89,6 +90,7 @@ impl NavidromeApp {
                 compact_columns,
                 keyboard,
                 mixed,
+                reorderable: reorder == super::reorder::Reorder::Allowed,
             };
             let playback = this.audio.state();
             range
@@ -191,7 +193,7 @@ impl NavidromeApp {
                                 )),
                         )
                         .when(scope.shows_row_cover(), |this| {
-                            this.child(div().flex_none().w(px(density.cover_column())))
+                            this.child(reorder.artwork_header(density, cx))
                         })
                         .child(div().flex_1().flex_grow(3.0).min_w_0().child(sort_header(
                             super::sort::SongSortColumn::Title,

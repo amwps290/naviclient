@@ -318,9 +318,13 @@ JavaScript runtime.
   select, reorder or remove it. These checks use current configuration and
   in-memory status; network reachability and files on disk are checked at
   playback time, not by probing every row as you scroll.
-- Local playlists can be reordered by dragging rows or using Move up/down in
-  the row menu. Clear column sorting first: click the sorted column until its
-  arrow disappears to return to the saved order.
+- Drag a track in Up Next, a local playlist or an editable server playlist.
+  The rose line shows the insertion point: drop on the upper half of a row
+  to insert before it, or the lower half to insert after it. The line follows
+  the list as you scroll. Press `Esc` or release outside to cancel. When
+  reordering is unavailable, hover over the info icon above the artwork or
+  open the row menu for the reason. To clear sorting, click the sorted column
+  until its arrow disappears.
 - Local search within playlist details and Bilibili favorite folders: type a
   title, artist or album, or an uploader/video/part/collection name for Bilibili.
   Search runs locally after the entire list has loaded, preserves original
@@ -712,6 +716,7 @@ acquire/release ordering for completion and relaxed ordering for byte progress.
 - `src/app/queue/edits.rs` - owned queue additions, selected-index corrections, shuffle-history remapping and removal outcomes
 - `src/app/queue/navigation.rs` - borrowed queue progression, controllable shuffle choices and prepared forward/backward history shared with preload targeting
 - `src/app/playback/modes.rs` - shared shuffle/repeat edits and mode-only persistence, retaining requested runtime modes on save failure and avoiding unchanged radio saves
+- `src/app/songs/reorder.rs` - drag eligibility, live insertion preview and validated queue and playlist moves
 - `src/app/songs/selection.rs` - scoped cursor, multi-selection, fixed range anchors and bounded remapping after list changes
 - `src/app/songs/scope.rs` - nine typed list scopes shared by rendering, selection, scrolling, playback and menus, with stable IDs, page/drawer routing and layout rules
 - `src/app/songs/playback.rs` - shared row, detail-page and multi-selection queue actions, validated playback plans and existing queue targeting; full-list appends retain scope origins while selected appends remain manual

@@ -209,6 +209,10 @@ impl NavidromeApp {
         if let Some(badge) = source {
             menu = menu.label(badge.description);
         }
+        let reorder = self.song_reorder(scope);
+        if let Some(reason) = reorder.reason() {
+            menu = menu.label(reason);
+        }
         let playback_allowed = play.can_play(&self.state) && !blocked;
         let playlist_target = play.playlist_target();
         menu = menu.item(
@@ -524,14 +528,12 @@ impl NavidromeApp {
                 menu = menu.item(
                     PopupMenuItem::new(label)
                         .disabled(
-                            disabled
-                                || to.is_none()
-                                || playlist_target.is_some_and(|target| target.filtered)
-                                || self.state.song_sort.is_sorted(SongScope::PlaylistDetail),
+                            disabled || to.is_none() || reorder != super::reorder::Reorder::Allowed,
                         )
                         .on_click(cx.listener(move |this, _, _, cx| {
                             if !playlist_target.is_none_or(|target| target.can_play(&this.state))
-                                || this.state.playlists.search.filtered()
+                                || this.song_reorder(SongScope::PlaylistDetail)
+                                    != super::reorder::Reorder::Allowed
                             {
                                 return;
                             }

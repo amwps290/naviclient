@@ -65,6 +65,9 @@ impl AppState {
     }
 
     pub(in crate::app) fn set_active_local_playlist(&mut self, playlist: Option<LocalPlaylist>) {
+        // Local entries have no queue occurrence IDs. Even reopening the same
+        // playlist invalidates row events captured against its previous order.
+        self.active_local_revision = self.active_local_revision.wrapping_add(1);
         self.active_local_source_count =
             playlist.as_ref().map_or(0, |p| p.distinct_sources().len());
         self.active_local_playlist = playlist;

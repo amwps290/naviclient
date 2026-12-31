@@ -1,11 +1,10 @@
 //! Song row layout, current/selected highlights and event targets.
 
-use super::row_actions::{SongDrag, SongRowTarget};
+use super::row_actions::SongRowTarget;
 use super::source_badge::SourceBadge;
 use crate::app::prelude::*;
 use crate::app::shell::view_helpers::item_instance_key;
 use crate::offline::OfflineTrackStatus;
-use crate::playlist::can_edit;
 use interaction::RowState;
 
 mod interaction;
@@ -17,32 +16,13 @@ pub(super) struct RowLayout {
     pub(super) compact_columns: bool,
     pub(super) keyboard: bool,
     pub(super) mixed: bool,
+    pub(super) reorderable: bool,
 }
 
 struct TrackBadges {
     origin: Option<SharedString>,
     offline: OfflineTrackStatus,
     source: Option<SourceBadge>,
-}
-
-struct SongDragPreview {
-    label: SharedString,
-}
-
-impl Render for SongDragPreview {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let p = palette(cx);
-        div()
-            .px_3()
-            .py_1p5()
-            .rounded(px(tokens::radius::CONTROL))
-            .bg(p.raised.opacity(0.96))
-            .border_1()
-            .border_color(p.brand.opacity(0.55))
-            .text_size(px(tokens::CAPTION))
-            .text_color(p.text)
-            .child(self.label.clone())
-    }
 }
 
 impl NavidromeApp {
@@ -104,6 +84,7 @@ impl NavidromeApp {
             compact_columns,
             keyboard,
             mixed,
+            reorderable,
         } = layout;
         let editable = scope == SongScope::Queue;
         let Some(target) = SongRowTarget::capture(&self.state, scope, index) else {
@@ -149,23 +130,6 @@ impl NavidromeApp {
             p.border.opacity(0.75)
         };
         let row_group: SharedString = format!("song-row-{key}").into();
-        let reorderable = match scope {
-            SongScope::Queue => true,
-            SongScope::LocalPlaylist => self.state.reorderable_local_playlist_id().is_some(),
-            SongScope::PlaylistDetail => {
-                !self.offline_mode_active()
-                    && !self.state.playlists.search.filtered()
-                    && !self.state.song_sort.is_sorted(scope)
-                    && !self.state.playlists.editing()
-                    && !self.state.playlists.detail_loading()
-                    && self
-                        .state
-                        .playlists
-                        .playlist()
-                        .is_some_and(|playlist| can_edit(playlist, &self.config.username))
-            }
-            _ => false,
-        };
         let drag_label: SharedString = format!("{} — {}", song.title, song.artist).into();
         let position_text = if scope == SongScope::AlbumDetail {
             let track = song
@@ -193,28 +157,8 @@ impl NavidromeApp {
                 },
             )
             .gap(if queue_drawer { px(8.0) } else { px(12.0) })
-            .when(reorderable, |this| {
-                this.on_drag(
-                    SongDrag {
-                        target,
-                        local_playlist_id: if scope == SongScope::LocalPlaylist {
-                            self.state
-                                .reorderable_local_playlist_id()
-                                .map(str::to_owned)
-                        } else {
-                            None
-                        },
-                        label: drag_label.clone(),
-                    },
-                    |drag, _, _, cx| {
-                        cx.new(|_| SongDragPreview {
-                            label: drag.label.clone(),
-                        })
-                    },
-                )
-                .on_drop(cx.listener(move |this, drag: &SongDrag, _, cx| {
-                    this.drop_song_on_row(drag, target, cx);
-                }))
+            .when(reorderable, |row| {
+                self.draggable_song(row, target, drag_label, cx)
             });
         row.when(scope.shows_row_cover(), |row| {
             row.child(
