@@ -1,6 +1,8 @@
 //! Window layout thresholds, stable element keys, and song row selection.
 
 use gpui_kit::Modifiers;
+
+pub(in crate::app) const SONG_HEADER_HEIGHT: f32 = 34.0;
 /// 歌曲行高。uniform_list 限高模式和封面预取都依赖它。
 pub(in crate::app) const SONG_ROW_HEIGHT: f32 = 56.0;
 

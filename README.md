@@ -107,6 +107,10 @@ JavaScript runtime.
   if a `t!()` key is missing from any catalog, is no longer used, or changes its
   placeholder set
 - Responsive album and artist grids with virtualized-ready component foundations
+- Album, artist and playlist headers scale artwork, serif titles and spacing
+  to fit the window. On narrow screens actions move below the cover and title.
+  Hover over a truncated title to read the full name. Album and playlist
+  headers collapse on scroll only when the list will still need to scroll.
 - Bright magazine-style interface: warm off-white surfaces with a warm black dark mode, serif headings, a fixed rose brand color for controls and selection, soft cover-colored backgrounds on content, floating player and queue cards, and shelves whose cover count follows the window width
 - Audio playback with play/pause, stop, previous/next, seek, and queue
   progression. Controls respond immediately to accepted commands; listening
@@ -290,13 +294,13 @@ JavaScript runtime.
   title, artist or album, or an uploader/video/part/collection name for Bilibili.
   Search runs locally after the entire list has loaded, preserves original
   order and duplicate entries, and shows matching/total track counts. The
-  search icon beside Refresh or `Ctrl+F` expands and focuses the input to
+  search icon beside the action menu or `Ctrl+F` expands and focuses the input to
   the icon's right in the same toolbar, with the icon staying fixed. Icon,
   editor and close button share one capsule surface matching the full-library
   search style, instead of a separate boxed input beside the icon. Closing
-  retracts the capsule and clears the filter. Matching counts use the existing
-  status row; focus highlights the capsule's inset rounded border, not an
-  outer ring that the reveal would clip.
+  retracts the capsule and clears the filter. While search is open, the header
+  stays expanded so the query and matching count remain visible as you scroll.
+  Focus highlights the capsule's inset rounded border.
   Escape clears the query first, then collapses search and focuses the list.
   Double-clicking a result starts at its original
   position in the complete playlist; batch actions use only selected results,

@@ -1,7 +1,7 @@
 //! Virtualized song lists, headers, scroll layout and multi-selection toolbar.
 
 use crate::app::prelude::*;
-use crate::app::shell::view_helpers::{compact_song_columns, SONG_ROW_HEIGHT};
+use crate::app::shell::view_helpers::{compact_song_columns, SONG_HEADER_HEIGHT, SONG_ROW_HEIGHT};
 
 impl NavidromeApp {
     pub(in crate::app) fn render_song_list(
@@ -159,7 +159,7 @@ impl NavidromeApp {
                 };
                 this.child(
                     h_flex()
-                        .h(px(34.0))
+                        .h(px(SONG_HEADER_HEIGHT))
                         .flex_none()
                         .px_3()
                         .mb_1()

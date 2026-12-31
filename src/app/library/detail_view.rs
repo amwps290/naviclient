@@ -267,6 +267,8 @@ impl NavidromeApp {
                     .min_w_0()
                     .child(
                         div()
+                            .min_w_0()
+                            .max_w_full()
                             .text_color(p.brand)
                             .font_weight(FontWeight::SEMIBOLD)
                             .child(self.artist_name_link(
@@ -289,6 +291,9 @@ impl NavidromeApp {
                         this.child("·").child(
                             div()
                                 .id("album-detail-genre")
+                                .min_w_0()
+                                .max_w_full()
+                                .truncate()
                                 .cursor_pointer()
                                 .px_2()
                                 .py_0p5()

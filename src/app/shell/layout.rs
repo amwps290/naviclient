@@ -26,6 +26,15 @@ pub(in crate::app) struct ShellLayout {
 }
 
 impl ShellLayout {
+    pub(in crate::app) fn for_window(window: &Window, sidebar_preference_collapsed: bool) -> Self {
+        let paddings = window_paddings(window);
+        shell_layout(ShellInput {
+            viewport_width: f32::from(window.viewport_size().width),
+            window_padding: f32::from(paddings.left + paddings.right),
+            sidebar_preference_collapsed,
+        })
+    }
+
     /// Bottom clearance reserved for the floating translucent player dock.
     pub(in crate::app) fn player_clearance(&self) -> f32 {
         self.player.height() + self.player.margin() * 2.0
@@ -66,12 +75,7 @@ fn shell_layout(input: ShellInput) -> ShellLayout {
 
 impl NavidromeApp {
     pub(in crate::app) fn shell_layout(&self, window: &Window) -> ShellLayout {
-        let paddings = window_paddings(window);
-        shell_layout(ShellInput {
-            viewport_width: f32::from(window.viewport_size().width),
-            window_padding: f32::from(paddings.left + paddings.right),
-            sidebar_preference_collapsed: self.config.sidebar_collapsed,
-        })
+        ShellLayout::for_window(window, self.config.sidebar_collapsed)
     }
 
     pub(in crate::app) fn content_columns(&self, window: &Window) -> GridColumns {

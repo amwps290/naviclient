@@ -6,7 +6,8 @@ use gpui_kit::component::input::Escape;
 use gpui_kit::{Focusable, SpringAnimation, SpringConfig};
 
 const SEARCH_HEIGHT: f32 = 40.0;
-const SEARCH_MIN_WIDTH: f32 = 216.0;
+// Keep at least 100px of editing space between the two 38px buttons.
+const SEARCH_MIN_WIDTH: f32 = 180.0;
 const SEARCH_MAX_WIDTH: f32 = 384.0;
 const SEARCH_REVEAL_SPRING: SpringConfig = SpringConfig::new(900.0, 60.0, 1.0);
 const SEARCH_BUTTON_SIZE: f32 = 28.0;
@@ -216,7 +217,7 @@ pub(in crate::app) fn render_playlist_search_feedback(
         label.clone()
     };
     h_flex()
-        .flex_none()
+        .min_w_0()
         .max_w(px(SEARCH_MAX_WIDTH))
         .items_center()
         .gap_2()
