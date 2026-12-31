@@ -5,6 +5,12 @@ use crate::app::style::cover_tint::{cover_tint, tint_background, TintSurface};
 
 impl Render for NavidromeApp {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // Advance the native-image protection set on rendered frames only,
+        // not on every background poll while the window is hidden.
+        // Some(empty) is a rendered scene with no artwork; None means no
+        // new frame since the last poll, so the previous scene still owns it.
+        self.cover_visible.get_mut().get_or_insert_default().clear();
+        self.cover_textures.borrow_mut().release(window, cx);
         for image in self.default_cover_thumbnails.borrow_mut().take_releases() {
             if let Err(error) = window.drop_image(image) {
                 log::warn!("failed to release default cover thumbnail: {error}");
@@ -36,7 +42,6 @@ impl Render for NavidromeApp {
                 .and_then(|song| self.song_cover_image(song))
                 .cloned()
                 .unwrap_or_else(|| self.default_cover.clone());
-            self.mark_cover_image_used(&cover);
             self.sync_turntable(cover.clone(), &playback, window);
             let animate_cover = self
                 .playback_presentation()

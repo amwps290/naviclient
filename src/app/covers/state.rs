@@ -18,8 +18,11 @@ const MAX_FAILED_COVERS: usize = 256;
 const FAILURE_RETRY_BASE: Duration = Duration::from_secs(5);
 /// 退避上限。持续失败的封面每 5 分钟才重试一次，避免无意义的请求风暴。
 const FAILURE_RETRY_MAX: Duration = Duration::from_secs(300);
-pub(in crate::app) const MAX_COVER_ENTRIES: usize = 1024;
-pub(in crate::app) const MAX_COVER_BYTES: usize = 64 * 1024 * 1024;
+pub(in crate::app) const MAX_COVER_ENTRIES: usize = 512;
+pub(in crate::app) const MAX_COVER_BYTES: usize = 32 * 1024 * 1024;
+const IDLE_COVER_ENTRIES: usize = 96;
+const IDLE_COVER_BYTES: usize = 8 * 1024 * 1024;
+const TRIM_AFTER: Duration = Duration::from_secs(30);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct CoverRequest {
@@ -81,6 +84,8 @@ pub(in crate::app) struct CoverCache {
     entries: HashMap<MediaKey, CoverEntry>,
     order: VecDeque<MediaKey>,
     image_bytes: usize,
+    // Only real cover activity rearms the one-shot trim, not playback ticks.
+    last_activity: Option<Instant>,
     pending: HashMap<MediaKey, PendingCover>,
     failed: HashMap<MediaKey, CoverFailure>,
     failed_order: VecDeque<MediaKey>,
@@ -110,6 +115,7 @@ impl CoverCache {
     pub(in crate::app) fn touch(&mut self, source: &SourceId, id: &str) {
         let key = MediaKey::new(source.clone(), id);
         if self.entries.contains_key(&key) {
+            self.last_activity = Some(Instant::now());
             self.order.retain(|existing| existing != &key);
             self.order.push_front(key);
         }
@@ -122,6 +128,10 @@ impl CoverCache {
 
     /// 可见分区：上一帧实际绘制的封面，本轮淘汰跳过。调用方每帧整体替换。
     pub(in crate::app) fn set_visible(&mut self, keys: HashSet<MediaKey>) {
+        if self.visible == keys {
+            return;
+        }
+        self.last_activity = Some(Instant::now());
         for key in &keys {
             if self.entries.contains_key(key) {
                 self.order.retain(|existing| existing != key);
@@ -194,20 +204,32 @@ impl CoverCache {
             .sum();
     }
 
-    fn evict_over_budget(&mut self, protected: &MediaKey) -> Vec<Arc<GpuiImage>> {
-        self.evict_to(MAX_COVER_ENTRIES, MAX_COVER_BYTES, protected)
+    pub(in crate::app) fn trim_if_idle(&mut self, now: Instant) -> Option<Vec<Arc<GpuiImage>>> {
+        if now.saturating_duration_since(self.last_activity?) < TRIM_AFTER {
+            return None;
+        }
+        self.last_activity = None;
+        Some(self.evict_to(IDLE_COVER_ENTRIES, IDLE_COVER_BYTES, None))
+    }
+
+    pub(in crate::app) fn protected_image_ids(&self) -> HashSet<u64> {
+        self.pinned
+            .iter()
+            .chain(&self.visible)
+            .filter_map(|key| self.entries.get(key)?.image.as_ref().map(|img| img.id()))
+            .collect()
     }
 
     fn evict_to(
         &mut self,
         max_entries: usize,
         max_bytes: usize,
-        protected: &MediaKey,
+        protected: Option<&MediaKey>,
     ) -> Vec<Arc<GpuiImage>> {
         let mut evicted = Vec::new();
         while self.entries.len() > max_entries || self.image_bytes > max_bytes {
             let Some(victim_pos) = self.order.iter().rposition(|key| {
-                key != protected
+                Some(key) != protected
                     && !self.pinned.contains(key)
                     && !self.visible.contains(key)
                     && self.entries.contains_key(key)
@@ -415,7 +437,8 @@ impl CoverCache {
             && !entry.palette_attempted;
         self.order.retain(|existing| existing != &request.key);
         self.order.push_front(request.key.clone());
-        let evicted = self.evict_over_budget(&request.key);
+        self.last_activity = Some(Instant::now());
+        let evicted = self.evict_to(MAX_COVER_ENTRIES, MAX_COVER_BYTES, Some(&request.key));
         Some(CoverUpdate {
             replaced,
             evicted,

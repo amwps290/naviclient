@@ -137,6 +137,10 @@ fn background_completion_reuses_textures_and_updates_for_display_scale(cx: &mut 
     let first = cache.borrow().entries[&key].image.clone().unwrap();
     assert_eq!(first.size(0).width.0, 16);
     visual.update(|window, cx| {
+        assert!(
+            !source.is_asset_cached(cx),
+            "static thumbnails must not populate the full-size asset cache"
+        );
         let (again, _) = CoverThumbnails::image(&cache, &source, 16, window, cx).unwrap();
         assert!(Arc::ptr_eq(&first, &again));
     });
@@ -223,4 +227,22 @@ fn entry_budget_bounds_small_thumbnails_independently_of_bytes() {
     assert!(cache.take_releases().is_empty());
     assert_eq!(cache.take_releases().len(), 1);
     assert_eq!(cache.entries.len(), CAPACITY);
+}
+
+#[test]
+fn inactive_cleanup_releases_only_old_invisible_thumbnails() {
+    let mut cache = CoverThumbnails::default();
+    let current = insert(&mut cache, 1, 64);
+    let next = insert(&mut cache, 2, 64);
+    let stale = insert(&mut cache, 3, 64);
+    cache.take_releases();
+    let visible = insert(&mut cache, 4, 64);
+    cache.clear_inactive(&HashSet::from([1, 2]));
+    assert_eq!(cache.drain_releases().len(), 1);
+    assert_eq!(cache.stats(), (3, 3 * 64 * 64 * 4));
+    assert!(cache.active.contains(&visible));
+    assert!(!cache.entries.contains_key(&stale));
+    for key in [current, next, visible] {
+        assert!(cache.entries.contains_key(&key));
+    }
 }

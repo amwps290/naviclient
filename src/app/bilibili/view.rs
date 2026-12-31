@@ -19,7 +19,16 @@ impl NavidromeApp {
         let height = width * 9.0 / 16.0;
         let shadows = cover_shadow(hovered, cx);
         if let Some(cover) = cover {
-            self.mark_cover_image_used(&cover);
+            if cover.format == GpuiImageFormat::Gif {
+                return img(self.native_cover(cover))
+                    .w(px(width))
+                    .h(px(height))
+                    .object_fit(ObjectFit::Cover)
+                    .flex_none()
+                    .rounded(px(radius))
+                    .shadow(shadows)
+                    .into_any_element();
+            }
             crate::app::covers::thumbnails::FilteredVideoCover {
                 source: cover,
                 cache: self.cover_thumbnails.clone(),

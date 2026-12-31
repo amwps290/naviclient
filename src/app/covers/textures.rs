@@ -2,36 +2,48 @@
 
 use crate::app::prelude::*;
 
-/// 单帧可见封面（网格 6 列 × 5 行 + 播放条 + 详情页大图）通常 30–40 张，
-/// 虚拟列表还有 overscan。原来 48 张的上限几乎刚好卡在可见数量上，
-/// 淘汰与重解码每帧互相触发，正是封面闪烁的直接原因。
-pub(in crate::app) const MAX_DECODED_COVERS: usize = 96;
+// Static artwork is filtered directly to the size of its slot. Keep a small
+// recent set only for native full-size images, never evicting the active scene.
+pub(in crate::app) const MAX_DECODED_COVERS: usize = 12;
 
 impl NavidromeApp {
-    pub(in crate::app) fn mark_cover_image_used(&self, image: &Arc<GpuiImage>) {
-        self.cover_textures.borrow_mut().mark_used(image);
+    pub(in crate::app) fn native_cover(&self, image: Arc<GpuiImage>) -> gpui_kit::ImageSource {
+        self.cover_textures.borrow_mut().native_source(image)
     }
 
     pub(in crate::app) fn queue_cover_asset_release(&self, image: Arc<GpuiImage>) {
-        self.cover_textures.borrow_mut().retire(image);
+        self.cover_thumbnails.borrow_mut().retire(image.id());
+        self.cover_textures.borrow_mut().retire_native(image);
     }
 
-    /// Only decoded textures are released; cached source bytes remain available
-    /// to decode again when the user scrolls back to an evicted cover.
-    pub(in crate::app) fn release_unused_cover_textures(
-        &mut self,
+    /// Called from the existing poll so even a hidden, non-rendering player
+    /// can release old artwork. Current, preloaded and visible covers survive.
+    pub(in crate::app) fn trim_idle_artwork(&mut self, window: &mut Window, cx: &mut App) {
+        let Some(removed) = self.state.covers.trim_if_idle(std::time::Instant::now()) else {
+            return;
+        };
+        let protected = self.state.covers.protected_image_ids();
+        for image in removed {
+            self.queue_cover_asset_release(image);
+        }
+        self.release_inactive_artwork(&protected, window, cx);
+    }
+
+    fn release_inactive_artwork(
+        &self,
+        protected: &HashSet<u64>,
         window: &mut Window,
-        cx: &mut Context<Self>,
+        cx: &mut App,
     ) {
-        let releases = self.cover_textures.borrow_mut().take_releases();
-        for image in releases {
-            self.cover_thumbnails.borrow_mut().retire(image.id());
-            if let Some(render_image) = image.clone().get_render_image(window, cx) {
-                if let Err(error) = window.drop_image(render_image) {
-                    log::warn!("failed to release cover texture: {error}");
-                }
+        let mut textures = self.cover_textures.borrow_mut();
+        textures.evict_all_except(protected);
+        textures.flush_releases(window, cx);
+        let mut thumbs = self.cover_thumbnails.borrow_mut();
+        thumbs.clear_inactive(protected);
+        for image in thumbs.drain_releases() {
+            if let Err(error) = window.drop_image(image) {
+                log::warn!("failed to release inactive cover thumbnail: {error}");
             }
-            image.remove_asset(cx);
         }
     }
 
@@ -55,6 +67,7 @@ impl NavidromeApp {
                 }
             }
         }
+        let (_, _, before_native_bytes) = self.cover_textures.borrow().stats();
         let (_, before_cover_bytes) = self.state.covers.stats();
         let (_, before_thumb_bytes) = self.cover_thumbnails.borrow().stats();
 
@@ -63,16 +76,7 @@ impl NavidromeApp {
         for image in removed {
             self.queue_cover_asset_release(image);
         }
-        self.cover_textures
-            .borrow_mut()
-            .evict_all_except(&protected_ids);
-        self.cover_thumbnails.borrow_mut().clear_inactive();
-        self.release_unused_cover_textures(window, cx);
-        for image in self.cover_thumbnails.borrow_mut().take_releases() {
-            if let Err(error) = window.drop_image(image) {
-                log::warn!("failed to release purged cover thumbnail: {error}");
-            }
-        }
+        self.release_inactive_artwork(&protected_ids, window, cx);
 
         let (_, after_cover_bytes) = self.state.covers.stats();
         let (_, after_thumb_bytes) = self.cover_thumbnails.borrow().stats();
@@ -80,6 +84,10 @@ impl NavidromeApp {
             .saturating_sub(after_cover_bytes)
             .saturating_add(before_thumb_bytes.saturating_sub(after_thumb_bytes))
             as u64;
-        (removed_count, freed)
+        let (_, _, after_native_bytes) = self.cover_textures.borrow().stats();
+        (
+            removed_count,
+            freed + before_native_bytes.saturating_sub(after_native_bytes),
+        )
     }
 }

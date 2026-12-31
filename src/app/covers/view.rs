@@ -47,7 +47,6 @@ impl NavidromeApp {
         radius: f32,
         shadows: Vec<gpui_kit::BoxShadow>,
     ) -> gpui_kit::AnyElement {
-        self.mark_cover_image_used(&cover);
         if cover.id() == self.default_cover.id() {
             let cache = self.default_cover_thumbnails.clone();
             return gpui_kit::canvas(
@@ -84,6 +83,16 @@ impl NavidromeApp {
             .shadow(shadows)
             .into_any_element();
         }
+        if cover.format == GpuiImageFormat::Gif {
+            return img(self.native_cover(cover))
+                .size(px(size))
+                .aspect_square()
+                .object_fit(ObjectFit::Cover)
+                .flex_none()
+                .rounded(px(radius))
+                .shadow(shadows)
+                .into_any_element();
+        }
         super::thumbnails::FilteredCover {
             source: cover,
             cache: self.cover_thumbnails.clone(),
@@ -115,7 +124,6 @@ impl NavidromeApp {
             self.vinyl_cover.phase()
         };
         let tonearm_engaged = motion.arm_degrees > 0.5;
-        self.mark_cover_image_used(&cover);
         let label_size = size * label_ratio;
         let label_offset = (size - label_size) * 0.5;
         let inner_cover_size = label_size - size * 0.018;

@@ -54,3 +54,13 @@ fn normalize_cover_bytes_downscales_oversized_images_and_preserves_small_ones() 
     let untouched = normalize_cover_bytes(small_bytes.clone());
     assert_eq!(untouched, small_bytes);
 }
+
+#[test]
+fn cache_does_not_retain_spare_network_buffer_capacity() {
+    let data = include_bytes!("../../../../assets/default-cover-64.png");
+    let mut network_buffer = Vec::with_capacity(1024 * 1024);
+    network_buffer.extend_from_slice(data);
+    let image = decode_cover(network_buffer, false).image.unwrap();
+    assert_eq!(image.bytes.as_slice(), data);
+    assert_eq!(image.bytes.capacity(), data.len());
+}

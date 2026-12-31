@@ -232,6 +232,7 @@ impl NavidromeApp {
     pub(in crate::app) fn mark_cover_visible(&self, source: &SourceId, id: &str) {
         self.cover_visible
             .borrow_mut()
+            .get_or_insert_default()
             .insert(crate::source::MediaKey::new(source.clone(), id));
     }
 

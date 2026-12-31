@@ -1,13 +1,41 @@
 //! Decoded cover retention and image handles waiting for paired texture/asset release.
 
+use std::cell::RefCell;
 use std::collections::{HashMap, VecDeque};
-use std::sync::Arc;
+use std::rc::Rc;
+use std::sync::{Arc, Weak};
 
-use gpui_kit::Image;
+use gpui_kit::{App, Image, ImageSource, RenderImage, Window};
+
+// Animated GIFs can consume many times the bytes of an equally sized PNG.
+// Both limits are soft while the corresponding images are on screen.
+const NATIVE_BYTES: u64 = 16 * 1024 * 1024;
+
+#[derive(Default)]
+struct NativeSlot {
+    decoded: Weak<RenderImage>,
+    bytes: u64,
+}
+
+impl NativeSlot {
+    fn record(&mut self, image: &Arc<RenderImage>) {
+        if self.decoded.as_ptr() == Arc::as_ptr(image) {
+            return;
+        }
+        self.decoded = Arc::downgrade(image);
+        self.bytes = (0..image.frame_count())
+            .filter_map(|i| image.as_bytes(i))
+            .map(|frame| frame.len() as u64)
+            .sum();
+    }
+}
 
 pub(in crate::app) struct CoverTextures {
     default_image_id: u64,
     capacity: usize,
+    // Weak references to assets GPUI actually rendered. get_render_image()
+    // starts a decode on cache miss, so neither stats nor eviction may use it.
+    native: HashMap<u64, Rc<RefCell<NativeSlot>>>,
     used: VecDeque<Arc<Image>>,
     evicted: HashMap<u64, Arc<Image>>,
     retired: HashMap<u64, Arc<Image>>,
@@ -23,6 +51,7 @@ impl CoverTextures {
         Self {
             default_image_id,
             capacity,
+            native: HashMap::new(),
             used: VecDeque::new(),
             evicted: HashMap::new(),
             retired: HashMap::new(),
@@ -30,12 +59,65 @@ impl CoverTextures {
         }
     }
 
-    pub(in crate::app) fn stats(&self) -> (usize, usize) {
-        (self.used.len(), self.capacity)
+    /// Only native GIFs and the animated detail header need full-size assets.
+    /// Static thumbnails have their own display-sized RenderImage cache.
+    pub(in crate::app) fn native_source(&mut self, image: Arc<Image>) -> ImageSource {
+        let id = image.id();
+        if id == self.default_image_id || self.retired.contains_key(&id) {
+            return image.into();
+        }
+        self.mark_used(&image);
+        let slot = self.native.entry(id).or_default().clone();
+        ImageSource::from(move |window: &mut Window, cx: &mut App| {
+            let rendered = image.clone().use_render_image(window, cx)?;
+            slot.borrow_mut().record(&rendered);
+            Some(Ok(rendered))
+        })
     }
 
-    pub(in crate::app) fn used_images(&self) -> impl Iterator<Item = &Arc<Image>> {
-        self.used.iter()
+    fn decoded_bytes(&self, id: u64) -> Option<u64> {
+        let slot = self.native.get(&id)?.borrow();
+        (slot.decoded.strong_count() != 0).then_some(slot.bytes)
+    }
+
+    pub(in crate::app) fn stats(&self) -> (usize, usize, u64) {
+        let mut count = 0;
+        let mut bytes = 0;
+        for size in self
+            .used
+            .iter()
+            .filter_map(|image| self.decoded_bytes(image.id()))
+        {
+            count += 1;
+            bytes += size;
+        }
+        (count, self.capacity, bytes)
+    }
+
+    /// Do not retain a compressed, never-rendered prefetch just to release it.
+    pub(in crate::app) fn retire_native(&mut self, image: Arc<Image>) {
+        if self.native.contains_key(&image.id()) {
+            self.retire(image);
+        }
+    }
+
+    pub(in crate::app) fn release(&mut self, window: &mut Window, cx: &mut App) {
+        self.finish_frame();
+        self.flush_releases(window, cx);
+    }
+
+    // A background trim isn't a new frame: keep the active set intact.
+    pub(in crate::app) fn flush_releases(&mut self, window: &mut Window, cx: &mut App) {
+        for image in self.drain_releases() {
+            if let Some(slot) = self.native.remove(&image.id()) {
+                if let Some(rendered) = slot.borrow().decoded.upgrade() {
+                    if let Err(error) = window.drop_image(rendered) {
+                        log::warn!("failed to release cover texture: {error}");
+                    }
+                }
+                image.remove_asset(cx);
+            }
+        }
     }
 
     pub(in crate::app) fn evict_all_except(
@@ -54,7 +136,7 @@ impl CoverTextures {
         self.used = kept;
     }
 
-    pub(in crate::app) fn mark_used(&mut self, image: &Arc<Image>) {
+    fn mark_used(&mut self, image: &Arc<Image>) {
         let id = image.id();
         // Stale views cannot revive a retired source before its release is applied.
         if id == self.default_image_id || self.retired.contains_key(&id) {
@@ -69,7 +151,7 @@ impl CoverTextures {
 
     /// Replaced source images must leave the retention budget immediately, while
     /// their handles stay alive until the window can release the decoded texture.
-    pub(in crate::app) fn retire(&mut self, image: Arc<Image>) {
+    fn retire(&mut self, image: Arc<Image>) {
         let id = image.id();
         if id == self.default_image_id {
             return;
@@ -92,25 +174,35 @@ impl CoverTextures {
         }
     }
 
-    /// Each image appears once per flush. Owning the handles avoids looking up
-    /// an evicted image in a source cache that may already have been replaced.
-    pub(in crate::app) fn take_releases(&mut self) -> Vec<Arc<Image>> {
+    #[cfg(test)]
+    pub(super) fn take_releases(&mut self) -> Vec<Arc<Image>> {
+        self.finish_frame();
+        self.drain_releases()
+    }
+
+    fn finish_frame(&mut self) {
         // 只淘汰上一帧没参与绘制的封面；仍在屏幕上的封面无论有多少都保留。
         // 这样可见封面集合大于 `capacity` 时也不会产生抖动。
+        let mut bytes = self.stats().2;
         let mut index = self.used.len();
         while index > 0 {
             index -= 1;
-            if self.used.len() <= self.capacity {
+            if self.used.len() <= self.capacity && bytes <= NATIVE_BYTES {
                 break;
             }
             let id = self.used[index].id();
             if self.active.contains(&id) {
                 continue;
             }
+            bytes -= self.decoded_bytes(id).unwrap_or_default();
             let image = self.used.remove(index).expect("valid retained image index");
             self.evicted.insert(id, image);
         }
         self.active.clear();
+    }
+
+    /// Keep handles alive until their window can release the atlas entries.
+    fn drain_releases(&mut self) -> Vec<Arc<Image>> {
         let mut releases = std::mem::take(&mut self.retired);
         releases.extend(std::mem::take(&mut self.evicted));
         releases.into_values().collect()

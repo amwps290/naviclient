@@ -227,13 +227,16 @@ impl NavidromeApp {
             .and_then(|id| self.browsing_cover_image(id))
             .cloned()
             .unwrap_or_else(|| self.default_cover.clone());
-        self.mark_cover_image_used(&cover_image);
 
         let animated_artwork = div()
             .flex_none()
             .overflow_hidden()
             .shadow(cover_shadow(false, cx))
-            .child(img(cover_image).size_full().object_fit(ObjectFit::Cover))
+            .child(
+                img(self.native_cover(cover_image))
+                    .size_full()
+                    .object_fit(ObjectFit::Cover),
+            )
             .with_spring(
                 SharedString::from(format!("hero-cover-{scope}")),
                 SpringAnimation::new(HERO_COLLAPSE_SPRING)

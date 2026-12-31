@@ -228,3 +228,27 @@ fn distinct_handles_with_identical_content_share_one_retention_slot_and_release(
     assert_eq!(textures.take_releases().len(), 1);
     assert!(textures.take_releases().is_empty());
 }
+
+#[test]
+fn animated_images_use_the_sum_of_their_frames_and_trim_only_when_inactive() {
+    let mut textures = textures(12);
+    let source = image();
+    let frames = (0..17)
+        .map(|_| image::Frame::new(image::RgbaImage::new(512, 512)))
+        .collect::<Vec<_>>();
+    let animation = Arc::new(RenderImage::new(frames));
+    drop(textures.native_source(source.clone()));
+    textures.native[&source.id()]
+        .borrow_mut()
+        .record(&animation);
+    assert_eq!(textures.stats(), (1, 12, 17 * 1024 * 1024));
+    assert!(textures.take_releases().is_empty());
+    assert_eq!(ids(&textures.take_releases()), HashSet::from([source.id()]));
+    assert_eq!(textures.stats(), (0, 12, 0));
+    drop(animation);
+    assert!(textures.native[&source.id()]
+        .borrow()
+        .decoded
+        .upgrade()
+        .is_none());
+}

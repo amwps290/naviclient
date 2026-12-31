@@ -9,8 +9,7 @@ use std::time::Instant;
 
 use anyhow::Context as _;
 use gpui_kit::{
-    img, App, Image, ImageFormat, ImageSource, IntoElement, ObjectFit, RenderImage, RenderOnce,
-    Task, Window,
+    img, App, Image, ImageSource, IntoElement, ObjectFit, RenderImage, RenderOnce, Task, Window,
 };
 use image::{
     imageops, imageops::FilterType, DynamicImage, Frame, ImageBuffer, ImageDecoder, ImageReader,
@@ -20,7 +19,7 @@ use image::{
 use crate::app::prelude::*;
 
 const CAPACITY: usize = 160;
-const BYTE_BUDGET: usize = 24 * 1024 * 1024;
+const BYTE_BUDGET: usize = 16 * 1024 * 1024;
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 struct Key {
@@ -50,11 +49,11 @@ impl CoverThumbnails {
         (self.entries.len(), self.bytes)
     }
 
-    pub(in crate::app) fn clear_inactive(&mut self) {
+    pub(in crate::app) fn clear_inactive(&mut self, protected: &HashSet<u64>) {
         let stale: Vec<_> = self
             .recent
             .iter()
-            .filter(|key| !self.active.contains(key))
+            .filter(|key| !self.active.contains(key) && !protected.contains(&key.source))
             .copied()
             .collect();
         for key in stale {
@@ -95,10 +94,6 @@ impl CoverThumbnails {
                 cache.recent.push_front(key);
                 return image.map(|img| (img, fresh));
             }
-        }
-        // Retain GPUI's native animated-image path for GIF artwork.
-        if source.format == ImageFormat::Gif {
-            return None;
         }
         // Decode & filter directly from the compressed cover bytes on a background thread
         // without populating GPUI's global AssetCache or uploading the full-size source to the GPU atlas.
@@ -186,6 +181,10 @@ impl CoverThumbnails {
             self.remove(key);
         }
         self.active.clear();
+        self.drain_releases()
+    }
+
+    pub(in crate::app) fn drain_releases(&mut self) -> Vec<Arc<RenderImage>> {
         std::mem::take(&mut self.releases)
     }
 }
@@ -291,16 +290,6 @@ impl RenderOnce for FilteredCover {
             }
             return cover.into_any_element();
         }
-        if self.source.format == ImageFormat::Gif {
-            return img(self.source)
-                .size(px(self.size))
-                .aspect_square()
-                .object_fit(ObjectFit::Cover)
-                .flex_none()
-                .rounded(px(self.radius))
-                .shadow(self.shadows)
-                .into_any_element();
-        }
         // While the filtered thumbnail is decoding in the background, paint a lightweight
         // placeholder instead of uploading the full-resolution source into GPUI's GPU atlas.
         div()
@@ -391,16 +380,6 @@ impl RenderOnce for FilteredVideoCover {
                     .into_any_element();
             }
             return cover.into_any_element();
-        }
-        if self.source.format == ImageFormat::Gif {
-            return img(self.source)
-                .w(px(self.width))
-                .h(px(self.width * 9.0 / 16.0))
-                .object_fit(ObjectFit::Cover)
-                .flex_none()
-                .rounded(px(self.radius))
-                .shadow(self.shadows)
-                .into_any_element();
         }
         div()
             .w(px(self.width))

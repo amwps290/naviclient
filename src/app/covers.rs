@@ -9,3 +9,6 @@ pub(in crate::app) mod textures;
 pub(in crate::app) mod thumbnails;
 pub(in crate::app) mod turntable;
 pub(in crate::app) mod view;
+
+#[cfg(test)]
+mod memory_tests;

@@ -46,7 +46,6 @@ impl NavidromeApp {
             .and_then(|song| self.song_cover_image(song))
             .cloned()
             .unwrap_or_else(|| self.default_cover.clone());
-        self.mark_cover_image_used(&cover);
         let tint = cover_tint(
             TintSurface::MiniPlayer,
             self.now_playing_cover_palette(),

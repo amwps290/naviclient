@@ -390,9 +390,13 @@ JavaScript runtime.
   The stylus follows playback progress from the outer to the inner groove,
   with smooth seeking and pause/resume motion. Exchanges finish immediately
   when the page is hidden, settings open or the mini player is active.
-- Cover loading keeps at most four downloads/decodes in flight, requests 384px
-  artwork, and explicitly evicts decoded GPUI textures with a 96-item LRU to
-  bound the largest cover-related GPU/system-memory allocation.
+- Cover loading keeps at most four source downloads/decodes in flight and
+  requests 384px artwork. The in-memory source cache targets 32 MiB / 512
+  entries while browsing and trims to 8 MiB / 96 entries after 30 seconds
+  without artwork activity. Visible, playing and preloaded covers are protected.
+  **Settings → Logs → Memory usage** reports already decoded images without
+  decoding artwork just to measure it. **Release image memory** remains
+  available for manual cleanup. No audio or offline files are deleted.
 - Mini-player mode that shrinks the main window into a compact, always-on-top
   capsule (256x58) with a rotating circular cover on the left, song title,
   artist and elapsed time in the center, and inline prev/play/next controls on
@@ -648,8 +652,16 @@ Downloaded static covers also receive Lanczos filtering at their display's
 device-pixel size. This keeps text and fine patterns smooth when large Bilibili
 artwork is reduced into library cards or player thumbnails. Filtering runs in
 the background, preserves the center crop, and retains original source bytes
-for larger views. Filtered textures are reused by image and size, with a 32 MiB
-cache budget; currently visible textures remain alive until a later scene.
+for larger views. Filtered textures are reused by image and size with a 16 MiB
+budget. Native full-size textures for detail headers and GIFs have a separate
+12-image / 16 MiB budget that counts all animation frames. These are soft
+cache budgets, not process limits: the active scene can exceed them to avoid
+repeatedly decoding visible images. Inactive textures are released on idle.
+
+To measure the cover cache in an isolated GPUI test process (no server or audio
+hardware), run `cargo test -j 5 cover_residency_probe -- --ignored --nocapture --test-threads=1`.
+The probe loads 512 distinct 512px PNG fixtures, samples the cache counters,
+then simulates the idle timeout. Its RSS is not the full desktop player's RSS.
 
 Audio implementation modules import dependencies explicitly from their owning
 modules rather than relying on parent wildcard imports. Decoder buffer sizes,

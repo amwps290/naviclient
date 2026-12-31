@@ -299,7 +299,7 @@ fn lru_eviction_respects_entry_and_byte_budgets_and_protects_touched_entries() {
     // Touch "a" so "b" becomes least recently used.
     cache.touch(&src, "a");
     let protected = MediaKey::new(src.clone(), "c");
-    let evicted = cache.evict_to(2, 1000, &protected);
+    let evicted = cache.evict_to(2, 1000, Some(&protected));
     assert_eq!(evicted.len(), 1);
     assert!(cache.image(&src, "b").is_none());
     assert!(cache.image(&src, "a").is_some());
@@ -307,7 +307,7 @@ fn lru_eviction_respects_entry_and_byte_budgets_and_protects_touched_entries() {
     assert_eq!(cache.stats(), (2, 200));
 
     // Byte budget eviction keeps only protected entry when budget is tighter.
-    let evicted = cache.evict_to(10, 150, &protected);
+    let evicted = cache.evict_to(10, 150, Some(&protected));
     assert_eq!(evicted.len(), 1);
     assert!(cache.image(&src, "a").is_none());
     assert!(cache.image(&src, "c").is_some());
@@ -467,7 +467,7 @@ fn pinned_and_visible_covers_are_never_evicted() {
 
     // 预算压到 1 条：仍只能淘汰既不在常驻区也不在可见区的那一张。
     let protected = MediaKey::new(src.clone(), "playing");
-    let evicted = cache.evict_to(1, usize::MAX, &protected);
+    let evicted = cache.evict_to(1, usize::MAX, Some(&protected));
     assert_eq!(evicted.len(), 1);
     assert!(cache.image(&src, "playing").is_some());
     assert!(cache.image(&src, "on-screen").is_some());
@@ -489,7 +489,7 @@ fn visible_set_is_replaced_each_frame_and_stale_keys_stop_protecting() {
     // 下一帧只画了 b：a 不再受保护，可被淘汰。
     cache.set_visible(HashSet::from([MediaKey::new(src.clone(), "b")]));
     let protected = MediaKey::new(src.clone(), "b");
-    let evicted = cache.evict_to(1, usize::MAX, &protected);
+    let evicted = cache.evict_to(1, usize::MAX, Some(&protected));
     assert_eq!(evicted.len(), 1);
     assert!(cache.image(&src, "a").is_none());
     assert!(cache.image(&src, "b").is_some());
@@ -507,4 +507,76 @@ fn visible_protection_survives_retaining_sources_of_another_server() {
     cache.retain_sources(&HashSet::from([src.clone()]));
     assert!(cache.visible.is_empty());
     assert!(cache.image(&other, "x").is_none());
+}
+
+#[test]
+fn idle_trimming_is_one_shot_and_protects_visible_playing_and_preloaded_art() {
+    let mut cache = CoverCache::default();
+    let src = source();
+    let mut requests = LibraryRequests::default();
+    let key = |i: usize| MediaKey::new(src.clone(), i.to_string());
+    for i in 0..IDLE_COVER_ENTRIES + 24 {
+        let request = cache
+            .begin(&src, &i.to_string(), false, &mut requests)
+            .unwrap();
+        let image = GpuiImage::from_bytes(ImageFormat::Png, vec![i as u8; 256]);
+        cache.complete(&request, Ok(decoded(Some(Arc::new(image)), None)));
+    }
+    cache.set_pinned(HashSet::from([key(0), key(1)]));
+    cache.set_visible(HashSet::from([key(2)]));
+    let last = cache.last_activity.unwrap();
+    assert!(cache
+        .trim_if_idle(last + TRIM_AFTER - Duration::from_millis(1))
+        .is_none());
+    cache.set_visible(HashSet::from([key(2)]));
+    let released = cache.trim_if_idle(last + TRIM_AFTER).unwrap();
+    assert_eq!(released.len(), 24);
+    assert_eq!(
+        cache.stats(),
+        (IDLE_COVER_ENTRIES, IDLE_COVER_ENTRIES * 256)
+    );
+    assert_eq!(cache.protected_image_ids().len(), 3);
+    assert!(cache.trim_if_idle(last + TRIM_AFTER * 4).is_none());
+    // Scrolling back to a cold key can request its disk-cached copy immediately.
+    let reload = cache.begin(&src, "3", false, &mut requests).unwrap();
+    cache.complete(&reload, Ok(decoded(Some(released[0].clone()), None)));
+    assert!(cache.image(&src, "3").is_some());
+    assert!(cache.trim_if_idle(Instant::now()).is_none());
+    assert_eq!(
+        cache
+            .trim_if_idle(Instant::now() + TRIM_AFTER)
+            .unwrap()
+            .len(),
+        1
+    );
+}
+
+#[test]
+fn visible_art_can_exceed_the_idle_byte_budget_until_the_view_changes() {
+    let mut cache = CoverCache::default();
+    let src = source();
+    let mut requests = LibraryRequests::default();
+    let bytes = IDLE_COVER_BYTES / 2 + 1;
+    for (name, tag) in [("first", 1), ("second", 2)] {
+        let req = cache.begin(&src, name, false, &mut requests).unwrap();
+        let image = Arc::new(GpuiImage::from_bytes(ImageFormat::Png, vec![tag; bytes]));
+        cache.complete(&req, Ok(decoded(Some(image), None)));
+    }
+    let first = MediaKey::new(src.clone(), "first");
+    let second = MediaKey::new(src.clone(), "second");
+    cache.set_visible(HashSet::from([first, second.clone()]));
+    assert!(cache
+        .trim_if_idle(Instant::now() + TRIM_AFTER)
+        .unwrap()
+        .is_empty());
+    cache.set_visible(HashSet::from([second]));
+    assert_eq!(
+        cache
+            .trim_if_idle(Instant::now() + TRIM_AFTER)
+            .unwrap()
+            .len(),
+        1
+    );
+    assert!(cache.image(&src, "second").is_some());
+    assert_eq!(cache.stats(), (1, bytes));
 }

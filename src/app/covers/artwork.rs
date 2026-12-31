@@ -84,7 +84,10 @@ pub(in crate::app) fn cover_request_needed(
 /// 在后台线程解码封面：按需提取调色板、对超大原图降采样并构造 GPUI 图片对象，避免阻塞 UI 线程。
 pub(in crate::app) fn decode_cover(bytes: Vec<u8>, want_palette: bool) -> DecodedCover {
     let decode_start = std::time::Instant::now();
-    let bytes = normalize_cover_bytes(bytes);
+    let mut bytes = normalize_cover_bytes(bytes);
+    // HTTP and encoder buffers can have substantially more capacity than
+    // their payload. Compact them on the loader, before caching the handle.
+    bytes.shrink_to_fit();
     let palette = if want_palette {
         extract_cover_palette(&bytes)
     } else {

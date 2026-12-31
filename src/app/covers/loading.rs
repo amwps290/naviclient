@@ -46,10 +46,7 @@ impl NavidromeApp {
         if retry_now {
             self.state.covers.forget_failure(api.id(), id);
         }
-        if let Some(image) = self.state.covers.image(api.id(), id).cloned() {
-            self.state.covers.touch(api.id(), id);
-            self.mark_cover_image_used(&image);
-        }
+        self.state.covers.touch(api.id(), id);
         if !self.state.covers.request_needed(api.id(), id, want_palette) {
             return;
         }
@@ -117,15 +114,12 @@ impl NavidromeApp {
         let Some(update) = self.state.covers.complete(&request, result) else {
             return;
         };
-        // Free the replaced and LRU-evicted image slots before touching the successor.
+        // A prefetch only populates compressed bytes, never native textures.
         if let Some(previous) = update.replaced {
             self.queue_cover_asset_release(previous);
         }
         for evicted in update.evicted {
             self.queue_cover_asset_release(evicted);
-        }
-        if let Some(image) = self.state.covers.image(request.source(), request.id()) {
-            self.mark_cover_image_used(image);
         }
         if update.follow_up_palette {
             let api = self.source_by_id(request.source()).cloned();
@@ -180,25 +174,30 @@ impl NavidromeApp {
     /// 之前只有 LRU + 一个整体上限，浏览大歌单会把播放条和歌词页的封面
     /// 一起挤掉；而这两处是用户一直在看的，重新加载又必然慢一步。
     pub(in crate::app) fn sync_cover_partitions(&mut self) {
-        let pinned: HashSet<crate::source::MediaKey> = self
-            .state
-            .now_playing
-            .as_ref()
-            .and_then(|song| {
-                let cover_id = song.cover_art.as_deref()?;
-                Some(
-                    self.song_cover_sources(song)
-                        .map(|source| crate::source::MediaKey::new(source.clone(), cover_id))
-                        .collect::<Vec<_>>(),
-                )
+        // Respect the actual reservation when shuffling. Never choose a new
+        // random track just to protect its artwork.
+        let next = self
+            .preload
+            .reserved_index(&self.state.queue)
+            .or_else(|| {
+                if self.state.playback_modes.shuffle {
+                    return None;
+                }
+                self.next_queue_index(true)
             })
-            .unwrap_or_default()
-            .into_iter()
-            .collect();
+            .and_then(|index| self.state.queue.song(index));
+        let mut pinned = HashSet::new();
+        for song in self.state.now_playing.iter().chain(next) {
+            if let Some(id) = song.cover_art.as_deref() {
+                pinned.extend(
+                    self.song_cover_sources(song)
+                        .map(|source| crate::source::MediaKey::new(source.clone(), id)),
+                );
+            }
+        }
         self.state.covers.set_pinned(pinned);
 
-        let visible: HashSet<_> = self.cover_visible.borrow_mut().drain().collect();
-        if !visible.is_empty() {
+        if let Some(visible) = self.cover_visible.get_mut().take() {
             self.state.covers.set_visible(visible);
         }
     }
