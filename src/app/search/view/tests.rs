@@ -69,3 +69,31 @@ fn long_error_keeps_retry_visible_and_retry_preserves_the_unsent_draft(cx: &mut 
     assert!(cx.debug_bounds("search-loading-query").is_none());
     assert!(cx.debug_bounds("search-result-query").is_some());
 }
+
+#[test]
+fn recovery_distinguishes_empty_categories_from_empty_results_and_pending_queries() {
+    let mut search = SearchState::default();
+    let mut requests = LibraryRequests::default();
+    assert_eq!(empty_search_action(&search), None);
+    let first = search.begin("a", &mut requests);
+    search.complete(
+        first,
+        Ok(SearchResults {
+            songs: vec![Song::default()],
+            ..Default::default()
+        }),
+    );
+    assert_eq!(empty_search_action(&search), None);
+    search.set_filter(SearchFilter::Albums);
+    assert_eq!(empty_search_action(&search), Some(EmptySearchAction::All));
+    let next = search.begin("b", &mut requests);
+    assert_eq!(empty_search_action(&search), None);
+    search.complete(next, Err("network".into()));
+    assert_eq!(empty_search_action(&search), None);
+    let empty = search.begin("c", &mut requests);
+    search.complete(empty, Ok(SearchResults::default()));
+    for filter in SearchFilter::ALL {
+        search.set_filter(filter);
+        assert_eq!(empty_search_action(&search), Some(EmptySearchAction::Edit));
+    }
+}

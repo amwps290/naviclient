@@ -45,6 +45,10 @@ impl HomeAlbums {
         self.sections[section as usize].load.loading()
     }
 
+    pub(in crate::app) fn failed(&self, section: HomeAlbumSection) -> bool {
+        self.sections[section as usize].load.error().is_some()
+    }
+
     pub(in crate::app) fn begin(
         &mut self,
         section: HomeAlbumSection,
@@ -72,6 +76,9 @@ impl HomeAlbums {
 
 impl NavidromeApp {
     pub(in crate::app) fn load_home_albums(&mut self, section: HomeAlbumSection) {
+        if self.offline_mode_active() {
+            return;
+        }
         let Some(api) = self.api.clone() else { return };
         let request = self
             .state

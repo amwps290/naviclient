@@ -48,16 +48,29 @@ impl FolderBrowser {
         self.loaded_once
     }
 
+    // Only a refresh of the same directory may keep its playable rows. Do not
+    // leave a parent's listing beneath a new breadcrumb on load failure.
+    pub(in crate::app) fn invalidate_listing(&mut self) {
+        self.listing = FolderListing::default();
+        self.load = LibraryLoad::default();
+        self.loaded_once = false;
+    }
+
     pub(in crate::app) fn open_root(&mut self) {
+        if !self.crumbs.is_empty() {
+            self.invalidate_listing();
+        }
         self.crumbs.clear();
     }
 
     pub(in crate::app) fn push_folder(&mut self, id: String, name: String) {
+        self.invalidate_listing();
         self.crumbs.push(FolderCrumb { id, name });
     }
 
     pub(in crate::app) fn jump_to_crumb(&mut self, index: usize) {
-        if index < self.crumbs.len() {
+        if index < self.crumbs.len().saturating_sub(1) {
+            self.invalidate_listing();
             self.crumbs.truncate(index + 1);
         }
     }
@@ -269,16 +282,40 @@ impl NavidromeApp {
             .child(header)
             .child(breadcrumb_bar);
 
-        if error.is_some() {
-            content = content.child(self.render_retry_row("retry-folder", cx, |this, cx| {
-                this.load_current_folder();
-                cx.notify();
-            }));
+        let empty = folders.is_empty() && songs.is_empty();
+        let state = PageState::new(empty, loading, error.is_some());
+        if empty {
+            return content
+                .child(self.collection_body(
+                    state,
+                    "retry-folder",
+                    Self::load_current_folder,
+                    cx,
+                    || {
+                        if loading {
+                            self.render_list_skeleton(6, cx)
+                        } else {
+                            empty_state(
+                                AppIcon::Folder,
+                                t!("This folder is empty."),
+                                Some(
+                                    t!("Refresh your library or check the active music source.")
+                                        .into(),
+                                ),
+                                cx,
+                            )
+                        }
+                    },
+                ))
+                .into_any_element();
         }
-
-        if loading && folders.is_empty() && songs.is_empty() {
-            content = content.child(self.render_list_skeleton(6, cx));
-            return content.into_any_element();
+        if state == PageState::RefreshFailed {
+            content = content.child(self.page_failure(
+                state,
+                "retry-folder",
+                Self::load_current_folder,
+                cx,
+            ));
         }
 
         if !folders.is_empty() {
@@ -369,28 +406,35 @@ impl NavidromeApp {
                 section_title(t!("Songs"), cx).into_any_element(),
                 self.render_song_list(SongScope::Folder, cx),
             ));
-        } else if folders.is_empty() && !loading {
-            content = content.child(
-                v_flex()
-                    .w_full()
-                    .min_h(px(180.0))
-                    .items_center()
-                    .justify_center()
-                    .gap_2()
-                    .child(
-                        Icon::new(AppIcon::Folder)
-                            .with_size(px(30.0))
-                            .text_color(p.text_muted.opacity(0.6)),
-                    )
-                    .child(
-                        div()
-                            .text_sm()
-                            .text_color(p.text_secondary)
-                            .child(t!("This folder is empty.")),
-                    ),
-            );
         }
 
         content.into_any_element()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn failed_refresh_keeps_tracks_but_a_different_directory_never_inherits_them() {
+        let mut browser = FolderBrowser::default();
+        let mut requests = LibraryRequests::default();
+        let first = browser.begin(&mut requests);
+        let listing = || FolderListing {
+            songs: vec![Song::default()],
+            ..Default::default()
+        };
+        browser.complete(first, Ok(listing()));
+        let refresh = browser.begin(&mut requests);
+        browser.complete(refresh, Err("failed".into()));
+        assert_eq!(browser.songs().len(), 1);
+        let old = browser.begin(&mut requests);
+        browser.push_folder("next".into(), "Next".into());
+        assert!(browser.complete(old, Ok(listing())).is_none());
+        let request = browser.begin(&mut requests);
+        browser.complete(request, Err("failed".into()));
+        assert!(browser.songs().is_empty());
+        assert!(!browser.loaded_once());
+        assert_eq!(browser.current_id(), "next");
     }
 }

@@ -46,6 +46,10 @@ impl SearchState {
         self.results.as_ref().map(|(_, results)| results)
     }
 
+    pub(in crate::app) fn result_query(&self) -> Option<&str> {
+        self.results.as_ref().map(|(query, _)| query.as_str())
+    }
+
     pub(super) fn loading_query(&self) -> Option<&str> {
         self.submitted
             .as_ref()
@@ -66,7 +70,7 @@ impl SearchState {
 
     /// A failed refresh needs the old label even if both queries were identical.
     pub(super) fn result_label(&self, draft: &str) -> Option<&str> {
-        let (query, _) = self.results.as_ref()?;
+        let query = self.result_query()?;
         (self.loading() || self.failure().is_some() || query != draft.trim()).then_some(query)
     }
 

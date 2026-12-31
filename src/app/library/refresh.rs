@@ -47,6 +47,8 @@ impl NavidromeApp {
         if self.state.albums_sort == sort {
             return;
         }
+        // A different ordering is not a refresh of the same projection.
+        self.state.albums.reset();
         self.state.albums_sort = sort;
         self.config.albums_sort = sort;
         if let Err(error) = config::save(&self.config) {
@@ -69,8 +71,7 @@ impl NavidromeApp {
             return;
         }
         match self.state.view {
-            View::Albums => self.load_more_albums(),
-            View::GenreDetail => self.load_more_genre_albums(),
+            View::Albums | View::GenreDetail => self.maybe_append_album_page(),
             View::Artists => self.state.artists.show_more(),
             View::Playlists if self.browsing_bilibili() => self.state.bilibili.show_more_folders(),
             View::Playlists => self.state.playlists.show_more(),

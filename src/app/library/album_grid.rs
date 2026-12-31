@@ -150,10 +150,11 @@ impl NavidromeApp {
             if !near_bottom {
                 return;
             }
-            match source {
-                AlbumGridSource::Albums => this.load_more_albums(),
-                AlbumGridSource::GenreDetail => this.load_more_genre_albums(),
-                _ => {}
+            if matches!(
+                source,
+                AlbumGridSource::Albums | AlbumGridSource::GenreDetail
+            ) {
+                this.maybe_append_album_page();
             }
         }))
         .h(height);

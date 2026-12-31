@@ -47,6 +47,13 @@ JavaScript runtime.
   counts (e.g. a lost reply or interrupted submission) are never retried
   automatically: **Resend one** can double-count a play. If a local save fails,
   keep the app open and retry saving before exiting.
+- Offline Home shows downloaded albums rather than presenting the same music
+  as listening history and recommendations. Empty offline sections explain
+  whether the source has any downloads and offer **Go online**. Album, artist
+  and playlist playback from library cards uses downloaded tracks in offline
+  mode. Server playlist edits are blocked: downloaded tracks may be only a
+  subset of the original playlist. Switching modes clears the search snapshot
+  without automatically submitting the draft to a server.
 - Home, artists, albums, playlists, and search views. Filtering search results to
   artists or albums clears the hidden song selection. List shortcuts such as
   `Enter` and `Ctrl+A` only target visible songs or the open queue drawer.
@@ -225,13 +232,16 @@ JavaScript runtime.
   counts (Subsonic `getGenres`), and each genre page shows its albums with the
   same incremental paging as the Albums page (`getAlbumList2 type=byGenre`)
 - Search results can be filtered to All, Artists, Albums, or Songs with a
-  segmented control; empty filtered categories show an explicit hint
+  segmented control. **Show all results** removes a filter with no matches;
+  **Edit search** focuses the input when all categories are empty.
 - Multi-disc albums list their tracks in (disc, track) order, with missing
   numbers sorted last instead of breaking the order
-- Per-view refresh buttons on Home, Favorites, Artists, Albums, Genres, and
-  Search reload only that view's data instead of the whole library; a failed
-  album page (Albums or a genre page) shows an inline "try again" row, empty
-  search results and empty genres get explicit empty states
+- Library views distinguish an initial load, an empty response and a failed
+  request. Failed refreshes keep the previous collection visible with a
+  **Retry** button. A failed album page waits for an explicit retry at the
+  same offset. Changing directories never shows the previous folder's tracks
+  under a new breadcrumb. Without an active source, open **Music sources**
+  directly from the library.
 - A listening-first Home surface: the current track (or latest recent album)
   becomes a cover-colored Continue Listening feature, while recent, frequent,
   newest, and random albums are limited to short previews with Random collapsed
@@ -665,7 +675,7 @@ acquire/release ordering for completion and relaxed ordering for byte progress.
 - `src/app/player/progress.rs` - playback progress, buffering feedback and playback retry
 - `src/app/player/fullscreen/` - Vinyl Salon layout, lyrics and controls, native fullscreen intent/restore state, idle fading and real waveform painting, sharing the existing playback engine
 - `src/app/sound/volume_view.rs` and `src/app/sound/volume.rs` - volume panel rendering and shared wheel-volume dispatch for the player bar and mini player
-- `src/app/widgets/page_controls.rs` and `src/app/widgets/skeleton.rs` - shared page controls and loading placeholders
+- `src/app/widgets/page_controls.rs`, `src/app/widgets/page_state.rs`, `src/app/widgets/empty_state.rs` and `src/app/widgets/skeleton.rs` - page controls, loading placeholders, empty panels, offline guidance and retry banners
 - `src/app/library/browse_view.rs` - library browse pages, local sort menus and genre grids
 - `src/app/library/album_grid.rs` and `src/app/library/artist_grid.rs` - reusable library artwork cards
 - `src/app/widgets/metadata_links.rs` and `src/app/library/navigation.rs` - artist and album links sharing small navigation projections with song menus

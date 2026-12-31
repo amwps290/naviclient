@@ -88,10 +88,7 @@ impl ArtistDetails {
                 self.top_songs = songs;
                 Ok(&self.top_songs)
             }
-            Err(error) => {
-                self.top_songs.clear();
-                Err(error)
-            }
+            Err(error) => Err(error),
         })
     }
 }
@@ -235,9 +232,9 @@ impl NavidromeApp {
                 .take(12)
                 .collect()
         });
-        self.state
-            .clear_song_selection_for_scope(SongScope::ArtistTop);
         if let Some(covers) = covers {
+            self.state
+                .clear_song_selection_for_scope(SongScope::ArtistTop);
             self.preload_covers(covers);
         }
     }

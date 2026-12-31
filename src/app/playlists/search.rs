@@ -16,52 +16,107 @@ pub(in crate::app) async fn load_indexed_playlist(
     updates: tokio::sync::mpsc::Sender<PlaylistUpdate>,
     tx: Sender<Msg>,
 ) {
-    let (provider_tx, mut provider_rx) = playlist_update_channel();
-    let cancel = Cancellation::default();
-    let _guard = CancelOnDrop(cancel.clone());
-    let forward = async move {
-        let mut index = PlaylistSearchIndex::default();
-        while let Some(update) = provider_rx.recv().await {
-            let update = match update {
-                PlaylistUpdate::Batch { songs, progress } => {
-                    let cancellation = cancel.clone();
-                    let built = tokio::task::spawn_blocking(move || {
-                        index.append(&songs, &cancellation).map(|()| (index, songs))
-                    })
-                    .await;
-                    match built {
-                        Ok(Some((built_index, songs))) => {
-                            index = built_index;
-                            PlaylistUpdate::Batch { songs, progress }
-                        }
-                        Ok(None) => return,
-                        Err(_) => {
-                            let _ = updates
-                                .send(PlaylistUpdate::Failed(PlaylistLoadError::interrupted()))
-                                .await;
-                            return;
-                        }
-                    }
-                }
-                PlaylistUpdate::Complete(progress) => {
-                    // Publish before Complete: stream completion may abort this
-                    // task. UI accepts the index on either side of completion.
-                    let _ = tx.send(Msg::PlaylistIndexed {
-                        request,
-                        index: Arc::new(index),
-                    });
-                    let _ = updates.send(PlaylistUpdate::Complete(progress)).await;
-                    return;
-                }
-                update => update,
-            };
-            let failed = matches!(update, PlaylistUpdate::Failed(_));
-            if updates.send(update).await.is_err() || failed {
+    let (provider_tx, provider_rx) = playlist_update_channel();
+    tokio::join!(
+        api.load_playlist(&playlist_id, provider_tx),
+        forward_indexed_playlist(provider_rx, request, updates, tx)
+    );
+}
+
+/// The same ordered, bounded protocol as a network playlist. An empty download
+/// completes without a batch, and the index is ready when Complete is applied.
+pub(super) async fn load_offline_playlist(
+    playlist: Playlist,
+    songs: Vec<Song>,
+    request: LibraryRequest,
+    updates: tokio::sync::mpsc::Sender<PlaylistUpdate>,
+    tx: Sender<Msg>,
+) {
+    use crate::playlist::loading::{PlaylistProgress, PLAYLIST_BATCH_SIZE};
+    let (provider_tx, provider_rx) = playlist_update_channel();
+    let produce = async move {
+        if provider_tx
+            .send(PlaylistUpdate::Metadata(playlist))
+            .await
+            .is_err()
+        {
+            return;
+        }
+        let mut progress = PlaylistProgress {
+            pages: 1,
+            ..Default::default()
+        };
+        let mut tracks = songs.into_iter();
+        while !tracks.as_slice().is_empty() {
+            let songs = tracks
+                .by_ref()
+                .take(PLAYLIST_BATCH_SIZE)
+                .collect::<Vec<_>>();
+            progress.songs += songs.len();
+            if provider_tx
+                .send(PlaylistUpdate::Batch { songs, progress })
+                .await
+                .is_err()
+            {
                 return;
             }
         }
+        let _ = provider_tx.send(PlaylistUpdate::Complete(progress)).await;
     };
-    tokio::join!(api.load_playlist(&playlist_id, provider_tx), forward);
+    tokio::join!(
+        produce,
+        forward_indexed_playlist(provider_rx, request, updates, tx)
+    );
+}
+
+async fn forward_indexed_playlist(
+    mut provider_rx: tokio::sync::mpsc::Receiver<PlaylistUpdate>,
+    request: LibraryRequest,
+    updates: tokio::sync::mpsc::Sender<PlaylistUpdate>,
+    tx: Sender<Msg>,
+) {
+    let cancel = Cancellation::default();
+    let _guard = CancelOnDrop(cancel.clone());
+    let mut index = PlaylistSearchIndex::default();
+    while let Some(update) = provider_rx.recv().await {
+        let update = match update {
+            PlaylistUpdate::Batch { songs, progress } => {
+                let cancellation = cancel.clone();
+                let built = tokio::task::spawn_blocking(move || {
+                    index.append(&songs, &cancellation).map(|()| (index, songs))
+                })
+                .await;
+                match built {
+                    Ok(Some((built_index, songs))) => {
+                        index = built_index;
+                        PlaylistUpdate::Batch { songs, progress }
+                    }
+                    Ok(None) => return,
+                    Err(_) => {
+                        let _ = updates
+                            .send(PlaylistUpdate::Failed(PlaylistLoadError::interrupted()))
+                            .await;
+                        return;
+                    }
+                }
+            }
+            PlaylistUpdate::Complete(progress) => {
+                // Publish before Complete: stream completion may abort this
+                // task. UI accepts the index on either side of completion.
+                let _ = tx.send(Msg::PlaylistIndexed {
+                    request,
+                    index: Arc::new(index),
+                });
+                let _ = updates.send(PlaylistUpdate::Complete(progress)).await;
+                return;
+            }
+            update => update,
+        };
+        let failed = matches!(update, PlaylistUpdate::Failed(_));
+        if updates.send(update).await.is_err() || failed {
+            return;
+        }
+    }
 }
 
 impl AppState {

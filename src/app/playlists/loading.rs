@@ -11,6 +11,10 @@ impl NavidromeApp {
     pub(in crate::app) fn load_playlists(&mut self) {
         let Some(api) = self.api.clone() else { return };
         let request = self.state.playlists.begin_list(&mut self.library_requests);
+        if self.offline_mode_active() {
+            self.finish_playlists(request, Ok(self.offline_store.playlists(api.id())));
+            return;
+        }
         let tx = self.tx.clone();
         let task = self.runtime.spawn(async move {
             let result = api.playlists().await.map_err(error_message);
@@ -102,43 +106,21 @@ impl NavidromeApp {
         };
         let source = api.id().clone();
         let (updates, receiver) = playlist_update_channel();
-        if self.offline_mode_active() {
-            let playlist = playlist.clone();
-            let songs = self.offline_store.playlist_songs(&source, &playlist_id);
-            let total = songs.len();
-            let progress = crate::playlist::loading::PlaylistProgress {
-                pages: 1,
-                videos: 0,
-                songs: total,
-                unavailable_count: 0,
-            };
-            let task = self.runtime.spawn(async move {
-                let _ = updates
-                    .send(crate::playlist::loading::PlaylistUpdate::Metadata(playlist))
-                    .await;
-                let _ = updates
-                    .send(crate::playlist::loading::PlaylistUpdate::Batch { songs, progress })
-                    .await;
-                let _ = updates
-                    .send(crate::playlist::loading::PlaylistUpdate::Complete(progress))
-                    .await;
-            });
-            self.state.playlists.attach_detail_stream(
-                request,
-                source,
-                receiver,
-                task.abort_handle(),
-            );
-            return;
-        }
         let tx = self.tx.clone();
-        let task = self.runtime.spawn(super::search::load_indexed_playlist(
-            api,
-            playlist_id,
-            request,
-            updates,
-            tx,
-        ));
+        let task = if self.offline_mode_active() {
+            let songs = self.offline_store.playlist_songs(&source, &playlist_id);
+            self.runtime.spawn(super::search::load_offline_playlist(
+                playlist, songs, request, updates, tx,
+            ))
+        } else {
+            self.runtime.spawn(super::search::load_indexed_playlist(
+                api,
+                playlist_id,
+                request,
+                updates,
+                tx,
+            ))
+        };
         self.state
             .playlists
             .attach_detail_stream(request, source, receiver, task.abort_handle());

@@ -154,6 +154,7 @@ impl NavidromeApp {
                                     let rename = playlist.clone();
                                     let delete = playlist.clone();
                                     let editable = !this.browsing_bilibili()
+                                        && !this.offline_mode_active()
                                         && crate::playlist::can_edit(
                                             &playlist,
                                             &this.config.username,
@@ -232,11 +233,21 @@ impl NavidromeApp {
                     .gap_3()
                     .flex_wrap()
                     .child(div().flex_1().min_w(px(240.0)).child(self.page_header(
-                        if bilibili { t!("My Bilibili favorites") } else { t!("Playlists") },
                         if bilibili {
-                            t!("%{count} favorite folders", count = self.state.playlists.items().len())
+                            t!("My Bilibili favorites")
                         } else {
-                            t!("%{count} playlists", count = self.state.playlists.items().len())
+                            t!("Playlists")
+                        },
+                        if bilibili {
+                            t!(
+                                "%{count} favorite folders",
+                                count = self.state.playlists.items().len()
+                            )
+                        } else {
+                            t!(
+                                "%{count} playlists",
+                                count = self.state.playlists.items().len()
+                            )
                         },
                         cx,
                     )))
@@ -246,7 +257,9 @@ impl NavidromeApp {
                             .gap_1()
                             .when(!bilibili, |this| {
                                 let app = cx.entity().downgrade();
-                                let disabled = self.state.playlists.editing() || self.api.is_none();
+                                let disabled = self.state.playlists.editing()
+                                    || self.api.is_none()
+                                    || self.offline_mode_active();
                                 this.child(
                                     icon_button(
                                         "add-playlist",
@@ -255,87 +268,73 @@ impl NavidromeApp {
                                         tokens::ICON_BUTTON_SM,
                                     )
                                     .disabled(disabled)
-                                    .dropdown_menu(move |menu, _, cx| {
-                                        app.update(cx, |_, cx| {
-                                            menu.item(
-                                                PopupMenuItem::new(t!("New playlist"))
-                                                    .icon(KitIcon::Plus)
-                                                    .on_click(cx.listener(|this, _, window, cx| {
-                                                        this.name_playlist(
-                                                            None,
-                                                            vec![],
-                                                            window,
-                                                            cx,
-                                                        );
-                                                    })),
-                                            )
-                                            .item(
-                                                PopupMenuItem::new(t!("Import playlist"))
-                                                    .icon(AppIcon::Download)
-                                                    .on_click(cx.listener(|this, _, window, cx| {
-                                                        this.open_import_dialog(window, cx);
-                                                    })),
-                                            )
-                                        })
-                                        .expect("app owns playlist header menu")
-                                    }),
+                                    .dropdown_menu(
+                                        move |menu, _, cx| {
+                                            app.update(cx, |_, cx| {
+                                                menu.item(
+                                                    PopupMenuItem::new(t!("New playlist"))
+                                                        .icon(KitIcon::Plus)
+                                                        .on_click(cx.listener(
+                                                            |this, _, window, cx| {
+                                                                this.name_playlist(
+                                                                    None,
+                                                                    vec![],
+                                                                    window,
+                                                                    cx,
+                                                                );
+                                                            },
+                                                        )),
+                                                )
+                                                .item(
+                                                    PopupMenuItem::new(t!("Import playlist"))
+                                                        .icon(AppIcon::Download)
+                                                        .on_click(cx.listener(
+                                                            |this, _, window, cx| {
+                                                                this.open_import_dialog(window, cx);
+                                                            },
+                                                        )),
+                                                )
+                                            })
+                                            .expect("app owns playlist header menu")
+                                        },
+                                    ),
                                 )
                             })
                             .child(self.header_refresh_button(
                                 "refresh-playlists",
-                                if bilibili { t!("Refresh favorites") } else { t!("Refresh playlists") },
+                                if bilibili {
+                                    t!("Refresh favorites")
+                                } else {
+                                    t!("Refresh playlists")
+                                },
                                 self.state.playlists.list_loading(),
                                 cx,
                                 |this, _cx| this.load_playlists(),
                             )),
                     ),
             )
-            .when(
-                self.state.playlists.items().is_empty() && self.state.playlists.list_loading(),
-                |this| this.child(self.render_album_skeleton_grid(window, cx)),
-            )
-            .when_some(self.state.playlists.list_error(), |this, error| {
-                this.child(
-                    div().text_sm().text_color(palette(cx).text_secondary).child(error.to_string()),
-                )
-            })
-            .when(
-                self.state.playlists.items().is_empty()
-                    && !self.state.playlists.list_loading()
-                    && self.state.playlists.list_error().is_none(),
-                |this| {
-                    this.child(
-                        v_flex()
-                            .w_full()
-                            .min_h(px(180.0))
-                            .items_center()
-                            .justify_center()
-                            .gap_2()
-                            .px_6()
-                            .text_center()
-                            .child(
-                                Icon::new(AppIcon::Playlists)
-                                    .with_size(px(28.0))
-                                    .text_color(cx.theme().muted_foreground.opacity(0.72)),
-                            )
-                            .child(
-                                div()
-                                    .text_sm()
-                                    .font_weight(FontWeight::SEMIBOLD)
-                                    .child(if bilibili { t!("No Bilibili favorites yet") } else { t!("No playlists are available.") }),
-                            )
-                            .child(
-                                div()
-                                    .max_w(px(420.0))
-                                    .text_sm()
-                                    .text_color(cx.theme().muted_foreground)
-                                    .child(if bilibili { t!("Save videos to your favorites in Bilibili, then refresh here.") } else { t!("Create a playlist or import one to organize your music.") }),
+            .child({
+                let library = &self.state.playlists;
+                let state = PageState::new(
+                    library.items().is_empty(),
+                    library.list_loading(),
+                    library.list_error().is_some(),
+                );
+                self.collection_body(state, "retry-playlists", Self::load_playlists, cx, || {
+                    match state {
+                        PageState::Loading => self.render_album_skeleton_grid(window, cx),
+                        PageState::Empty => empty_state(
+                            AppIcon::Playlists,
+                            t!("No playlists are available."),
+                            Some(
+                                t!("Create a playlist or import one to organize your music.")
+                                    .into(),
                             ),
-                    )
-                },
-            )
-            .when(!self.state.playlists.items().is_empty(), |this| {
-                this.child(playlist_list)
+                            cx,
+                        ),
+                        _ => playlist_list.into_any_element(),
+                    }
+                })
             })
             .child(self.render_local_playlists_section(window, cx))
             .into_any_element()

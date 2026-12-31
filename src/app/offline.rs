@@ -26,6 +26,7 @@ impl NavidromeApp {
         if self.config.offline_mode == enabled {
             return;
         }
+        let previous = self.offline_mode_active();
         self.config.offline_mode = enabled;
         if let Err(error) = config::save(&self.config) {
             self.notify_error(t!(
@@ -38,8 +39,55 @@ impl NavidromeApp {
         } else {
             self.notify_success(t!("Back online — refreshing library."));
         }
+        let changed = previous != self.offline_mode_active();
+        if changed {
+            // A submitted online search must not replace offline results (or
+            // be automatically sent to a server when leaving offline mode).
+            // Keep the editable draft and invalidate the request and snapshot.
+            self.state.library_playback.cancel();
+            if self.browsing_bilibili() {
+                self.state.bilibili_discovery = Default::default();
+            }
+            self.state.clear_library_search();
+            self.state.folders.invalidate_listing();
+            self.state.clear_song_selection_for_scope(SongScope::Folder);
+        }
         self.refresh_library();
+        if changed && !enabled {
+            self.reload_detail_for_mode();
+        }
         cx.notify();
+    }
+
+    fn reload_detail_for_mode(&mut self) {
+        let view = if self.state.view == View::NowPlaying {
+            self.state.view_before_now_playing
+        } else {
+            self.state.view
+        };
+        match view {
+            View::Folders => self.load_current_folder(),
+            View::GenreDetail => {
+                if let Some(detail) = self.state.genres.detail() {
+                    self.state.genres.select(detail.name().to_owned());
+                    self.load_more_genre_albums();
+                }
+            }
+            View::AlbumDetail => self.load_album_details(),
+            View::ArtistDetail => {
+                self.load_artist_albums();
+                self.load_artist_top_songs();
+            }
+            View::PlaylistDetail if !self.state.playlists.editing() => {
+                if let Some(playlist) = self.state.playlists.playlist().cloned() {
+                    self.state.playlists.select(playlist);
+                    self.state
+                        .clear_song_selection_for_scope(SongScope::PlaylistDetail);
+                    self.load_playlist_detail();
+                }
+            }
+            _ => {}
+        }
     }
 
     pub(in crate::app) fn song_media_key(&self, song: &Song) -> Option<MediaKey> {
@@ -261,6 +309,14 @@ impl NavidromeApp {
             return;
         };
         self.load_favorites();
+        // Removing downloads while browsing a result must not leave hidden
+        // rows available to keyboard shortcuts. Only rerun a committed local
+        // search, never a draft or a previous online request.
+        if let Some(query) = self.state.search.result_query().map(str::to_owned) {
+            let results = self.offline_store.search(&source, &query);
+            let request = self.state.search.begin(&query, &mut self.library_requests);
+            self.finish_search(request, Ok(results));
+        }
         let stats = self.offline_store.stats(Some(&source));
         let mut info = ServerInfo {
             app_name: Some(t!("Offline mode").to_string()),
@@ -278,31 +334,14 @@ impl NavidromeApp {
         self.state.status =
             t!("Offline mode · %{count} tracks", count = stats.track_count).to_string();
 
-        let artists = self.offline_store.artists(&source);
-        let req = self.state.artists.begin(&mut self.library_requests);
-        self.finish_artists(req, Ok(artists));
+        self.load_artists();
+        self.load_albums();
+        self.load_genres();
+        self.load_playlists();
 
-        self.state.albums.reset();
-        let albums = self.offline_store.albums(&source, self.state.albums_sort);
-        if let Some(req) = self.state.albums.begin(&mut self.album_page_requests) {
-            self.handle_album_page(req, Ok(albums));
-        }
-
-        let genres = self.offline_store.genres(&source);
-        let req = self.state.genres.begin_list(&mut self.library_requests);
-        self.finish_genres(req, Ok(genres));
-
-        let playlists = self.offline_store.playlists(&source);
-        let req = self.state.playlists.begin_list(&mut self.library_requests);
-        self.finish_playlists(req, Ok(playlists));
-
-        let newest = self.offline_store.albums(&source, AlbumSort::NewestAdded);
-        for section in HomeAlbumSection::ALL {
-            let req = self
-                .state
-                .home_albums
-                .begin(section, &mut self.library_requests);
-            self.finish_home_albums(section, req, Ok(newest.clone()));
-        }
+        // Invalidate pending online shelves. Offline Home reads the one complete
+        // album snapshot, not four copies labeled as online recommendations.
+        self.state.home_albums = Default::default();
+        self.reload_detail_for_mode();
     }
 }

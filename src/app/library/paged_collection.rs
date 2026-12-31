@@ -82,6 +82,24 @@ impl<T> PagedCollection<T> {
         matches!(self.phase, PagePhase::Exhausted)
     }
 
+    /// Same collection, new first page. Keep the last snapshot until the new
+    /// page succeeds; resetting the phase also invalidates any pending append.
+    pub(in crate::app) fn restart(&mut self) {
+        self.next_page = 0;
+        self.phase = PagePhase::Idle;
+    }
+
+    pub(in crate::app) fn failed_append(&self) -> bool {
+        self.failed() && self.next_page > 0
+    }
+
+    /// An offline manifest is a complete snapshot, never a remote first page.
+    pub(in crate::app) fn replace_all(&mut self, items: Vec<T>) {
+        self.items = items;
+        self.next_page = 0;
+        self.phase = PagePhase::Exhausted;
+    }
+
     pub(in crate::app) fn reset(&mut self) {
         *self = Self::default();
     }
@@ -112,6 +130,9 @@ impl<T> PagedCollection<T> {
         }
         Some(match result {
             Ok(items) => {
+                if request.page() == 0 {
+                    self.items.clear();
+                }
                 let start = self.items.len();
                 // A short page can still have a successor; only an empty page
                 // proves exhaustion, matching the existing server behavior.

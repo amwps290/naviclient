@@ -122,3 +122,47 @@ fn collections_cannot_accept_each_others_requests() {
     assert!(albums.accepts(album_request));
     assert!(genre_albums.accepts(genre_request));
 }
+
+#[test]
+fn refresh_keeps_a_snapshot_until_a_current_first_page_replaces_it() {
+    let mut pages = PagedCollection::default();
+    let mut requests = PageRequests::default();
+    let first = pages.begin(&mut requests).unwrap();
+    pages.complete::<&str>(first, Ok(vec![1, 2]));
+    let late_append = pages.begin(&mut requests).unwrap();
+    pages.restart();
+    let refresh = pages.begin(&mut requests).unwrap();
+    assert_eq!(refresh.page(), 0);
+    assert_eq!(pages.items(), [1, 2]);
+    assert!(pages.complete::<&str>(late_append, Ok(vec![3])).is_none());
+    pages.complete(refresh, Err("network"));
+    assert!(pages.failed() && !pages.failed_append());
+    assert_eq!(pages.items(), [1, 2]);
+    let retry = pages.begin(&mut requests).unwrap();
+    assert_eq!(retry.page(), 0);
+    pages.complete::<&str>(retry, Ok(vec![5]));
+    assert_eq!(pages.items(), [5]);
+    let next = pages.begin(&mut requests).unwrap();
+    assert_eq!(next.page(), 1);
+    pages.complete(next, Err("page failed"));
+    assert!(pages.failed_append());
+    pages.restart();
+    let empty = pages.begin(&mut requests).unwrap();
+    pages.complete::<&str>(empty, Ok(vec![]));
+    assert!(pages.is_empty() && pages.exhausted());
+}
+
+#[test]
+fn offline_manifest_replaces_pending_pages_and_never_requests_another_page() {
+    let mut pages = PagedCollection::default();
+    let mut requests = PageRequests::default();
+    let online = pages.begin(&mut requests).unwrap();
+    pages.replace_all(vec![1, 2]);
+    assert!(pages.begin(&mut requests).is_none());
+    assert!(pages.complete::<&str>(online, Ok(vec![9])).is_none());
+    assert_eq!(pages.items(), [1, 2]);
+    pages.replace_all(vec![]);
+    assert!(pages.begin(&mut requests).is_none());
+    pages.restart();
+    assert_eq!(pages.begin(&mut requests).unwrap().page(), 0);
+}

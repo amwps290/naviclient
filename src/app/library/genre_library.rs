@@ -45,6 +45,10 @@ impl GenreLibrary {
         self.load.loading()
     }
 
+    pub(in crate::app) fn failed(&self) -> bool {
+        self.load.error().is_some()
+    }
+
     pub(in crate::app) fn detail(&self) -> Option<&GenreDetails> {
         self.detail.as_ref()
     }
@@ -111,6 +115,12 @@ impl NavidromeApp {
     pub(in crate::app) fn load_genres(&mut self) {
         let Some(api) = self.api.clone() else { return };
         let request = self.state.genres.begin_list(&mut self.library_requests);
+        if self.offline_mode_active() {
+            // A subset of downloaded music must never overwrite the online cache.
+            let genres = self.offline_store.genres(api.id());
+            self.state.genres.complete_list(request, Ok(genres));
+            return;
+        }
         let tx = self.tx.clone();
         self.spawn_future(async move {
             let result = api.genres().await.map_err(error_message);
@@ -157,6 +167,19 @@ impl NavidromeApp {
 
     pub(in crate::app) fn load_more_genre_albums(&mut self) {
         let Some(api) = self.api.clone() else { return };
+        if self.offline_mode_active() {
+            if let Some(detail) = self
+                .state
+                .genres
+                .detail
+                .as_mut()
+                .filter(|d| !d.albums.exhausted())
+            {
+                let albums = self.offline_store.albums_by_genre(api.id(), &detail.name);
+                detail.albums.replace_all(albums);
+            }
+            return;
+        }
         let Some((genre, request)) = self
             .state
             .genres
@@ -164,11 +187,6 @@ impl NavidromeApp {
         else {
             return;
         };
-        if self.offline_mode_active() {
-            let albums = self.offline_store.albums_by_genre(api.id(), &genre);
-            self.handle_genre_album_page(request, Ok(albums));
-            return;
-        }
         let offset = album_page_offset(request.page(), ALBUM_PAGE_SIZE);
         let tx = self.tx.clone();
         self.spawn_future(async move {

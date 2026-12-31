@@ -197,7 +197,10 @@ impl NavidromeApp {
         cx: &mut Context<Self>,
     ) {
         self.navigate_to(view);
-        if view == View::Search {
+        if view == View::Search
+            && self.api.is_some()
+            && !(self.browsing_bilibili() && self.offline_mode_active())
+        {
             self.content_scroll_handle.set_offset(point(px(0.), px(0.)));
             let input = if self.browsing_bilibili() {
                 &self.bilibili_search_input

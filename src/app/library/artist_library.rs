@@ -31,6 +31,10 @@ impl ArtistLibrary {
         self.load.loading()
     }
 
+    pub(in crate::app) fn failed(&self) -> bool {
+        self.load.error().is_some()
+    }
+
     pub(in crate::app) fn sort(&self) -> ArtistSort {
         self.sort
     }
@@ -79,6 +83,10 @@ impl NavidromeApp {
     pub(in crate::app) fn load_artists(&mut self) {
         let Some(api) = self.api.clone() else { return };
         let request = self.state.artists.begin(&mut self.library_requests);
+        if self.offline_mode_active() {
+            self.finish_artists(request, Ok(self.offline_store.artists(api.id())));
+            return;
+        }
         let tx = self.tx.clone();
         self.spawn_future(async move {
             let result = api.artists().await.map_err(error_message);

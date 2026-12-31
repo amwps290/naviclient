@@ -140,7 +140,8 @@ impl NavidromeApp {
                 cx.notify();
             }
             SongScope::PlaylistDetail => {
-                if self.state.playlists.search.filtered()
+                if self.offline_mode_active()
+                    || self.state.playlists.search.filtered()
                     || self.state.song_sort.is_sorted(SongScope::PlaylistDetail)
                     || self.state.playlists.editing()
                     || self.state.playlists.detail_loading()

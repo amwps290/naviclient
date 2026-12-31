@@ -57,6 +57,9 @@ impl NavidromeApp {
         page: u32,
         cx: &mut Context<Self>,
     ) {
+        if self.offline_mode_active() {
+            return;
+        }
         let Some(api) = self
             .api
             .clone()
@@ -95,6 +98,9 @@ impl NavidromeApp {
         input: String,
         cx: &mut Context<Self>,
     ) {
+        if self.offline_mode_active() {
+            return;
+        }
         let Some(api) = self
             .api
             .clone()

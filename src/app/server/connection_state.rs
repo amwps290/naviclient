@@ -19,6 +19,10 @@ impl ServerConnection {
         self.ping.loading()
     }
 
+    pub(in crate::app) fn failed(&self) -> bool {
+        self.ping.error().is_some()
+    }
+
     pub(in crate::app) fn begin(&mut self, requests: &mut LibraryRequests) -> LibraryRequest {
         // A refresh invalidates the previous probe immediately, even if the
         // new handshake fails and the last server identity remains visible.

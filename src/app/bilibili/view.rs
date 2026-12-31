@@ -195,13 +195,13 @@ impl NavidromeApp {
                     })),
                 ),
         );
-        if let Some(error) = error {
+        if error.is_some() && folders.is_empty() {
             return card
                 .child(
                     div()
                         .text_sm()
-                        .text_color(cx.theme().danger)
-                        .child(error.to_string()),
+                        .text_color(p.text_secondary)
+                        .child(t!("Could not load this section")),
                 )
                 .into_any_element();
         }
@@ -223,6 +223,8 @@ impl NavidromeApp {
                             self.state.status.clone().into()
                         } else if self.state.playlists.list_loading() {
                             t!("Loading favorites…")
+                        } else if self.offline_mode_active() {
+                            t!("Nothing downloaded here")
                         } else {
                             t!("No Bilibili favorites yet")
                         }),
@@ -599,14 +601,18 @@ impl NavidromeApp {
                 section_title(t!("Recently played"), cx).into_any_element(),
                 recent_content,
             ))
-            .when_some(self.state.playlists.list_error(), |this, error| {
-                this.child(
-                    div()
-                        .text_sm()
-                        .text_color(cx.theme().danger)
-                        .child(error.to_string()),
-                )
-            })
+            .when(
+                self.state.playlists.list_error().is_some()
+                    && !self.state.playlists.items().is_empty(),
+                |this| {
+                    this.child(self.page_failure(
+                        PageState::RefreshFailed,
+                        "retry-bilibili-home",
+                        Self::load_playlists,
+                        cx,
+                    ))
+                },
+            )
             .into_any_element()
     }
 
@@ -700,13 +706,14 @@ impl NavidromeApp {
                             )),
                     ),
             )
-            .when_some(self.state.playlists.list_error(), |this, error| {
-                this.child(
-                    div()
-                        .text_sm()
-                        .text_color(cx.theme().danger)
-                        .child(error.to_string()),
-                )
+            .when(self.state.playlists.list_error().is_some(), |this| {
+                let state = PageState::new(self.state.playlists.items().is_empty(), false, true);
+                this.child(self.page_failure(
+                    state,
+                    "retry-bilibili-folders",
+                    Self::load_playlists,
+                    cx,
+                ))
             })
             .when(self.state.bilibili.cover_failures > 0, |this| {
                 this.child(div().text_xs().text_color(p.text_secondary).child(t!(
@@ -732,21 +739,45 @@ impl NavidromeApp {
                     && self.state.playlists.list_error().is_none()
                     && folders.is_empty(),
                 |this| {
-                    this.child(bilibili_empty_state(
-                        AppIcon::Playlists,
-                        if self.state.playlists.items().is_empty() {
-                            t!("No Bilibili favorites yet").into()
-                        } else {
-                            t!("No matching favorite folders.").into()
-                        },
-                        if self.state.playlists.items().is_empty() {
-                            t!("Save videos to your favorites in Bilibili, then refresh here.")
-                                .into()
-                        } else {
-                            "".into()
-                        },
-                        cx,
-                    ))
+                    if self.state.playlists.items().is_empty() {
+                        if self.offline_mode_active() {
+                            return this.child(self.offline_panel(
+                                "online-bilibili-folders",
+                                true,
+                                cx,
+                            ));
+                        }
+                        this.child(empty_state(
+                            AppIcon::Playlists,
+                            t!("No Bilibili favorites yet"),
+                            Some(
+                                t!("Save videos to your favorites in Bilibili, then refresh here.")
+                                    .into(),
+                            ),
+                            cx,
+                        ))
+                    } else {
+                        this.child(
+                            empty_panel(
+                                AppIcon::Playlists,
+                                t!("No matching favorite folders."),
+                                None,
+                                cx,
+                            )
+                            .child(
+                                surface_button("reset-folder-filter")
+                                    .label(t!("Clear folder search"))
+                                    .compact_action()
+                                    .on_click(cx.listener(|this, _, window, cx| {
+                                        this.bilibili_folder_search.update(cx, |input, cx| {
+                                            input.set_value("", window, cx)
+                                        });
+                                        this.state.bilibili.set_folder_query(String::new());
+                                        cx.notify();
+                                    })),
+                            ),
+                        )
+                    }
                 },
             )
             .when(folders.len() > limit, |this| {
@@ -788,33 +819,7 @@ pub(super) fn bilibili_empty_state(
     subtitle: SharedString,
     cx: &App,
 ) -> gpui_kit::AnyElement {
-    let p = palette(cx);
-    v_flex()
-        .w_full()
-        .py_12()
-        .items_center()
-        .gap_2()
-        .child(
-            Icon::new(icon)
-                .with_size(px(44.0))
-                .text_color(p.text_muted.opacity(0.45)),
-        )
-        .child(
-            div()
-                .text_size(px(tokens::BODY))
-                .font_weight(FontWeight::MEDIUM)
-                .text_color(p.text)
-                .child(title),
-        )
-        .when(!subtitle.is_empty(), |this| {
-            this.child(
-                div()
-                    .text_size(px(tokens::META))
-                    .text_color(p.text_secondary)
-                    .child(subtitle),
-            )
-        })
-        .into_any_element()
+    empty_state(icon, title, (!subtitle.is_empty()).then_some(subtitle), cx)
 }
 
 fn bilibili_home_lead_row(

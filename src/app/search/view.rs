@@ -109,6 +109,13 @@ impl NavidromeApp {
                 )
                 .children(feedback),
         );
+        if self.offline_mode_active() {
+            let empty = self.state.albums.is_empty();
+            content = content.child(self.offline_panel("online-search", empty, cx));
+            if empty {
+                return content.into_any_element();
+            }
+        }
         if search.loading() && search.results().is_none() {
             // Align the loading rows with the search column and the result
             // lists instead of stretching them across a very wide window.
@@ -266,66 +273,95 @@ impl NavidromeApp {
             let show_artists = filter == SearchFilter::All || filter == SearchFilter::Artists;
             let show_albums = filter == SearchFilter::All || filter == SearchFilter::Albums;
             let show_songs = filter.shows_songs();
-            if show_artists {
-                if !results.artists.is_empty() {
-                    content = content.child(shelf_section(
-                        section_title(t!("Artists"), cx).into_any_element(),
-                        self.render_virtual_artist_grid(ArtistGridSource::Search, cx, window),
-                    ));
-                } else if filter == SearchFilter::Artists {
-                    content = content.child(empty_state(
-                        AppIcon::Artists,
-                        t!("No artists matched your search."),
-                        None,
-                        cx,
-                    ));
-                }
-            }
-            if show_albums {
-                if !results.albums.is_empty() {
-                    content = content.child(shelf_section(
-                        section_title(t!("Albums"), cx).into_any_element(),
-                        self.render_virtual_album_grid(AlbumGridSource::Search, cx, window),
-                    ));
-                } else if filter == SearchFilter::Albums {
-                    content = content.child(empty_state(
-                        AppIcon::Albums,
-                        t!("No albums matched your search."),
-                        None,
-                        cx,
-                    ));
-                }
-            }
-            if show_songs {
-                if !results.songs.is_empty() {
-                    content = content.child(shelf_section(
-                        section_title(t!("Songs"), cx).into_any_element(),
-                        self.render_song_list(SongScope::Search, cx),
-                    ));
-                } else if filter == SearchFilter::Songs {
-                    content = content.child(empty_state(
-                        AppIcon::Playlists,
-                        t!("No songs matched your search."),
-                        None,
-                        cx,
-                    ));
-                }
-            }
-            if filter == SearchFilter::All
-                && results.artists.is_empty()
-                && results.albums.is_empty()
-                && results.songs.is_empty()
-            {
-                content = content.child(empty_state(
-                    AppIcon::Albums,
-                    t!("No results matched your search."),
-                    Some(t!("Try adjusting your search terms or check spelling.").into()),
-                    cx,
+            if show_artists && !results.artists.is_empty() {
+                content = content.child(shelf_section(
+                    section_title(t!("Artists"), cx).into_any_element(),
+                    self.render_virtual_artist_grid(ArtistGridSource::Search, cx, window),
                 ));
+            }
+            if show_albums && !results.albums.is_empty() {
+                content = content.child(shelf_section(
+                    section_title(t!("Albums"), cx).into_any_element(),
+                    self.render_virtual_album_grid(AlbumGridSource::Search, cx, window),
+                ));
+            }
+            if show_songs && !results.songs.is_empty() {
+                content = content.child(shelf_section(
+                    section_title(t!("Songs"), cx).into_any_element(),
+                    self.render_song_list(SongScope::Search, cx),
+                ));
+            }
+            if let Some(action) = empty_search_action(search) {
+                let (icon, title) = match filter {
+                    SearchFilter::Artists => {
+                        (AppIcon::Artists, t!("No artists matched your search."))
+                    }
+                    SearchFilter::Albums => (AppIcon::Albums, t!("No albums matched your search.")),
+                    SearchFilter::Songs => {
+                        (AppIcon::Playlists, t!("No songs matched your search."))
+                    }
+                    SearchFilter::All => (AppIcon::Albums, t!("No results matched your search.")),
+                };
+                let (description, label) = match action {
+                    EmptySearchAction::All => {
+                        (t!("Other categories have matches."), t!("Show all results"))
+                    }
+                    EmptySearchAction::Edit => (
+                        t!("Try adjusting your search terms or check spelling."),
+                        t!("Edit search"),
+                    ),
+                };
+                content = content.child(
+                    empty_panel(icon, title, Some(description.into()), cx).child(
+                        surface_button("search-recover")
+                            .label(label)
+                            .compact_action()
+                            .on_click(cx.listener(move |this, _, window, cx| {
+                                if this.state.view != View::Search
+                                    || empty_search_action(&this.state.search) != Some(action)
+                                {
+                                    return;
+                                }
+                                this.content_scroll_handle.set_offset(point(px(0.), px(0.)));
+                                match action {
+                                    EmptySearchAction::All => {
+                                        this.set_search_filter(SearchFilter::All, cx)
+                                    }
+                                    EmptySearchAction::Edit => this
+                                        .search_input
+                                        .update(cx, |input, cx| input.focus(window, cx)),
+                                }
+                                cx.notify();
+                            })),
+                    ),
+                );
             }
         }
         content.into_any_element()
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum EmptySearchAction {
+    Edit,
+    All,
+}
+
+fn empty_search_action(search: &SearchState) -> Option<EmptySearchAction> {
+    if search.loading() || search.failure().is_some() {
+        return None;
+    }
+    let results = search.results()?;
+    if results.artists.is_empty() && results.albums.is_empty() && results.songs.is_empty() {
+        return Some(EmptySearchAction::Edit);
+    }
+    let hidden = match search.filter() {
+        SearchFilter::All => false,
+        SearchFilter::Artists => results.artists.is_empty(),
+        SearchFilter::Albums => results.albums.is_empty(),
+        SearchFilter::Songs => results.songs.is_empty(),
+    };
+    hidden.then_some(EmptySearchAction::All)
 }
 
 /// Keep the failed request and the visible snapshot independently identifiable,

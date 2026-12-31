@@ -147,12 +147,16 @@ impl NavidromeApp {
             .next()
             .and_then(|song| self.source_for_song(song))
             .map(MusicSource::id);
-        available_actions(
+        let mut actions = available_actions(
             &self.state,
             scope,
             self.api.as_ref().map(MusicSource::id),
             queue_owner,
-        )
+        );
+        if self.offline_mode_active() {
+            actions.retain(|(action, _)| *action != Action::Playlist);
+        }
+        actions
     }
 
     fn run_selection_action(

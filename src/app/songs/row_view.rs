@@ -132,7 +132,8 @@ impl NavidromeApp {
             SongScope::Queue => true,
             SongScope::LocalPlaylist => self.state.reorderable_local_playlist_id().is_some(),
             SongScope::PlaylistDetail => {
-                !self.state.playlists.search.filtered()
+                !self.offline_mode_active()
+                    && !self.state.playlists.search.filtered()
                     && !self.state.song_sort.is_sorted(scope)
                     && !self.state.playlists.editing()
                     && !self.state.playlists.detail_loading()

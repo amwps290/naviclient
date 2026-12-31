@@ -9,7 +9,7 @@ impl NavidromeApp {
             .state
             .playlists
             .list_snapshot()
-            .filter(|_| self.browsing_bilibili());
+            .filter(|_| self.browsing_bilibili() && !self.offline_mode_active());
         self.state.bilibili.sync_cover_snapshot(snapshot);
         let Some(snapshot) = snapshot else {
             return false;

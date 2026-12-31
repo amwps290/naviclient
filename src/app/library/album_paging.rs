@@ -6,11 +6,42 @@ use crate::app::prelude::*;
 
 impl NavidromeApp {
     pub(in crate::app) fn load_albums(&mut self) {
-        self.state.albums.reset();
+        if self.offline_mode_active() {
+            if let Some(api) = &self.api {
+                let albums = self.offline_store.albums(api.id(), self.state.albums_sort);
+                self.state.albums.replace_all(albums);
+            }
+            return;
+        }
+        self.state.albums.restart();
         self.load_more_albums();
     }
 
+    /// A failed page waits for an explicit retry; wheel events in either
+    /// scroller must not repeatedly submit the same failed request.
+    pub(in crate::app) fn maybe_append_album_page(&mut self) {
+        if self.offline_mode_active() {
+            return;
+        }
+        match self.state.view {
+            View::Albums if !self.state.albums.failed() => self.load_more_albums(),
+            View::GenreDetail
+                if self
+                    .state
+                    .genres
+                    .detail()
+                    .is_some_and(|detail| !detail.albums().failed()) =>
+            {
+                self.load_more_genre_albums()
+            }
+            _ => {}
+        }
+    }
+
     pub(in crate::app) fn load_more_albums(&mut self) {
+        if self.offline_mode_active() {
+            return;
+        }
         let Some(api) = self.api.clone() else { return };
         let Some(request) = self.state.albums.begin(&mut self.album_page_requests) else {
             return;

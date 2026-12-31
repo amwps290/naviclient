@@ -353,7 +353,7 @@ impl NavidromeApp {
                 super::view::bilibili_empty_state(
                     AppIcon::Video,
                     t!("No matching Bilibili videos.").into(),
-                    "".into(),
+                    t!("Try adjusting your search terms or check spelling.").into(),
                     cx,
                 )
             } else {

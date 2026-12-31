@@ -14,13 +14,12 @@ impl NavidromeApp {
             return div().child(t!("Artist not found")).into_any_element();
         };
         let popular_count = self.state.artist_details.top_songs().len();
-        let popular_disabled = self.state.artist_details.top_songs_loading() || popular_count == 0;
+        let popular_disabled = popular_count == 0;
         let artist_for_play_all = artist.clone();
         let artist_radio_loading = self.artist_radio_loading(&artist.id);
         let layout = self.shell_layout(window);
         let padding = layout.page_padding;
         let player_clearance = layout.player_clearance();
-        let p = palette(cx);
         let hero = self.render_detail_hero(
             DetailHero {
                 kind: t!("Artist").into(),
@@ -86,62 +85,49 @@ impl NavidromeApp {
             window,
             cx,
         );
-        let popular: gpui_kit::AnyElement = if self.state.artist_details.top_songs_loading() {
-            h_flex()
-                .h(px(96.0))
-                .w_full()
-                .items_center()
-                .justify_center()
-                .text_size(px(tokens::BODY))
-                .text_color(p.text_secondary)
-                .child(t!("Loading popular songs…"))
-                .into_any_element()
-        } else if let Some(error) = self.state.artist_details.top_songs_error() {
-            h_flex()
-                .w_full()
-                .gap_3()
-                .items_center()
-                .rounded(px(tokens::radius::COVER))
-                .bg(p.sunken)
-                .p_3()
-                .child(
-                    div()
-                        .flex_1()
-                        .text_size(px(tokens::BODY))
-                        .text_color(p.text_secondary)
-                        .child(t!("Popular songs are unavailable: %{error}", error = error)),
-                )
-                .child(
-                    surface_button("retry-artist-popular")
-                        .icon(AppIcon::Refresh)
-                        .label(t!("Retry"))
-                        .compact_action()
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.load_artist_top_songs();
-                            cx.notify();
-                        })),
-                )
-                .into_any_element()
-        } else if self.state.artist_details.top_songs().is_empty() {
-            div()
-                .py_4()
-                .text_size(px(tokens::BODY))
-                .text_color(p.text_secondary)
-                .child(t!("No popular songs were returned for this artist."))
-                .into_any_element()
-        } else {
-            self.render_song_list(SongScope::ArtistTop, cx)
-        };
-        let albums = if self.state.artist_details.albums_loading() {
-            self.render_album_skeleton_grid(window, cx)
-        } else {
-            self.render_album_grid(
-                "artist-detail",
-                self.state.artist_details.albums(),
-                cx,
-                window,
-            )
-        };
+        let details = &self.state.artist_details;
+        let top = PageState::new(
+            popular_count == 0,
+            details.top_songs_loading(),
+            details.top_songs_error().is_some(),
+        );
+        let popular = self.collection_body(
+            top,
+            "retry-artist-popular",
+            Self::load_artist_top_songs,
+            cx,
+            || match top {
+                PageState::Loading => self.render_list_skeleton(3, cx),
+                PageState::Empty => empty_state(
+                    AppIcon::Artists,
+                    t!("No popular songs were returned for this artist."),
+                    Some(t!("Browse this artist’s albums below.").into()),
+                    cx,
+                ),
+                _ => self.render_song_list(SongScope::ArtistTop, cx),
+            },
+        );
+        let album_state = PageState::new(
+            details.albums().is_empty(),
+            details.albums_loading(),
+            details.albums_error().is_some(),
+        );
+        let albums = self.collection_body(
+            album_state,
+            "retry-artist-albums",
+            Self::load_artist_albums,
+            cx,
+            || match album_state {
+                PageState::Loading => self.render_album_skeleton_grid(window, cx),
+                PageState::Empty => empty_state(
+                    AppIcon::Albums,
+                    t!("No albums yet"),
+                    Some(t!("Refresh your library or check the active music source.").into()),
+                    cx,
+                ),
+                _ => self.render_album_grid("artist-detail", details.albums(), cx, window),
+            },
+        );
         v_flex()
             .w_full()
             .child(hero)
@@ -157,19 +143,7 @@ impl NavidromeApp {
                     ))
                     .child(shelf_section(
                         section_title(t!("Albums"), cx).into_any_element(),
-                        v_flex()
-                            .gap_3()
-                            .when(self.state.artist_details.albums_error().is_some(), |this| {
-                                this.child(self.render_retry_row(
-                                    "retry-artist-albums",
-                                    cx,
-                                    |this, cx| {
-                                        this.load_artist_albums();
-                                        cx.notify();
-                                    },
-                                ))
-                            })
-                            .child(albums),
+                        albums,
                     )),
             )
             .into_any_element()
@@ -184,7 +158,7 @@ impl NavidromeApp {
             return div().child(t!("Album not found")).into_any_element();
         };
         let songs = self.state.album_details.songs();
-        let actions_disabled = self.state.album_details.loading() || songs.is_empty();
+        let actions_disabled = songs.is_empty();
         let track_count = if !songs.is_empty() {
             Some(songs.len())
         } else {
@@ -235,7 +209,7 @@ impl NavidromeApp {
         .into();
         let offline_disabled =
             actions_disabled || any_downloading || (self.offline_mode_active() && !all_pinned);
-        let playlists_editing = self.state.playlists.editing();
+        let playlists_editing = self.state.playlists.editing() || self.offline_mode_active();
         let collapsed_meta_parts = {
             let mut parts = Vec::new();
             if !album.artist.trim().is_empty() {
@@ -470,18 +444,26 @@ impl NavidromeApp {
                     .pb(px(player_clearance))
                     .gap_3()
                     .when(self.state.album_details.failed(), |this| {
-                        this.child(
-                            self.render_retry_row("retry-album-details", cx, |this, cx| {
-                                this.load_album_details();
-                                cx.notify();
-                            }),
-                        )
+                        let state = PageState::new(songs.is_empty(), false, true);
+                        this.child(self.page_failure(
+                            state,
+                            "retry-album-details",
+                            Self::load_album_details,
+                            cx,
+                        ))
                     })
-                    .child(if self.state.album_details.loading() {
-                        self.render_list_skeleton(6, cx)
-                    } else {
-                        self.render_song_list(SongScope::AlbumDetail, cx)
-                    }),
+                    .when(
+                        !songs.is_empty() || !self.state.album_details.failed(),
+                        |this| {
+                            this.child(if songs.is_empty() && self.state.album_details.loading() {
+                                self.render_list_skeleton(6, cx)
+                            } else if songs.is_empty() && self.offline_mode_active() {
+                                self.offline_panel("online-album", true, cx)
+                            } else {
+                                self.render_song_list(SongScope::AlbumDetail, cx)
+                            })
+                        },
+                    ),
             )
             .into_any_element()
     }
@@ -498,8 +480,10 @@ impl NavidromeApp {
         let delete = playlist.clone();
         let bilibili = self.browsing_bilibili();
         let read_only = bilibili || !crate::playlist::can_edit(playlist, &self.config.username);
-        let edit_disabled =
-            read_only || self.state.playlists.editing() || self.state.playlists.detail_loading();
+        let edit_disabled = read_only
+            || self.offline_mode_active()
+            || self.state.playlists.editing()
+            || self.state.playlists.detail_loading();
         let playback_disabled =
             self.state.playlists.songs().is_empty() || !self.state.playlists.detail_ready();
         let layout = self.shell_layout(window);
@@ -708,9 +692,17 @@ impl NavidromeApp {
                     .px(px(padding))
                     .pb(px(player_clearance))
                     .gap_2()
-                    .when(show_load_status, |this| {
-                        this.child(self.render_playlist_status(bilibili, read_only, cx))
-                    })
+                    .when(
+                        self.offline_mode_active()
+                            && self.state.playlists.detail_ready()
+                            && !songs.is_empty(),
+                        |this| this.child(self.offline_panel("online-playlist", false, cx)),
+                    )
+                    .when(
+                        show_load_status
+                            && !(self.offline_mode_active() && self.state.playlists.detail_ready()),
+                        |this| this.child(self.render_playlist_status(bilibili, read_only, cx)),
+                    )
                     .child(self.render_song_list(SongScope::PlaylistDetail, cx)),
             )
             .into_any_element()

@@ -37,6 +37,12 @@ impl NavidromeApp {
         };
         if songs.is_empty() {
             if scope == SongScope::PlaylistDetail {
+                if self.offline_mode_active()
+                    && self.state.playlists.detail_ready()
+                    && self.state.playlists.songs().is_empty()
+                {
+                    return self.offline_panel("online-empty-playlist", true, cx);
+                }
                 return div()
                     .flex_1()
                     .min_h_0()
@@ -265,39 +271,9 @@ pub(in crate::app) fn render_empty_song_list(
     description: String,
     cx: &App,
 ) -> gpui_kit::AnyElement {
-    let p = palette(cx);
-    let _ = &p;
-    v_flex()
+    empty_panel(AppIcon::Playlists, title, Some(description.into()), cx)
         .id("song-empty-state")
         .debug_selector(|| "song-empty-state".into())
-        .w_full()
         .flex_1()
-        .min_h(px(180.0))
-        .items_center()
-        .justify_center()
-        .gap_2p5()
-        .px_6()
-        .text_center()
-        .child(
-            Icon::new(AppIcon::Playlists)
-                .with_size(px(30.0))
-                .text_color(p.text_muted.opacity(0.6)),
-        )
-        .child(
-            div()
-                .id("song-empty-title")
-                .debug_selector(|| "song-empty-title".into())
-                .max_w(px(380.0))
-                .text_sm()
-                .font_weight(FontWeight::SEMIBOLD)
-                .child(title),
-        )
-        .child(
-            div()
-                .max_w(px(400.0))
-                .text_xs()
-                .text_color(p.text_muted)
-                .child(description),
-        )
         .into_any_element()
 }

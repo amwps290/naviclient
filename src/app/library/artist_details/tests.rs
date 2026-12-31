@@ -106,7 +106,7 @@ fn top_song_failure_and_retry_preserve_album_loading_and_reject_late_errors() {
         "offline"
     );
     assert!(details.albums_loading());
-    assert!(details.top_songs().is_empty());
+    assert_eq!(details.top_songs()[0].id, "previous");
     assert_eq!(details.top_songs_error(), Some("offline"));
     let retry = details.begin_top_songs(&mut requests).unwrap();
     assert!(details.top_songs_error().is_none());

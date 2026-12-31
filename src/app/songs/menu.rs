@@ -318,6 +318,7 @@ impl NavidromeApp {
                     .disabled(
                         self.state.playlists.editing()
                             || !browsing_owner
+                            || self.offline_mode_active()
                             || !capabilities.playlist_write,
                     )
                     .on_click(cx.listener(move |this, _, window, cx| {
@@ -468,7 +469,7 @@ impl NavidromeApp {
                     let bvid = part.bvid.clone();
                     let name = playlist.name.clone();
                     menu = menu.separator().item(PopupMenuItem::new(t!("Remove from this favorite folder"))
-                        .disabled(!capabilities.video_favorite_write || !browsing_owner || !playback_allowed || self.favorite_ui.writing)
+                        .disabled(self.offline_mode_active() || !capabilities.video_favorite_write || !browsing_owner || !playback_allowed || self.favorite_ui.writing)
                         .on_click(cx.listener(move |this, _, window, cx| {
                             if !playlist_target.is_none_or(|target| target.can_play(&this.state)) { return; }
                             this.open_bilibili_favorite(owner.clone(), bvid.clone(),
@@ -478,6 +479,7 @@ impl NavidromeApp {
                 return menu;
             }
             let disabled = self.state.playlists.editing()
+                || self.offline_mode_active()
                 || self.state.playlists.detail_loading()
                 || !playback_allowed
                 || !can_edit(&playlist, &self.config.username);

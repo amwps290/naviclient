@@ -85,6 +85,11 @@ impl NavidromeApp {
             PlaybackSource::Album,
             action,
         );
+        if self.offline_mode_active() {
+            let songs = self.offline_store.album_songs(api.id(), &album.id);
+            self.finish_library_playback(request, Ok(songs));
+            return;
+        }
         let tx = self.tx.clone();
         self.spawn_future(async move {
             let result = api.album_songs(&album.id).await.map_err(error_message);
@@ -107,6 +112,11 @@ impl NavidromeApp {
             PlaybackSource::Playlist,
             action,
         );
+        if self.offline_mode_active() {
+            let songs = self.offline_store.playlist_songs(api.id(), &playlist.id);
+            self.finish_library_playback(request, Ok(songs));
+            return;
+        }
         let tx = self.tx.clone();
         self.spawn_future(async move {
             let result = api
@@ -128,6 +138,11 @@ impl NavidromeApp {
             PlaybackSource::Artist,
             LibraryQueueAction::ReplaceAndPlay,
         );
+        if self.offline_mode_active() {
+            let songs = self.offline_store.artist_songs(api.id(), &artist);
+            self.finish_library_playback(request, Ok(songs));
+            return;
+        }
         let tx = self.tx.clone();
         self.spawn_future(async move {
             let result = async {

@@ -358,3 +358,18 @@ fn refreshing_the_same_query_marks_even_an_empty_snapshot_and_clear_invalidates_
     assert!(app.search.retry_query(failed).is_none());
     assert_eq!(app.search.failure(), Some((next, "New", "other source")));
 }
+
+#[test]
+fn changing_library_mode_discards_the_previous_snapshot_and_pending_request() {
+    let mut app = AppState::default();
+    let mut requests = LibraryRequests::default();
+    let first = app.search.begin("a", &mut requests);
+    app.complete_search(first, Ok(results("old")));
+    app.song_selection.select(SongScope::Search, 0, 1);
+    let pending = app.search.begin("b", &mut requests);
+    assert_eq!(app.search.result_query(), Some("a"));
+    app.clear_library_search();
+    assert!(app.complete_search(pending, Ok(results("late"))).is_none());
+    assert!(app.search.result_query().is_none());
+    assert!(app.song_selection.cursor().is_none());
+}

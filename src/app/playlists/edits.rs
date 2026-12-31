@@ -28,6 +28,12 @@ impl NavidromeApp {
         origin: PlaylistEditOrigin,
         cx: &mut Context<Self>,
     ) {
+        // Downloaded playlist rows are a subset. Their positions must never
+        // be used for a server edit, even by a menu opened before going offline.
+        if self.offline_mode_active() {
+            self.notify_warning(t!("Go online to edit server playlists."));
+            return;
+        }
         if self.state.playlists.editing() {
             return;
         }

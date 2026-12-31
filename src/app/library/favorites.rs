@@ -39,6 +39,10 @@ impl FavoritesState {
         self.load.loading()
     }
 
+    pub(in crate::app) fn failed(&self) -> bool {
+        self.load.error().is_some()
+    }
+
     pub(in crate::app) fn is_starred(&self, key: &FavoriteKey) -> bool {
         self.pending
             .get(key)
@@ -167,7 +171,10 @@ impl NavidromeApp {
         if offline {
             // Invalidate late online snapshots. Only pinned metadata is available offline.
             favorites.invalidate_load();
-            if self.state.view == View::Favorites {
+            if self.state.view == View::Favorites
+                || (self.state.view == View::NowPlaying
+                    && self.state.view_before_now_playing == View::Favorites)
+            {
                 favorites.items = Favorites {
                     songs: self
                         .offline_store

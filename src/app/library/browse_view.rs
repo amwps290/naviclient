@@ -13,6 +13,10 @@ impl NavidromeApp {
         window: &mut Window,
         cx: &Context<Self>,
     ) -> gpui_kit::AnyElement {
+        let empty_library = |icon, title: SharedString| {
+            let tip = t!("Refresh your library or check the active music source.");
+            empty_state(icon, title, Some(tip.into()), cx)
+        };
         match view {
             View::Favorites => {
                 let favorites = self.state.favorites.items();
@@ -46,15 +50,39 @@ impl NavidromeApp {
                         )),
                 );
 
-                if total == 0 && self.state.favorites.loading() {
-                    content = content.child(self.render_list_skeleton(6, cx));
-                } else if total == 0 {
-                    content = content.child(empty_state(
-                        AppIcon::Heart,
-                        t!("No favorites yet"),
-                        Some(
-                            t!("Click a heart on a song, album, or artist to add it here.").into(),
-                        ),
+                let state = PageState::new(
+                    total == 0,
+                    self.state.favorites.loading(),
+                    self.state.favorites.failed(),
+                );
+                if total == 0 {
+                    let body = self.collection_body(
+                        state,
+                        "retry-favorites",
+                        Self::load_favorites,
+                        cx,
+                        || {
+                            if state == PageState::Loading {
+                                self.render_list_skeleton(6, cx)
+                            } else {
+                                let tip =
+                                    t!("Click a heart on a song, album, or artist to add it here.");
+                                empty_state(
+                                    AppIcon::Heart,
+                                    t!("No favorites yet"),
+                                    Some(tip.into()),
+                                    cx,
+                                )
+                            }
+                        },
+                    );
+                    return content.child(body).into_any_element();
+                }
+                if state == PageState::RefreshFailed {
+                    content = content.child(self.page_failure(
+                        state,
+                        "retry-favorites",
+                        Self::load_favorites,
                         cx,
                     ));
                 }
@@ -79,95 +107,98 @@ impl NavidromeApp {
 
                 content.into_any_element()
             }
-            View::Artists => v_flex()
-                .gap_6()
-                .child(
-                    h_flex()
-                        .w_full()
-                        .items_end()
-                        .gap_3()
-                        .child(div().flex_1().min_w_0().child(self.page_header(
-                            t!("Artists"),
-                            t!(
-                                "%{count} artists in your library",
-                                count = self.state.artists.len()
-                            ),
-                            cx,
-                        )))
-                        .child(self.render_artist_sort_button(cx))
-                        .child(self.header_refresh_button(
-                            "refresh-artists",
-                            t!("Refresh artists"),
-                            self.state.artists.loading(),
-                            cx,
-                            |this, _cx| this.load_artists(),
-                        )),
-                )
-                .child(
-                    if self.state.artists.is_empty() && self.state.artists.loading() {
-                        self.render_artist_skeleton_grid(window, cx)
-                    } else if self.state.artists.is_empty() {
-                        empty_state(
-                            AppIcon::Artists,
-                            t!("No artists yet"),
-                            Some(
-                                t!("Refresh your library or check the active music source.").into(),
-                            ),
-                            cx,
-                        )
-                    } else {
-                        self.render_virtual_artist_grid(ArtistGridSource::Artists, cx, window)
-                    },
-                )
-                .into_any_element(),
-            View::Albums => v_flex()
-                .gap_6()
-                .child(
-                    h_flex()
-                        .w_full()
-                        .items_end()
-                        .gap_3()
-                        .child(div().flex_1().min_w_0().child(self.page_header(
-                            t!("Albums"),
-                            t!(
-                                "%{count} albums in your library",
-                                count = self.state.albums.len()
-                            ),
-                            cx,
-                        )))
-                        .child(self.render_album_sort_button(cx))
-                        .child(self.header_refresh_button(
-                            "refresh-albums",
-                            t!("Refresh albums"),
-                            self.state.albums.loading(),
-                            cx,
-                            |this, _cx| this.load_albums(),
-                        )),
-                )
-                .child(
-                    if self.state.albums.is_empty() && self.state.albums.loading() {
-                        self.render_album_skeleton_grid(window, cx)
-                    } else if self.state.albums.is_empty() {
-                        empty_state(
-                            AppIcon::Albums,
-                            t!("No albums yet"),
-                            Some(
-                                t!("Refresh your library or check the active music source.").into(),
-                            ),
-                            cx,
-                        )
-                    } else {
-                        self.render_virtual_album_grid(AlbumGridSource::Albums, cx, window)
-                    },
-                )
-                .when(self.state.albums.failed(), |this| {
-                    this.child(
-                        self.render_retry_row("retry-albums", cx, |this, _cx| {
-                            this.load_more_albums()
-                        }),
+            View::Artists => {
+                let state = PageState::new(
+                    self.state.artists.is_empty(),
+                    self.state.artists.loading(),
+                    self.state.artists.failed(),
+                );
+                v_flex()
+                    .gap_6()
+                    .child(
+                        h_flex()
+                            .w_full()
+                            .items_end()
+                            .gap_3()
+                            .child(div().flex_1().min_w_0().child(self.page_header(
+                                t!("Artists"),
+                                t!(
+                                    "%{count} artists in your library",
+                                    count = self.state.artists.len()
+                                ),
+                                cx,
+                            )))
+                            .child(self.render_artist_sort_button(cx))
+                            .child(self.header_refresh_button(
+                                "refresh-artists",
+                                t!("Refresh artists"),
+                                self.state.artists.loading(),
+                                cx,
+                                |this, _cx| this.load_artists(),
+                            )),
                     )
-                })
-                .into_any_element(),
+                    .child(self.collection_body(
+                        state,
+                        "retry-artists",
+                        Self::load_artists,
+                        cx,
+                        || match state {
+                            PageState::Loading => self.render_artist_skeleton_grid(window, cx),
+                            PageState::Empty => {
+                                empty_library(AppIcon::Artists, t!("No artists yet").into())
+                            }
+                            _ => self.render_virtual_artist_grid(
+                                ArtistGridSource::Artists,
+                                cx,
+                                window,
+                            ),
+                        },
+                    ))
+                    .into_any_element()
+            }
+            View::Albums => {
+                let state = PageState::paged(&self.state.albums);
+                v_flex()
+                    .gap_6()
+                    .child(
+                        h_flex()
+                            .w_full()
+                            .items_end()
+                            .gap_3()
+                            .child(div().flex_1().min_w_0().child(self.page_header(
+                                t!("Albums"),
+                                t!(
+                                    "%{count} albums in your library",
+                                    count = self.state.albums.len()
+                                ),
+                                cx,
+                            )))
+                            .child(self.render_album_sort_button(cx))
+                            .child(self.header_refresh_button(
+                                "refresh-albums",
+                                t!("Refresh albums"),
+                                self.state.albums.loading(),
+                                cx,
+                                |this, _cx| this.load_albums(),
+                            )),
+                    )
+                    .child(self.collection_body(
+                        state,
+                        "retry-albums",
+                        Self::load_more_albums,
+                        cx,
+                        || match state {
+                            PageState::Loading => self.render_album_skeleton_grid(window, cx),
+                            PageState::Empty => {
+                                empty_library(AppIcon::Albums, t!("No albums yet").into())
+                            }
+                            _ => {
+                                self.render_virtual_album_grid(AlbumGridSource::Albums, cx, window)
+                            }
+                        },
+                    ))
+                    .into_any_element()
+            }
             View::Genres => {
                 // 有旧数据（磁盘缓存）时直接渲染，仅在后台重验证中提示；
                 // 首次无缓存才显示骨架屏。
@@ -182,6 +213,12 @@ impl NavidromeApp {
                         count = self.state.genres.len()
                     )
                 };
+
+                let state = PageState::new(
+                    self.state.genres.is_empty(),
+                    self.state.genres.loading(),
+                    self.state.genres.failed(),
+                );
                 v_flex()
                     .gap_6()
                     .child(
@@ -202,26 +239,28 @@ impl NavidromeApp {
                                 |this, _cx| this.load_genres(),
                             )),
                     )
-                    .child(
-                        if self.state.genres.is_empty() && self.state.genres.loading() {
-                            self.render_album_skeleton_grid(window, cx)
-                        } else if self.state.genres.is_empty() {
-                            empty_state(
+                    .child(self.collection_body(
+                        state,
+                        "retry-genres",
+                        Self::load_genres,
+                        cx,
+                        || match state {
+                            PageState::Loading => self.render_album_skeleton_grid(window, cx),
+                            PageState::Empty => empty_library(
                                 AppIcon::Genres,
-                                t!("No genres in your library yet."),
-                                None,
-                                cx,
-                            )
-                        } else {
-                            self.render_genre_grid(window, cx)
+                                t!("No genres in your library yet.").into(),
+                            ),
+                            _ => self.render_genre_grid(window, cx),
                         },
-                    )
+                    ))
                     .into_any_element()
             }
             View::GenreDetail => {
                 let Some(detail) = self.state.genres.detail() else {
                     return div().child(t!("Genre not found")).into_any_element();
                 };
+
+                let state = PageState::paged(detail.albums());
                 v_flex()
                     .gap_6()
                     .child(self.page_header(
@@ -229,24 +268,24 @@ impl NavidromeApp {
                         t!("%{count} albums", count = detail.albums().len()),
                         cx,
                     ))
-                    .child(if detail.albums().is_empty() && detail.albums().loading() {
-                        self.render_album_skeleton_grid(window, cx)
-                    } else if detail.albums().is_empty() {
-                        div()
-                            .text_sm()
-                            .text_color(cx.theme().muted_foreground)
-                            .child(t!("No albums in this genre yet."))
-                            .into_any_element()
-                    } else {
-                        self.render_virtual_album_grid(AlbumGridSource::GenreDetail, cx, window)
-                    })
-                    .when(detail.albums().failed(), |this| {
-                        this.child(
-                            self.render_retry_row("retry-genre-albums", cx, |this, _cx| {
-                                this.load_more_genre_albums()
-                            }),
-                        )
-                    })
+                    .child(self.collection_body(
+                        state,
+                        "retry-genre-albums",
+                        Self::load_more_genre_albums,
+                        cx,
+                        || match state {
+                            PageState::Loading => self.render_album_skeleton_grid(window, cx),
+                            PageState::Empty => empty_library(
+                                AppIcon::Albums,
+                                t!("No albums in this genre yet.").into(),
+                            ),
+                            _ => self.render_virtual_album_grid(
+                                AlbumGridSource::GenreDetail,
+                                cx,
+                                window,
+                            ),
+                        },
+                    ))
                     .into_any_element()
             }
             _ => unreachable!("non-library view passed to render_library_browse"),

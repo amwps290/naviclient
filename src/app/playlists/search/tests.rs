@@ -208,3 +208,48 @@ async fn empty_playlist_publishes_an_empty_index_and_loading_failure_does_not() 
         task.await.unwrap();
     }
 }
+
+#[tokio::test]
+async fn offline_playlists_complete_empty_or_batched_with_a_matching_search_index() {
+    for count in [0, 1, 128, 129, 1050] {
+        let mut library = crate::app::playlists::library::PlaylistLibrary::default();
+        let playlist = Playlist {
+            id: "offline".into(),
+            ..Default::default()
+        };
+        library.select(playlist.clone());
+        let request = library
+            .begin_detail(&mut LibraryRequests::default())
+            .unwrap();
+        let songs = (0..count)
+            .map(|index| Song {
+                id: index.to_string(),
+                title: format!("Track {index}"),
+                ..Default::default()
+            })
+            .collect();
+        let (tx, rx) = mpsc::channel();
+        let (updates, mut receiver) = playlist_update_channel();
+        let task = tokio::spawn(load_offline_playlist(playlist, songs, request, updates, tx));
+        while let Some(update) = receiver.recv().await {
+            if let PlaylistUpdate::Batch { songs, .. } = &update {
+                assert!((1..=crate::playlist::loading::PLAYLIST_BATCH_SIZE).contains(&songs.len()));
+            }
+            library.apply_detail_update(request, update).unwrap();
+        }
+        task.await.unwrap();
+        assert!(library.detail_ready());
+        assert_eq!(library.songs().len(), count);
+        let Msg::PlaylistIndexed {
+            request: owner,
+            index,
+        } = rx.try_recv().unwrap()
+        else {
+            panic!("missing search index")
+        };
+        assert_eq!(owner, request);
+        assert_eq!(index.len(), count);
+        library.accept_search_index(owner, index);
+        assert!(library.search.indexed(owner));
+    }
+}
