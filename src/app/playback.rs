@@ -1,6 +1,7 @@
 //! Playback requests, progression, reconnects, sessions and listening history.
 
 pub(in crate::app) mod advance;
+pub(in crate::app) mod availability;
 pub(in crate::app) mod display;
 pub(in crate::app) mod lifecycle;
 pub(in crate::app) mod listening;

@@ -146,7 +146,7 @@ impl NavidromeApp {
     pub(super) fn activate_song_row(&mut self, scope: SongScope, index: usize) {
         if let Some(playback) = self.state.song_playback_at(scope, index) {
             self.select_song_row(scope, index);
-            self.apply_song_playback(playback);
+            self.apply_song_playback(scope, playback);
         }
     }
 
@@ -154,7 +154,7 @@ impl NavidromeApp {
     /// event's song. Queue rows only select the existing occurrence.
     pub(in crate::app) fn play_song_at_scope(&mut self, scope: SongScope, index: usize) {
         if let Some(playback) = self.state.song_playback_at(scope, index) {
-            self.apply_song_playback(playback);
+            self.apply_song_playback(scope, playback);
         }
     }
 
@@ -162,16 +162,15 @@ impl NavidromeApp {
     /// selected occurrence without replacing the queue with a selected subset.
     pub(in crate::app) fn play_selected_songs(&mut self, scope: SongScope) {
         if let Some(playback) = self.state.selected_playback(scope) {
-            self.apply_song_playback(playback);
+            self.apply_song_playback(scope, playback);
         }
     }
 
-    fn apply_song_playback(&mut self, playback: SongPlayback) {
+    fn apply_song_playback(&mut self, scope: SongScope, playback: SongPlayback) {
         match playback {
             SongPlayback::QueueIndex(index) => {
                 let mut history = ShuffleHistory::default();
                 history.start(index);
-                self.prepare_manual_queue_change();
                 if self.play_queue_index_with_history(index, history) {
                     self.save_session();
                 }
@@ -181,20 +180,9 @@ impl NavidromeApp {
                 index,
                 origin,
             } => {
-                let is_mixed = {
-                    let mut first = None;
-                    songs
-                        .iter()
-                        .filter_map(|song| song.source.as_ref())
-                        .any(|source| match first {
-                            None => {
-                                first = Some(source);
-                                false
-                            }
-                            Some(existing) => existing != source,
-                        })
-                };
-                if is_mixed {
+                if scope == SongScope::LocalPlaylist {
+                    self.play_local_tracks(songs, index);
+                } else if Song::has_mixed_sources(&songs) {
                     self.replace_queue_and_play_mixed(songs, index, origin);
                 } else {
                     self.replace_queue_and_play(songs, index, origin);

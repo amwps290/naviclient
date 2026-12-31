@@ -310,6 +310,14 @@ JavaScript runtime.
 - Create, rename, and delete Navidrome playlists; add songs or whole albums,
   save the current queue as a playlist, and move or remove individual entries.
   Duplicate tracks keep their order; shared playlists owned by others are read-only.
+- Mixed local playlists, queues and history show the music source on each row.
+  Hover over the badge or open **Song info…** to see the provider and profile.
+  Healthy single-source lists omit repeated badges. If a source was removed,
+  a sign-in is required or an offline copy is missing, the row explains why
+  playback is unavailable. The local playlist keeps the entry: you can still
+  select, reorder or remove it. These checks use current configuration and
+  in-memory status; network reachability and files on disk are checked at
+  playback time, not by probing every row as you scroll.
 - Local playlists can be reordered by dragging rows or using Move up/down in
   the row menu. Clear column sorting first: click the sorted column until its
   arrow disappears to return to the saved order.
@@ -707,6 +715,7 @@ acquire/release ordering for completion and relaxed ordering for byte progress.
 - `src/app/songs/selection.rs` - scoped cursor, multi-selection, fixed range anchors and bounded remapping after list changes
 - `src/app/songs/scope.rs` - nine typed list scopes shared by rendering, selection, scrolling, playback and menus, with stable IDs, page/drawer routing and layout rules
 - `src/app/songs/playback.rs` - shared row, detail-page and multi-selection queue actions, validated playback plans and existing queue targeting; full-list appends retain scope origins while selected appends remain manual
+- `src/app/songs/source_badge.rs` and `src/app/playback/availability.rs` - per-track source identification and known playback blockers for mixed lists
 - `src/app/songs/density.rs` - shared row and artwork sizes, cover prefetch ranges and scroll anchoring across density changes
 - `src/app/songs/view.rs` and `src/app/songs/row_view.rs` - virtualized list layout with its multi-selection toolbar, and individual song rows with their playing/hover indicators
 - `src/app/songs/row_actions.rs` - shared row event dispatch with queue occurrence resolution for delayed clicks, moves, removals and menu opening

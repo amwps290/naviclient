@@ -159,7 +159,22 @@ impl NavidromeApp {
         edit: SourceQueueEdit,
     ) -> Option<Vec<Song>> {
         let song = songs.first()?;
-        let Some(api) = self.source_for_song(song).cloned() else {
+        if self
+            .track_issue(song, self.song_offline_status(song))
+            .is_some()
+        {
+            self.notify_error(t!(
+                "Cannot edit the queue. The track’s source is unavailable."
+            ));
+            return None;
+        }
+        // An inactive but configured owner can still receive an edit in its
+        // own saved queue. Resolve the client only on the explicit action.
+        let Some(api) = self.source_for_song(song).cloned().or_else(|| {
+            song.source
+                .as_ref()
+                .and_then(|id| self.available_source(id))
+        }) else {
             self.notify_error(t!(
                 "Cannot edit the queue. The track’s source is unavailable."
             ));

@@ -379,12 +379,17 @@ impl NavidromeApp {
 
     fn queue_drawer_subtitle(&self, tab: QueueDrawerTab, visible_count: usize) -> String {
         let mut parts = Vec::new();
-        parts.extend(queue_owner_label(
-            &self.config,
-            self.playback_source.as_ref().map(MusicSource::id),
-            self.session.mixed(),
-            tab,
-        ));
+        // A mixed session does not imply mixed history, or vice versa.
+        if tab == QueueDrawerTab::History && self.state.mixed_song_list(SongScope::History) {
+            parts.push(t!("Mixed sources").into_owned());
+        } else {
+            parts.extend(queue_owner_label(
+                &self.config,
+                self.playback_source.as_ref().map(MusicSource::id),
+                self.session.mixed(),
+                tab,
+            ));
+        }
         parts.push(t!("%{count} tracks", count = visible_count).to_string());
         if tab == QueueDrawerTab::UpNext && visible_count > 0 {
             let total_secs = self.state.queue.total_duration_secs();

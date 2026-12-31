@@ -1,6 +1,7 @@
 //! Song row layout, current/selected highlights and event targets.
 
 use super::row_actions::{SongDrag, SongRowTarget};
+use super::source_badge::SourceBadge;
 use crate::app::prelude::*;
 use crate::app::shell::view_helpers::item_instance_key;
 use crate::offline::OfflineTrackStatus;
@@ -10,6 +11,19 @@ use interaction::RowState;
 mod interaction;
 #[cfg(test)]
 mod tests;
+
+#[derive(Clone, Copy)]
+pub(super) struct RowLayout {
+    pub(super) compact_columns: bool,
+    pub(super) keyboard: bool,
+    pub(super) mixed: bool,
+}
+
+struct TrackBadges {
+    origin: Option<SharedString>,
+    offline: OfflineTrackStatus,
+    source: Option<SourceBadge>,
+}
 
 struct SongDragPreview {
     label: SharedString,
@@ -78,15 +92,19 @@ impl NavidromeApp {
     }
 
     /// Resolve the live scoped row or queue occurrence when handling an event.
-    pub(in crate::app) fn render_song_row(
+    pub(super) fn render_song_row(
         &self,
         scope: SongScope,
         index: usize,
-        compact_columns: bool,
-        keyboard: bool,
+        layout: RowLayout,
         playback: &PlaybackState,
         cx: &Context<Self>,
     ) -> gpui_kit::AnyElement {
+        let RowLayout {
+            compact_columns,
+            keyboard,
+            mixed,
+        } = layout;
         let editable = scope == SongScope::Queue;
         let Some(target) = SongRowTarget::capture(&self.state, scope, index) else {
             return div().into_any_element();
@@ -118,7 +136,10 @@ impl NavidromeApp {
         let menu_app = cx.entity().downgrade();
         let button_menu_app = menu_app.clone();
         let density = self.config.song_list_density;
-        let row_state = RowState::new(&self.state, scope, index, song, playback, keyboard, density);
+        let offline = self.song_offline_status(song);
+        let badge = self.row_source_badge(scope, song, mixed, offline);
+        let row_state = RowState::new(&self.state, scope, index, song, playback, keyboard, density)
+            .with_badge(badge.as_ref());
         let current = row_state.current;
         let p = palette(cx);
         let dark = cx.theme().is_dark();
@@ -219,8 +240,11 @@ impl NavidromeApp {
             current,
             compact_columns,
             self.row_subtitle(scope, compact_columns, song, &key, cx),
-            recommendation_label.map(Into::into),
-            self.song_offline_status(song),
+            TrackBadges {
+                origin: recommendation_label.map(Into::into),
+                offline,
+                source: badge,
+            },
             cx,
         ))
         .when(!compact_columns, |row| {
@@ -307,6 +331,7 @@ impl NavidromeApp {
                 .when(
                     !editable
                         && !compact_columns
+                        && (scope != SongScope::LocalPlaylist || song.source.is_some())
                         && self.browsing_owns_song(song)
                         && self
                             .api
@@ -410,17 +435,22 @@ impl NavidromeApp {
     }
 }
 
-/// Give the title the first line. Queue origin and offline status belong on
-/// separate lines so two badges cannot consume the entire drawer column.
+/// Keep the title and offline status on the first line. The source and
+/// recommendation chips share a bounded portion of the second line.
 fn track_text(
     title: String,
     current: bool,
     compact: bool,
     subtitle: Option<gpui_kit::AnyElement>,
-    origin: Option<SharedString>,
-    offline: OfflineTrackStatus,
+    badges: TrackBadges,
     cx: &App,
 ) -> gpui_kit::Div {
+    let TrackBadges {
+        origin,
+        offline,
+        source,
+    } = badges;
+    let has_source = source.is_some();
     let p = palette(cx);
     v_flex()
         .flex_1()
@@ -495,13 +525,32 @@ fn track_text(
                     .text_size(px(tokens::META))
                     .line_height(px(18.0))
                     .text_color(p.text_secondary)
-                    .child(div().flex_1().min_w_0().overflow_hidden().child(subtitle))
+                    .child(
+                        div().flex_1().min_w_0().overflow_hidden().child(
+                            match source.as_ref().and_then(SourceBadge::reason_view) {
+                                Some((reason, detail)) => div()
+                                    .id("row-unavailable")
+                                    .debug_selector(|| "row-unavailable".into())
+                                    .text_color(cx.theme().danger)
+                                    .truncate()
+                                    .child(reason)
+                                    .tooltip(move |window, cx| {
+                                        Tooltip::new(detail.clone()).build(window, cx)
+                                    })
+                                    .into_any_element(),
+                                None => subtitle,
+                            },
+                        ),
+                    )
+                    .when_some(source, |this, badge| {
+                        this.child(badge.render(origin.is_some(), cx))
+                    })
                     .when_some(origin, |this, label| {
                         this.child(
                             div()
                                 .id("song-origin")
                                 .debug_selector(|| "row-origin".into())
-                                .max_w(relative(0.5))
+                                .max_w(relative(if has_source { 0.24 } else { 0.5 }))
                                 .min_w_0()
                                 .truncate()
                                 .px(px(5.0))

@@ -8,6 +8,8 @@ struct RowProbe {
     scope: SongScope,
     actions: Vec<SongRowClickAction>,
     density: SongListDensity,
+    source: Option<SourceBadge>,
+    width: f32,
 }
 
 impl Render for RowProbe {
@@ -24,8 +26,9 @@ impl Render for RowProbe {
             },
             window.last_input_was_keyboard(),
             self.density,
-        );
-        div().pt(px(40.)).w(px(320.)).child(
+        )
+        .with_badge(self.source.as_ref());
+        div().pt(px(40.)).w(px(self.width)).child(
             row.surface(
                 "probe",
                 "song-row-probe".into(),
@@ -66,8 +69,11 @@ impl Render for RowProbe {
                             .child("Artist".repeat(12))
                             .into_any_element(),
                     ),
-                    Some("Artist radio".into()),
-                    OfflineTrackStatus::Downloading,
+                    TrackBadges {
+                        origin: Some("Artist radio".into()),
+                        offline: OfflineTrackStatus::Downloading,
+                        source: self.source.clone(),
+                    },
                     cx,
                 )
                 .debug_selector(|| "row-body".into()),
@@ -97,6 +103,8 @@ fn harness(cx: &mut TestAppContext) -> (Entity<RowProbe>, VisualTestContext) {
             scope: SongScope::Queue,
             actions: Vec::new(),
             density: SongListDensity::Standard,
+            source: None,
+            width: 320.,
         });
         probe = Some(entity.clone());
         gpui_kit::component::Root::new(entity, window, cx)
@@ -242,7 +250,12 @@ fn aria(visual: &mut VisualTestContext) -> serde_json::Value {
         .unwrap()
         .values()
         .map(|node| &node["aria"])
-        .find(|node| node["role"] == "ListItem" && node["label"] == "Track A")
+        .find(|node| {
+            node["role"] == "ListItem"
+                && node["label"]
+                    .as_str()
+                    .is_some_and(|text| text.starts_with("Track A"))
+        })
         .unwrap()
         .clone()
 }
@@ -329,4 +342,94 @@ fn density_keeps_drawer_metadata_and_play_target_inside_each_row(cx: &mut TestAp
         draw(&mut visual);
     }
     visual.update(|_, cx| assert_eq!(probe.read(cx).actions, [SongRowClickAction::Play; 3]));
+}
+
+#[gpui_kit::test]
+fn mixed_drawer_metadata_fits_with_offline_and_origin_badges_in_all_densities(
+    cx: &mut TestAppContext,
+) {
+    use crate::source::{ProviderKind, SourceId};
+    let (row, mut visual) = harness(cx);
+    assert!(visual.debug_bounds("row-source").is_none());
+    let config = Config {
+        servers: vec![ServerProfile {
+            id: "srv".into(),
+            name: "家庭音乐库 · 長來源名稱 · very long library name".repeat(10),
+            ..Default::default()
+        }],
+        ..Default::default()
+    };
+    let owner = SourceId::new(ProviderKind::OpenSubsonic, "srv");
+    for width in [320., 380.] {
+        for density in SongListDensity::ALL {
+            row.update(&mut visual, |this, cx| {
+                this.source = SourceBadge::for_row(&config, Some(&owner), true, None);
+                this.density = density;
+                this.width = width;
+                cx.notify();
+            });
+            draw(&mut visual);
+            let body = visual.debug_bounds("row-body").unwrap();
+            let title = visual.debug_bounds("row-title").unwrap();
+            let source = visual.debug_bounds("row-source").unwrap();
+            let artist = visual.debug_bounds("row-artist").unwrap();
+            let origin = visual.debug_bounds("row-origin").unwrap();
+            assert!(
+                title.size.width > px(90.) && title.bottom() <= source.top(),
+                "{title:?} {source:?}"
+            );
+            assert!(
+                artist.size.width >= px(30.) && artist.right() <= source.left(),
+                "{artist:?} {source:?}"
+            );
+            assert!(
+                source.right() <= origin.left() && origin.right() <= body.right(),
+                "{source:?} {origin:?} {body:?}"
+            );
+            assert!(source.size.width >= px(38.) && source.bottom() <= body.bottom());
+            assert!(body.size.height <= px(density.row_height()));
+        }
+    }
+    let play = hover(&mut visual);
+    visual.simulate_click(play, Modifiers::default());
+    draw(&mut visual);
+    assert_eq!(
+        row.read_with(&visual, |this, _| this.actions.clone()),
+        [SongRowClickAction::Play]
+    );
+}
+
+#[gpui_kit::test]
+fn unavailable_row_explains_the_source_and_remains_selectable(cx: &mut TestAppContext) {
+    use crate::app::playback::availability::SourceIssue;
+    use crate::source::{ProviderKind, SourceId};
+    let (row, mut visual) = harness(cx);
+    visual.simulate_accessibility_activation();
+    let owner = SourceId::new(ProviderKind::WebDav, "removed");
+    row.update(&mut visual, |this, cx| {
+        this.source = SourceBadge::for_row(
+            &Config::default(),
+            Some(&owner),
+            true,
+            Some(SourceIssue::Removed),
+        );
+        this.density = SongListDensity::Compact;
+        cx.notify();
+    });
+    let accessible = aria(&mut visual);
+    let label = accessible["label"].as_str().unwrap();
+    assert!(label.contains("WebDAV") && label.contains(SourceIssue::Removed.message().as_ref()));
+    let reason = visual.debug_bounds("row-unavailable").unwrap();
+    let source = visual.debug_bounds("row-source").unwrap();
+    assert!(reason.size.width > px(30.) && reason.right() <= source.left());
+    let body = visual.debug_bounds("row-body").unwrap();
+    visual.simulate_mouse_move(body.center(), None, Modifiers::default());
+    draw(&mut visual);
+    assert!(visual.debug_bounds("row-play").is_none());
+    visual.simulate_click(body.center(), Modifiers::default());
+    assert_eq!(aria(&mut visual)["selected"], true);
+    assert_eq!(
+        row.read_with(&visual, |this, _| this.actions.clone()),
+        [SongRowClickAction::Select]
+    );
 }

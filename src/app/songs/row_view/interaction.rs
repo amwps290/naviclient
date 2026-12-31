@@ -12,6 +12,7 @@ pub(super) struct RowState {
     // None = ordinary list, Some(false) = unselected row during multi-select.
     checked: Option<bool>,
     ready: bool,
+    source_description: Option<SharedString>,
     density: SongListDensity,
 }
 
@@ -45,8 +46,17 @@ impl RowState {
                 .filter(|m| m.scope == scope)
                 .map(|_| selection.contains(scope, index)),
             ready: state.song_scope_ready(scope),
+            source_description: None,
             density,
         }
+    }
+
+    pub(super) fn with_badge(mut self, badge: Option<&super::SourceBadge>) -> Self {
+        if let Some(badge) = badge {
+            self.ready &= badge.reason.is_none();
+            self.source_description = Some(badge.description.clone());
+        }
+        self
     }
 
     fn selected(&self) -> bool {
@@ -64,6 +74,10 @@ impl RowState {
         dispatch: impl Fn(&mut V, SongRowClickAction, &mut Context<V>) + Copy + 'static,
     ) -> Stateful<Div> {
         let p = palette(cx);
+        let label = match &self.source_description {
+            Some(source) => SharedString::from(format!("{label} · {source}")),
+            None => label,
+        };
         let multi_selected = self.checked == Some(true);
         let single_selected = self.checked.is_none() && self.cursor;
         let show_play = self.ready && self.checked.is_none();

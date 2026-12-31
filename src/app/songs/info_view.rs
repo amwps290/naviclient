@@ -208,6 +208,19 @@ impl NavidromeApp {
 
         let mut rows = Vec::new();
         rows.push(info_row(&t!("Title"), song.title.clone(), false, None));
+        if let Some(owner) = song.source.as_ref() {
+            let issue = self.track_issue(song, self.song_offline_status(song));
+            if let Some(badge) =
+                super::source_badge::SourceBadge::for_row(&self.config, Some(owner), true, issue)
+            {
+                rows.push(info_row(
+                    &t!("Music source"),
+                    badge.description.to_string(),
+                    false,
+                    None,
+                ));
+            }
+        }
         if let Some(part) = &song.bilibili_part {
             rows.push(info_row(
                 &t!("Uploader"),

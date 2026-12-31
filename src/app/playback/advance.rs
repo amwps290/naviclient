@@ -23,6 +23,8 @@ impl NavidromeApp {
         else {
             return false;
         };
+        // Reject an unavailable row before disturbing pending playback.
+        self.prepare_manual_queue_change();
         self.activate_playback_start(start.with_history(history))
     }
 
@@ -47,6 +49,13 @@ impl NavidromeApp {
         position: Duration,
         selection: Selection,
     ) -> Option<UnresolvedStart> {
+        // Recheck after a delayed row/menu click or queue advance. An old
+        // provider handle must not resurrect a removed or signed-out owner.
+        let song = target.song();
+        if let Some(issue) = self.track_issue(song, self.song_offline_status(song)) {
+            self.report_source_issue(song, issue);
+            return None;
+        }
         let mut source = target
             .source(self.api.as_ref(), self.playback_source.as_ref())
             .cloned();

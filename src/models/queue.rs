@@ -68,6 +68,9 @@ impl Clone for QueueEntry {
 #[derive(Debug, Default)]
 pub struct PlaybackQueue {
     entries: Vec<QueueEntry>,
+    // The drawer needs the actual contents, not the persistent session kind.
+    // Avoid walking a long single-source queue on every frame.
+    mixed: std::sync::OnceLock<bool>,
 }
 
 impl PlaybackQueue {
@@ -77,7 +80,7 @@ impl PlaybackQueue {
         if self.songs().any(|song| !song.belongs_to(source)) {
             return false;
         }
-        for entry in &mut self.entries {
+        for entry in self.entries_mut() {
             entry.song.source = Some(source.clone());
         }
         true
@@ -86,7 +89,7 @@ impl PlaybackQueue {
     /// Fill in `source` only for legacy entries without an explicit owner,
     /// preserving heterogeneous owners for cross-source playlists.
     pub fn bind_missing_sources(&mut self, default_source: &SourceId) {
-        for entry in &mut self.entries {
+        for entry in self.entries_mut() {
             if entry.song.source.is_none() {
                 entry.song.source = Some(default_source.clone());
             }
@@ -95,18 +98,19 @@ impl PlaybackQueue {
 
     /// Returns whether the queue contains tracks explicitly owned by more than one source.
     pub fn has_mixed_sources(&self) -> bool {
-        let mut first: Option<&SourceId> = None;
-        for source in self.songs().filter_map(|song| song.source.as_ref()) {
-            match first {
-                None => first = Some(source),
-                Some(existing) if existing != source => return true,
-                _ => {}
-            }
-        }
-        false
+        *self
+            .mixed
+            .get_or_init(|| Song::has_mixed_sources(self.songs()))
     }
+
+    fn entries_mut(&mut self) -> &mut Vec<QueueEntry> {
+        self.mixed.take();
+        &mut self.entries
+    }
+
     pub fn from_songs(songs: Vec<Song>, origin: QueueOrigin) -> Self {
         Self {
+            mixed: Default::default(),
             entries: songs
                 .into_iter()
                 .map(|song| QueueEntry::new(song, origin))
@@ -117,6 +121,7 @@ impl PlaybackQueue {
     pub fn from_snapshot(songs: Vec<Song>, origins: Vec<QueueOrigin>) -> Self {
         let origins = normalize_queue_origins(origins, songs.len());
         Self {
+            mixed: Default::default(),
             entries: songs
                 .into_iter()
                 .zip(origins)
@@ -180,12 +185,13 @@ impl PlaybackQueue {
     pub(crate) fn clone_with_identities(&self) -> Self {
         Self {
             entries: self.entries.iter().map(QueueEntry::clone_with_id).collect(),
+            mixed: self.mixed.clone(),
         }
     }
 
     pub(crate) fn retain_indexed(&mut self, mut keep: impl FnMut(usize) -> bool) {
         let mut index = 0;
-        self.entries.retain(|_| {
+        self.entries_mut().retain(|_| {
             let kept = keep(index);
             index += 1;
             kept
@@ -202,7 +208,7 @@ impl PlaybackQueue {
     /// Consume prepared songs, creating new occurrences without cloning metadata.
     pub fn insert(&mut self, index: usize, songs: Vec<Song>, origin: QueueOrigin) {
         let index = index.min(self.len());
-        self.entries.splice(
+        self.entries_mut().splice(
             index..index,
             songs.into_iter().map(|song| QueueEntry::new(song, origin)),
         );
@@ -210,24 +216,24 @@ impl PlaybackQueue {
 
     /// Mirror a later addition into an undo snapshot without minting new occurrences.
     pub(crate) fn insert_with_identities(&mut self, at: usize, entries: &[QueueEntry]) {
-        self.entries
+        self.entries_mut()
             .splice(at..at, entries.iter().map(QueueEntry::clone_with_id));
     }
 
     pub fn append_entries(&mut self, entries: impl IntoIterator<Item = QueueEntry>) {
-        self.entries.extend(entries);
+        self.entries_mut().extend(entries);
     }
 
     pub fn remove(&mut self, index: usize) -> Option<QueueEntry> {
-        (index < self.len()).then(|| self.entries.remove(index))
+        (index < self.len()).then(|| self.entries_mut().remove(index))
     }
 
     pub fn truncate(&mut self, len: usize) {
-        self.entries.truncate(len);
+        self.entries_mut().truncate(len);
     }
 
     pub fn clear(&mut self) {
-        self.entries.clear();
+        self.entries_mut().clear();
     }
 
     pub fn move_entry(&mut self, from: usize, to: usize) -> bool {

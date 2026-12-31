@@ -71,6 +71,15 @@ impl std::ops::Index<usize> for SongList<'_> {
 }
 
 impl AppState {
+    pub(in crate::app) fn mixed_song_list(&self, scope: SongScope) -> bool {
+        match scope {
+            SongScope::LocalPlaylist => self.active_local_source_count > 1,
+            SongScope::Queue => self.queue.has_mixed_sources(),
+            SongScope::History => Song::has_mixed_sources(self.listening.recent_songs()),
+            _ => false,
+        }
+    }
+
     pub(in crate::app) fn clear_song_selection_for_scope(&mut self, scope: SongScope) {
         self.song_selection.clear_scope(scope);
         self.refresh_song_sort_for_scope(scope);

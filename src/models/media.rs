@@ -232,6 +232,16 @@ impl Song {
             .map(|source| MediaKey::new(source, &self.id))
     }
 
+    /// Only explicit owners establish a mix. Legacy payloads are bound when
+    /// restored from a source-specific session, never by their remote IDs.
+    pub(crate) fn has_mixed_sources<'a>(songs: impl IntoIterator<Item = &'a Self>) -> bool {
+        let mut owners = songs.into_iter().filter_map(|song| song.source.as_ref());
+        let Some(first) = owners.next() else {
+            return false;
+        };
+        owners.any(|owner| owner != first)
+    }
+
     pub fn belongs_to(&self, source: &SourceId) -> bool {
         self.source.as_ref().is_none_or(|owner| owner == source)
     }

@@ -184,27 +184,18 @@ impl NavidromeApp {
         }
     }
 
-    /// Look up a song's decoded cover.
-    ///
-    /// The cover is stored under whichever source `ensure_song_cover` resolved,
-    /// which may be the browsing API or the playback source rather than
-    /// `song.source`/`session.source`. Reading only those two meant a cover
-    /// that had loaded successfully could still render as the placeholder, so
-    /// every candidate source that `ensure_song_cover` could have used is
-    /// consulted here in the same order.
-    /// 同一首歌的封面可能落在下列任一 source 下（列表数据常只带
-    /// `song.source`，而加载用的是解析出的音源）。图像、调色板与需求登记
-    /// 必须使用同一组候选，否则加载成功仍会读不到。
+    /// Explicit owners are authoritative even on a cache miss. Another
+    /// library may reuse the very same cover ID for unrelated artwork.
     pub(in crate::app) fn song_cover_sources<'a>(
         &'a self,
         song: &'a Song,
     ) -> impl Iterator<Item = &'a SourceId> + 'a {
-        song.source
-            .as_ref()
-            .or_else(|| self.session.source())
-            .into_iter()
-            .chain(self.api.as_ref().map(|api| api.id()))
-            .chain(self.playback_source.as_ref().map(|api| api.id()))
+        cover_sources(
+            song.source.as_ref(),
+            self.session.source(),
+            self.api.as_ref().map(MusicSource::id),
+            self.playback_source.as_ref().map(MusicSource::id),
+        )
     }
 
     pub(in crate::app) fn song_cover_image(&self, song: &Song) -> Option<&Arc<GpuiImage>> {
@@ -306,5 +297,39 @@ impl NavidromeApp {
         self.playback_server = None;
         self.config.playback_source = None;
         self.config.resume_mixed_queue = false;
+    }
+}
+
+fn cover_sources<'a>(
+    owner: Option<&'a SourceId>,
+    session: Option<&'a SourceId>,
+    browsing: Option<&'a SourceId>,
+    playing: Option<&'a SourceId>,
+) -> impl Iterator<Item = &'a SourceId> {
+    let candidates = match owner {
+        Some(id) => [Some(id), None, None],
+        None => [session, browsing, playing],
+    };
+    candidates.into_iter().flatten()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::source::ProviderKind;
+
+    #[test]
+    fn explicit_owner_never_falls_back_to_an_unrelated_library_for_reused_artwork_ids() {
+        let a = SourceId::new(ProviderKind::OpenSubsonic, "a");
+        let b = SourceId::new(ProviderKind::WebDav, "a");
+        let c = SourceId::new(ProviderKind::OpenSubsonic, "b");
+        assert_eq!(
+            cover_sources(Some(&c), Some(&a), Some(&a), Some(&b)).collect::<Vec<_>>(),
+            [&c]
+        );
+        assert_eq!(
+            cover_sources(None, Some(&a), Some(&b), None).collect::<Vec<_>>(),
+            [&a, &b]
+        );
     }
 }

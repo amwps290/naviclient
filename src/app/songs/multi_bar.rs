@@ -110,15 +110,23 @@ fn available_actions(
     let caps = browsing
         .map(|id| id.provider.capabilities())
         .unwrap_or_default();
-    let owned = browsing.is_some_and(|id| {
-        state
+    // A local playlist has no default owner. Do not silently attach a
+    // legacy unowned row to the current library when copying or editing.
+    let qualified = scope != SongScope::LocalPlaylist
+        || state
             .selected_song_iter(scope)
-            .all(|song| song.belongs_to(id))
-    });
+            .all(|song| song.source.is_some());
+    let owned = qualified
+        && browsing.is_some_and(|id| {
+            state
+                .selected_song_iter(scope)
+                .all(|song| song.belongs_to(id))
+        });
     // A mixed selection can be saved locally, but cannot be appended to a
     // source-specific queue or sent as bare IDs to the currently browsed server.
-    let can_queue = state.song_scope_ready(scope)
-        && (!scope.is_drawer()
+    let can_queue = qualified
+        && state.song_scope_ready(scope)
+        && (!(scope.is_drawer() || scope == SongScope::LocalPlaylist)
             || queue_owner.is_some_and(|id| {
                 state
                     .selected_song_iter(scope)
@@ -127,7 +135,7 @@ fn available_actions(
     let mut actions = vec![
         (Action::Next, can_queue),
         (Action::Append, can_queue),
-        (Action::LocalPlaylist, true),
+        (Action::LocalPlaylist, qualified),
     ];
     if caps.playlist_write {
         actions.push((Action::Playlist, owned && !state.playlists.editing()));
@@ -145,8 +153,15 @@ impl NavidromeApp {
             .state
             .selected_song_iter(scope)
             .next()
-            .and_then(|song| self.source_for_song(song))
-            .map(MusicSource::id);
+            .filter(|song| {
+                self.track_issue(song, self.song_offline_status(song))
+                    .is_none()
+            })
+            .and_then(|song| {
+                song.source
+                    .as_ref()
+                    .or_else(|| self.api.as_ref().map(MusicSource::id))
+            });
         let mut actions = available_actions(
             &self.state,
             scope,
@@ -169,6 +184,15 @@ impl NavidromeApp {
         if self.first_selected_index(scope).is_none()
             || self.state.active_song_list_scope() != Some(scope)
             || self.state.settings.open
+        {
+            return;
+        }
+        if scope == SongScope::LocalPlaylist
+            && matches!(
+                action,
+                Action::Next | Action::Append | Action::LocalPlaylist
+            )
+            && !self.secondary_actions(scope).contains(&(action, true))
         {
             return;
         }

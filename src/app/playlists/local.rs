@@ -65,6 +65,8 @@ impl AppState {
     }
 
     pub(in crate::app) fn set_active_local_playlist(&mut self, playlist: Option<LocalPlaylist>) {
+        self.active_local_source_count =
+            playlist.as_ref().map_or(0, |p| p.distinct_sources().len());
         self.active_local_playlist = playlist;
         // Rebuild any sorted projection against the new data, not the previous list.
         self.clear_song_selection_for_scope(SongScope::LocalPlaylist);
@@ -119,9 +121,21 @@ impl NavidromeApp {
         else {
             return;
         };
-        if songs.is_empty() {
+        self.play_local_tracks(songs, index);
+    }
+
+    pub(in crate::app) fn play_local_tracks(&mut self, mut songs: Vec<Song>, index: usize) {
+        let Some(song) = songs.get(index) else {
+            return;
+        };
+        if song.source.is_none() {
+            self.report_source_issue(
+                song,
+                crate::app::playback::availability::SourceIssue::Unknown,
+            );
             return;
         }
+        let index = qualified_local_index(&mut songs, index);
         self.replace_queue_and_play_mixed(songs, index, QueueOrigin::Playlist);
     }
 
@@ -747,7 +761,8 @@ impl NavidromeApp {
                     let hover_key = format!("local-playlist-card-{}", playlist.id);
                     let hovered = self.state.hovered_item.as_deref() == Some(hover_key.as_str());
                     let hover_key_cb = hover_key.clone();
-                    let subtitle = local_playlist_card_subtitle(playlist);
+                    let subtitle =
+                        local_playlist_card_subtitle(playlist, playlist.distinct_sources().len());
 
                     v_flex()
                         .id(SharedString::from(hover_key))
@@ -955,7 +970,7 @@ impl NavidromeApp {
 
         let cover_song = playlist.cover_song().cloned();
         let cover_id = cover_song.as_ref().and_then(|song| song.cover_art.clone());
-        let subtitle = local_playlist_card_subtitle(playlist);
+        let subtitle = local_playlist_card_subtitle(playlist, self.state.active_local_source_count);
 
         let play_id_collapsed = play_id.clone();
         let hero = self.render_detail_hero_for_scope(
@@ -1072,13 +1087,24 @@ impl NavidromeApp {
     }
 }
 
-fn local_playlist_card_subtitle(playlist: &LocalPlaylist) -> String {
+/// A local playlist has no default server. Exclude unowned legacy entries
+/// only from the temporary playback copy, never from the stored playlist.
+/// Explicit owners, even currently unavailable ones, retain their positions.
+fn qualified_local_index(songs: &mut Vec<Song>, index: usize) -> usize {
+    let qualified_index = songs[..index]
+        .iter()
+        .filter(|song| song.source.is_some())
+        .count();
+    songs.retain(|song| song.source.is_some());
+    qualified_index
+}
+
+fn local_playlist_card_subtitle(playlist: &LocalPlaylist, sources: usize) -> String {
     let mut parts =
         vec![t!("%{track_count} tracks", track_count = playlist.song_count()).to_string()];
     if let Some(duration) = playlist.total_duration_secs() {
         parts.push(format_duration(Some(duration)));
     }
-    let sources = playlist.distinct_sources().len();
     if sources > 1 {
         parts.push(t!("%{count} sources", count = sources).to_string());
     }

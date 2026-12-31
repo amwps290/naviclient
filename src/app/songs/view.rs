@@ -72,6 +72,7 @@ impl NavidromeApp {
         // 专辑 / 播放列表详情和队列页中表格占满剩余高度（表头固定，列表内部滚动）；
         // 收藏与搜索页的歌曲表格与其他分区共存，限制高度独立滚动。
         let fill = scope.fills_viewport();
+        let mixed = self.state.mixed_song_list(scope);
         let rows = cx.processor(move |this, range: Range<usize>, window, cx| {
             let keyboard = window.last_input_was_keyboard()
                 && window.is_window_active()
@@ -84,11 +85,14 @@ impl NavidromeApp {
                     .as_ref()
                     .is_some_and(|focus| focus.contains_focused(window, cx))
                 && this.state.active_song_list_scope() == Some(scope);
+            let layout = super::row_view::RowLayout {
+                compact_columns,
+                keyboard,
+                mixed,
+            };
             let playback = this.audio.state();
             range
-                .map(|index| {
-                    this.render_song_row(scope, index, compact_columns, keyboard, &playback, cx)
-                })
+                .map(|index| this.render_song_row(scope, index, layout, &playback, cx))
                 .collect::<Vec<_>>()
         });
         let capped_height =

@@ -248,3 +248,36 @@ fn drawer_actions_are_clickable_and_more_supports_keyboard_navigation(cx: &mut T
         );
     });
 }
+
+#[test]
+fn local_playlist_selection_never_infers_an_unknown_owner_or_queues_multiple_sources() {
+    let a = SourceId::new(ProviderKind::OpenSubsonic, "a");
+    let b = SourceId::new(ProviderKind::WebDav, "a");
+    let mut state = AppState::default();
+    let scope = SongScope::LocalPlaylist;
+    for other in [None, Some(b), Some(a.clone())] {
+        state.set_active_local_playlist(Some(crate::local_playlists::LocalPlaylist {
+            songs: vec![
+                Song {
+                    source: Some(a.clone()),
+                    id: "same".into(),
+                    ..Default::default()
+                },
+                Song {
+                    source: other.clone(),
+                    id: "same".into(),
+                    ..Default::default()
+                },
+            ],
+            ..Default::default()
+        }));
+        state.song_selection.select_all(scope, 2);
+        let actions = available_actions(&state, scope, Some(&a), Some(&a));
+        let uniform = other.as_ref() == Some(&a);
+        assert!(actions.contains(&(Action::Next, uniform)));
+        assert!(actions.contains(&(Action::Append, uniform)));
+        assert!(actions.contains(&(Action::LocalPlaylist, other.is_some())));
+        assert!(actions.contains(&(Action::Playlist, uniform)));
+        assert!(actions.contains(&(Action::Favorite { remove: false }, uniform)));
+    }
+}

@@ -11,4 +11,5 @@ pub(in crate::app) mod row_view;
 pub(in crate::app) mod scope;
 pub(in crate::app) mod selection;
 pub(in crate::app) mod sort;
+mod source_badge;
 pub(in crate::app) mod view;

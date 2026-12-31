@@ -51,6 +51,13 @@ impl PlaylistMenuTarget {
 }
 
 impl SongMenuSource {
+    fn scope(&self) -> SongScope {
+        match self {
+            Self::Queue(_) => SongScope::Queue,
+            Self::Library { scope, .. } => *scope,
+        }
+    }
+
     fn playlist_target(&self) -> Option<PlaylistMenuTarget> {
         match self {
             Self::Library {
@@ -183,14 +190,26 @@ impl NavidromeApp {
     ) -> PopupMenu {
         self.playlist_ui.menu_focus = Some(menu.focus_handle(cx));
         let song = context.song;
-        let browsing_owner = self.browsing_owns_song(&song);
+        let scope = context.source.scope();
+        let browsing_owner = (scope != SongScope::LocalPlaylist || song.source.is_some())
+            && self.browsing_owns_song(&song);
         let capabilities = self
             .api
             .as_ref()
             .map(MusicSource::capabilities)
             .unwrap_or_default();
         let play = context.source.clone();
-        let playback_allowed = play.can_play(&self.state);
+        let source = self.row_source_badge(
+            scope,
+            &song,
+            self.state.mixed_song_list(scope),
+            self.song_offline_status(&song),
+        );
+        let blocked = source.as_ref().is_some_and(|badge| badge.reason.is_some());
+        if let Some(badge) = source {
+            menu = menu.label(badge.description);
+        }
+        let playback_allowed = play.can_play(&self.state) && !blocked;
         let playlist_target = play.playlist_target();
         menu = menu.item(
             PopupMenuItem::new(t!("Play now"))
@@ -208,24 +227,28 @@ impl NavidromeApp {
             next.source = self.api.as_ref().map(|api| api.id().clone());
         }
         let append = next.clone();
-        menu = menu.item(PopupMenuItem::new(next_label).on_click(cx.listener(
-            move |this, _, _, cx| {
-                if !playlist_target.is_none_or(|target| target.is_current(&this.state)) {
-                    return;
-                }
-                this.insert_next(next.clone());
-                cx.notify();
-            },
-        )));
-        menu = menu.item(PopupMenuItem::new(append_label).on_click(cx.listener(
-            move |this, _, _, cx| {
-                if !playlist_target.is_none_or(|target| target.is_current(&this.state)) {
-                    return;
-                }
-                this.add_to_queue(append.clone());
-                cx.notify();
-            },
-        )));
+        menu = menu.item(
+            PopupMenuItem::new(next_label)
+                .disabled(blocked)
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    if !playlist_target.is_none_or(|target| target.is_current(&this.state)) {
+                        return;
+                    }
+                    this.insert_next(next.clone());
+                    cx.notify();
+                })),
+        );
+        menu = menu.item(
+            PopupMenuItem::new(append_label)
+                .disabled(blocked)
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    if !playlist_target.is_none_or(|target| target.is_current(&this.state)) {
+                        return;
+                    }
+                    this.add_to_queue(append.clone());
+                    cx.notify();
+                })),
+        );
         let is_bilibili = song
             .source
             .as_ref()
@@ -391,11 +414,11 @@ impl NavidromeApp {
         }
         let song_for_local = song.clone();
         menu = menu.item(
-            PopupMenuItem::new(t!("Add to local playlist…")).on_click(cx.listener(
-                move |this, _, window, cx| {
+            PopupMenuItem::new(t!("Add to local playlist…"))
+                .disabled(scope == SongScope::LocalPlaylist && song.source.is_none())
+                .on_click(cx.listener(move |this, _, window, cx| {
                     this.choose_local_playlist(vec![song_for_local.clone()], window, cx);
-                },
-            )),
+                })),
         );
         let song_for_info = song.clone();
         menu = menu

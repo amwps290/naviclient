@@ -315,3 +315,28 @@ fn selection_summary_counts_occurrences_and_uses_current_favorite_state() {
         SongSelectionSummary::default()
     );
 }
+
+#[test]
+fn source_markers_follow_each_drawer_tab_instead_of_the_active_session() {
+    use crate::source::{ProviderKind, SourceId};
+    let mut state = AppState::default();
+    let item = |profile: &str| Song {
+        source: Some(SourceId::new(ProviderKind::OpenSubsonic, profile)),
+        ..song("same")
+    };
+    state.queue = PlaybackQueue::from_songs(vec![item("one"), item("two")], QueueOrigin::Manual);
+    assert!(state.mixed_song_list(SongScope::Queue));
+    assert!(!state.mixed_song_list(SongScope::History));
+    let mut history = crate::models::ListeningHistory::default();
+    history.record_started(item("one"), 1);
+    history.record_started(item("two"), 2);
+    state.listening.restore(None, history);
+    state.queue.remove(0);
+    for scope in SongScope::ALL {
+        assert_eq!(
+            state.mixed_song_list(scope),
+            scope == SongScope::History,
+            "{scope}"
+        );
+    }
+}

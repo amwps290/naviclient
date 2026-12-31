@@ -378,3 +378,36 @@ fn owned_insertion_moves_song_allocations_and_creates_new_identities_at_every_bo
         }
     }
 }
+
+#[test]
+fn mixed_source_detection_tracks_live_occurrences_including_undo_and_legacy_binding() {
+    let a = SourceId::new(ProviderKind::OpenSubsonic, "same");
+    let b = SourceId::new(ProviderKind::WebDav, "same");
+    let item = |source: &SourceId| Song {
+        source: Some(source.clone()),
+        ..song("same", "title")
+    };
+    let mut queue = PlaybackQueue::from_songs(vec![item(&a); 3], QueueOrigin::Manual);
+    assert!(!queue.has_mixed_sources());
+    queue.insert(1, vec![item(&b)], QueueOrigin::Playlist);
+    assert!(queue.has_mixed_sources());
+    let mut undo = queue.clone_with_identities();
+    queue.move_entry(1, 3);
+    assert!(queue.has_mixed_sources());
+    queue.truncate(3);
+    assert!(!queue.has_mixed_sources());
+    let removed = undo.remove(1).unwrap();
+    assert!(!undo.has_mixed_sources());
+    undo.insert_with_identities(0, &[removed]);
+    assert!(undo.has_mixed_sources());
+    undo.retain_indexed(|i| i != 0);
+    assert!(!undo.has_mixed_sources());
+    undo.append_entries([QueueEntry::new(item(&b), QueueOrigin::Manual)]);
+    assert!(undo.has_mixed_sources());
+    undo.clear();
+    assert!(!undo.has_mixed_sources());
+    queue.insert(0, vec![song("legacy", "legacy")], QueueOrigin::Manual);
+    assert!(!queue.has_mixed_sources());
+    queue.bind_missing_sources(&b);
+    assert!(queue.has_mixed_sources());
+}
