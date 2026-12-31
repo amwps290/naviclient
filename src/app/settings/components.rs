@@ -148,8 +148,8 @@ pub(in crate::app) fn settings_row(
         .into_any_element()
 }
 
-/// Single-line settings row whose supplementary explanation is tucked inside
-/// an inline `?` hover tooltip next to the label.
+/// Let a wide control wrap below its label instead of obscuring it inside a
+/// narrow search highlight. The help tip stays with the label.
 pub(in crate::app) fn settings_row_with_help(
     label: impl Into<SharedString>,
     help_id: impl Into<ElementId>,
@@ -164,11 +164,14 @@ pub(in crate::app) fn settings_row_with_help(
         .py_3p5()
         .justify_between()
         .items_center()
-        .gap_4()
+        .flex_wrap()
+        .gap_x_4()
+        .gap_y_2()
         .child(
             h_flex()
                 .flex_1()
-                .min_w_0()
+                .min_w(px(144.0))
+                .debug_selector(|| "setting-label".into())
                 .items_center()
                 .gap_1p5()
                 .child(

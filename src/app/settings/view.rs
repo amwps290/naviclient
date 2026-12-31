@@ -1,9 +1,14 @@
 //! Settings page header and selected-section composition.
 
 use crate::app::prelude::*;
+use crate::app::settings::search::{Searchable, Setting};
 
 impl NavidromeApp {
-    pub(in crate::app) fn render_settings(&self, cx: &Context<Self>) -> gpui_kit::AnyElement {
+    pub(in crate::app) fn render_settings(
+        &self,
+        compact: bool,
+        cx: &Context<Self>,
+    ) -> gpui_kit::AnyElement {
         let section = self.state.settings.section;
         let presentation = section.presentation();
         let p = palette(cx);
@@ -26,10 +31,15 @@ impl NavidromeApp {
             SettingsSection::Proxies => Some(self.render_add_proxy_icon_button(cx)),
             _ => None,
         };
+        let header = match (section, self.state.settings.search.selected) {
+            (SettingsSection::Sources, Some(Setting::AddSource)) => Setting::AddSource,
+            (SettingsSection::Proxies, Some(Setting::AddProxy)) => Setting::AddProxy,
+            _ => Setting::Section(section),
+        };
         v_flex()
             .w_full()
             .max_w(px(760.0))
-            .pr_10()
+            .when(!compact, |this| this.pr_10())
             .gap_5()
             .pb_4()
             .child(
@@ -46,7 +56,9 @@ impl NavidromeApp {
                         p.border.opacity(0.65)
                     })
                     .child(serif_heading(presentation.title, 22.0, cx))
-                    .when_some(header_action, |row, action| row.child(action)),
+                    .when_some(header_action, |row, action| row.child(action))
+                    .into_any_element()
+                    .searchable(header, self, cx),
             )
             .children(content)
             .into_any_element()

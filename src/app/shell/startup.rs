@@ -390,10 +390,14 @@ impl NavidromeApp {
         let settings_search_input = app.settings_search_input.clone();
         app._subscriptions.push(cx.subscribe(
             &settings_search_input,
-            |this, _, event: &InputEvent, cx| {
-                if matches!(event, InputEvent::Change) {
-                    this.sync_settings_search(cx);
+            |this, _, event: &InputEvent, cx| match event {
+                InputEvent::Change => this.sync_settings_search(cx),
+                InputEvent::PressEnter { .. } => {
+                    if let Some(target) = this.state.settings.search.selected {
+                        this.reveal_setting(target, cx);
+                    }
                 }
+                _ => {}
             },
         ));
         app._subscriptions.push(cx.subscribe(

@@ -6,6 +6,7 @@ use super::components::{
 };
 use crate::app::playback::display::format_file_size;
 use crate::app::prelude::*;
+use crate::app::settings::search::{Searchable, Setting};
 use crate::app::widgets::segmented_pill::{
     sliding_segmented_control, SegmentedItem, SegmentedStyle,
 };
@@ -275,8 +276,25 @@ impl NavidromeApp {
             settings_row(t!("Offline downloads"), Some(summary.into()), controls, cx)
         };
 
-        let mut rows = vec![quality_row, cache_limit_row, cache_row, offline_row];
-        rows.extend(self.offline_sync_rows(cx));
+        let mut sync_rows = self.offline_sync_rows(cx).into_iter();
+        let first_sync = sync_rows.next();
+        let offline_target = if first_sync.is_none()
+            && self.state.settings.search.selected == Some(Setting::OfflineSync)
+        {
+            Setting::OfflineSync
+        } else {
+            Setting::Downloads
+        };
+        let mut rows = vec![
+            quality_row.searchable(Setting::Quality, self, cx),
+            cache_limit_row.searchable(Setting::CacheLimit, self, cx),
+            cache_row.searchable(Setting::CacheFolder, self, cx),
+            offline_row.searchable(offline_target, self, cx),
+        ];
+        if let Some(first) = first_sync {
+            rows.push(first.searchable(Setting::OfflineSync, self, cx));
+        }
+        rows.extend(sync_rows);
         settings_group(Some(t!("Streaming & cache").into()), None, rows, cx)
     }
 
@@ -495,46 +513,69 @@ impl NavidromeApp {
         settings_group(
             Some(t!("Audio output").into()),
             None,
-            vec![output_row, disconnect_row],
+            vec![
+                output_row.searchable(Setting::Output, self, cx),
+                disconnect_row.searchable(Setting::Disconnect, self, cx),
+            ],
             cx,
         )
     }
 
     fn render_normalization_settings(&self, cx: &Context<Self>) -> gpui_kit::AnyElement {
-        let selected = VolumeNormalization::ALL
-            .iter()
-            .position(|&m| m == self.config.volume_normalization)
-            .unwrap_or(0);
-        let items = VolumeNormalization::ALL
-            .into_iter()
-            .map(|mode| {
-                let handler = cx.listener(move |this, _, _, cx| {
-                    this.set_volume_normalization(mode, cx);
-                });
-                SegmentedItem {
-                    id: SharedString::from(format!("volume-norm-{mode:?}")).into(),
-                    label: mode.label().into(),
-                    tooltip: Some(mode.tooltip().into()),
-                    on_click: Box::new(handler),
-                }
-            })
-            .collect();
-        let picker = sliding_segmented_control(
-            "settings-volume-norm-spring",
-            items,
-            selected,
-            SegmentedStyle::subtle(26.0, 68.0, 12.0, cx),
+        let row = normalization_row(
+            self.config.volume_normalization,
+            Self::set_volume_normalization,
             cx,
         );
-
-        let row = settings_row_with_help(
-            t!("Volume normalization"),
-            "help-volume-normalization",
-            t!("Adjust per-song loudness with ReplayGain so quiet and loud tracks play at a similar level."),
-            picker,
+        settings_group(
+            None,
+            None,
+            vec![row.searchable(Setting::Normalization, self, cx)],
             cx,
-        );
-
-        settings_group(None, None, vec![row], cx)
+        )
     }
+}
+
+pub(super) fn normalization_row<V: 'static>(
+    current: VolumeNormalization,
+    select: fn(&mut V, VolumeNormalization, &mut Context<V>),
+    cx: &Context<V>,
+) -> gpui_kit::AnyElement {
+    let selected = VolumeNormalization::ALL
+        .iter()
+        .position(|&m| m == current)
+        .unwrap_or(0);
+    let items = VolumeNormalization::ALL
+        .into_iter()
+        .map(|mode| {
+            let handler = cx.listener(move |this, _, _, cx| {
+                select(this, mode, cx);
+            });
+            SegmentedItem {
+                id: SharedString::from(format!("volume-norm-{mode:?}")).into(),
+                label: mode.label().into(),
+                tooltip: Some(mode.tooltip().into()),
+                on_click: Box::new(handler),
+            }
+        })
+        .collect();
+    let picker = sliding_segmented_control(
+        "settings-volume-norm-spring",
+        items,
+        selected,
+        SegmentedStyle::subtle(26.0, 68.0, 12.0, cx),
+        cx,
+    );
+
+    let help = t!("Adjust per-song loudness with ReplayGain so quiet and loud tracks play at a similar level.");
+    settings_row_with_help(
+        t!("Volume normalization"),
+        "help-volume-normalization",
+        help,
+        div()
+            .debug_selector(|| "normalization-picker".into())
+            .child(picker)
+            .into_any_element(),
+        cx,
+    )
 }

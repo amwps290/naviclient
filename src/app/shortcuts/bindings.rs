@@ -19,29 +19,38 @@ pub(in crate::app) fn match_shortcut(
 }
 
 pub(in crate::app) fn shortcut_label(action: ShortcutAction) -> std::borrow::Cow<'static, str> {
+    shortcut_label_in(action, &rust_i18n::locale())
+}
+
+pub(in crate::app) fn shortcut_label_in(
+    action: ShortcutAction,
+    locale: &str,
+) -> std::borrow::Cow<'static, str> {
     match action {
-        ShortcutAction::TogglePlayback => t!("Play / pause"),
-        ShortcutAction::Previous => t!("Previous track"),
-        ShortcutAction::Next => t!("Next track"),
-        ShortcutAction::SeekBack => t!("Seek backward 5 seconds"),
-        ShortcutAction::SeekForward => t!("Seek forward 5 seconds"),
-        ShortcutAction::VolumeUp => t!("Volume up"),
-        ShortcutAction::VolumeDown => t!("Volume down"),
-        ShortcutAction::ToggleMute => t!("Mute / unmute"),
-        ShortcutAction::ToggleFavorite => t!("Favorite / unfavorite current track"),
-        ShortcutAction::ToggleShuffle => t!("Toggle shuffle"),
-        ShortcutAction::CycleRepeat => t!("Cycle repeat mode"),
-        ShortcutAction::ToggleNowPlaying => t!("Open / close now playing"),
-        ShortcutAction::ToggleFullscreen => t!("Open / close fullscreen player"),
-        ShortcutAction::ToggleMiniPlayer => t!("Toggle mini player"),
-        ShortcutAction::ToggleQueue => t!("Open / close queue"),
-        ShortcutAction::FocusSearch => t!("Focus search"),
-        ShortcutAction::OpenSettings => t!("Open / close settings"),
-        ShortcutAction::CloseOverlays => t!("Close overlay / go back"),
-        ShortcutAction::SelectPrevious => t!("Select previous song"),
-        ShortcutAction::SelectNext => t!("Select next song"),
-        ShortcutAction::SelectAll => t!("Select all songs"),
-        ShortcutAction::PlaySelected => t!("Play selected song"),
+        ShortcutAction::TogglePlayback => t!("Play / pause", locale = locale),
+        ShortcutAction::Previous => t!("Previous track", locale = locale),
+        ShortcutAction::Next => t!("Next track", locale = locale),
+        ShortcutAction::SeekBack => t!("Seek backward 5 seconds", locale = locale),
+        ShortcutAction::SeekForward => t!("Seek forward 5 seconds", locale = locale),
+        ShortcutAction::VolumeUp => t!("Volume up", locale = locale),
+        ShortcutAction::VolumeDown => t!("Volume down", locale = locale),
+        ShortcutAction::ToggleMute => t!("Mute / unmute", locale = locale),
+        ShortcutAction::ToggleFavorite => {
+            t!("Favorite / unfavorite current track", locale = locale)
+        }
+        ShortcutAction::ToggleShuffle => t!("Toggle shuffle", locale = locale),
+        ShortcutAction::CycleRepeat => t!("Cycle repeat mode", locale = locale),
+        ShortcutAction::ToggleNowPlaying => t!("Open / close now playing", locale = locale),
+        ShortcutAction::ToggleFullscreen => t!("Open / close fullscreen player", locale = locale),
+        ShortcutAction::ToggleMiniPlayer => t!("Toggle mini player", locale = locale),
+        ShortcutAction::ToggleQueue => t!("Open / close queue", locale = locale),
+        ShortcutAction::FocusSearch => t!("Focus search", locale = locale),
+        ShortcutAction::OpenSettings => t!("Open / close settings", locale = locale),
+        ShortcutAction::CloseOverlays => t!("Close overlay / go back", locale = locale),
+        ShortcutAction::SelectPrevious => t!("Select previous song", locale = locale),
+        ShortcutAction::SelectNext => t!("Select next song", locale = locale),
+        ShortcutAction::SelectAll => t!("Select all songs", locale = locale),
+        ShortcutAction::PlaySelected => t!("Play selected song", locale = locale),
     }
 }
 

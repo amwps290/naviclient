@@ -2,6 +2,7 @@
 
 use super::components::{settings_group, settings_row_with_help};
 use crate::app::prelude::*;
+use crate::app::settings::search::{Searchable, Setting};
 
 impl NavidromeApp {
     pub(in crate::app) fn render_desktop_settings(
@@ -24,7 +25,8 @@ impl NavidromeApp {
                         }))
                         .into_any_element(),
                     cx,
-                ),
+                )
+                .searchable(Setting::Notifications, self, cx),
                 settings_row_with_help(
                     t!("Close button minimizes"),
                     "help-close-minimizes",
@@ -37,7 +39,8 @@ impl NavidromeApp {
                         }))
                         .into_any_element(),
                     cx,
-                ),
+                )
+                .searchable(Setting::Minimize, self, cx),
             ],
             cx,
         )

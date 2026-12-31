@@ -17,6 +17,7 @@ pub(in crate::app) mod playback_view;
 pub(in crate::app) mod preferences;
 pub(in crate::app) mod proxy;
 pub(in crate::app) mod proxy_probe;
+pub(in crate::app) mod search;
 pub(in crate::app) mod source_row;
 pub(in crate::app) mod sources_view;
 pub(in crate::app) mod state;

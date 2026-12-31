@@ -120,6 +120,7 @@ pub(in crate::app) struct SettingsUi {
     pub(in crate::app) bilibili_login: super::bilibili_state::LoginState,
     pub(in crate::app) open: bool,
     pub(in crate::app) section: SettingsSection,
+    pub(in crate::app) search: super::search::SettingsSearch,
     recording: Option<ShortcutRecording>,
     /// The action being edited and the action already using its binding.
     pub(in crate::app) shortcut_conflict: Option<(ShortcutAction, ShortcutAction)>,
@@ -139,6 +140,7 @@ pub(in crate::app) struct SettingsUi {
 impl SettingsUi {
     pub(in crate::app) fn close(&mut self) {
         self.open = false;
+        self.search.reset();
         self.bilibili_login.cancel();
         self.dismiss_dialog();
     }

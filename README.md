@@ -197,6 +197,14 @@ JavaScript runtime.
   The title bar and `Alt+Left` close one overlay before leaving Now Playing
   or stepping back through browsing history. `Alt+Right` restores a forward
   entry when no overlay is in the way.
+- In Settings, press `Ctrl+F` and type a control name or alias in English,
+  Simplified Chinese or Traditional Chinese. For example, `ReplayGain`,
+  `响度` and `音量標準化` all locate **Playback → Volume normalization**.
+  The first match is highlighted without changing the setting. Click another
+  result to jump to it, or press `Enter` in the search field to reveal the
+  selected result again after scrolling. Clear the field or press `Esc` in it
+  to return to the previous section and scroll position. The index contains
+  control labels and aliases, not your account names, addresses or file paths.
 - Import playlists from NetEase Cloud Music or QQ Music: paste a direct link,
   mobile share link, official short link, or full share message. Public playlist
   metadata is fetched without a third-party login or audio streams, with source
@@ -682,6 +690,7 @@ acquire/release ordering for completion and relaxed ordering for byte progress.
 - `src/app/sound/equalizer_view.rs` - player equalizer popover, presets and band controls
 - `src/app/widgets/scrolling_text.rs` and `src/app/widgets/scrolling_text_state.rs` - scrolling labels, bounded font-aware measurement cache and animation timing
 - `src/app/shell/overlays.rs` - shared queue and settings transitions, device refresh on open and focus restoration on close
+- `src/app/settings/search.rs` - multilingual settings index, per-control highlights and one-shot scrolling to measured rows
 - `src/app/settings/view.rs`, `src/app/settings/overlay.rs` and `src/app/settings/navigation_view.rs` - settings composition, overlay and shared section presentation
 - `src/app/settings/playback_view.rs`, `src/app/settings/desktop_view.rs` and `src/app/settings/appearance_view.rs` - section-specific preference controls
 - `src/app/shortcuts/dispatch.rs`, `src/app/shortcuts/edit.rs` and `src/app/shortcuts/config.rs` - key dispatch, recording/conflict workflows and shortcut-only save-failure rollback

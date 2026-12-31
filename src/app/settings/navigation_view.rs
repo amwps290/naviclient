@@ -1,5 +1,6 @@
 //! Shared section presentation and settings navigation.
 
+use super::search::{Setting, SettingsSearch};
 use crate::app::prelude::*;
 
 pub(in crate::app) struct SettingsSectionPresentation {
@@ -9,40 +10,33 @@ pub(in crate::app) struct SettingsSectionPresentation {
 }
 
 impl SettingsSection {
-    pub(in crate::app) fn matches_query(self, query: &str) -> bool {
-        let query = query.trim().to_lowercase();
-        if query.is_empty() {
-            return true;
+    pub(super) fn title_in(self, locale: &str) -> SharedString {
+        match self {
+            Self::Sources => t!("Music sources", locale = locale),
+            Self::Proxies => t!("Proxies", locale = locale),
+            Self::Playback => t!("Playback", locale = locale),
+            Self::Desktop => t!("Desktop", locale = locale),
+            Self::Lyrics => t!("Lyrics", locale = locale),
+            Self::Appearance => t!("Appearance", locale = locale),
+            Self::Shortcuts => t!("Shortcuts", locale = locale),
+            Self::Logs => t!("Logs", locale = locale),
         }
-        let title = self.presentation().title.to_lowercase();
-        let keywords = match self {
-            Self::Sources => "music sources servers navidrome bilibili webdav local folders 音乐源 服务器 本地 文件夹",
-            Self::Proxies => "proxies proxy network route 代理 网络",
-            Self::Playback => "playback audio cache streaming offline sync 离线 同步 離線 output equalizer normalization volume 播放 音频 缓存 输出 均衡器 音量",
-            Self::Lyrics => "lyrics translation online lrclib kugou netease overlay 歌词 翻译 在线 桌面歌词",
-            Self::Desktop => "desktop notifications close minimizes tray backup restore 桌面 通知 托盘 备份 恢复",
-            Self::Appearance => "appearance theme language motion reduce motion song list density row density comfortable standard compact 外观 主题 语言 动效 歌曲列表密度 歌曲清單密度 行高 舒适 舒適 标准 標準 紧凑 緊湊",
-            Self::Shortcuts => "shortcuts keyboard global hotkeys 快捷键 键盘 全局",
-            Self::Logs => "logs diagnostics debug 日志 诊断",
-        };
-        title.contains(&query)
-            || self.presentation().navigation_id.contains(&query)
-            || keywords.contains(&query)
+        .into()
     }
 
     pub(in crate::app) fn presentation(self) -> SettingsSectionPresentation {
-        let (title, navigation_id, icon) = match self {
-            Self::Sources => (t!("Music sources"), "settings-nav-sources", AppIcon::Server),
-            Self::Proxies => (t!("Proxies"), "settings-nav-proxies", AppIcon::Globe),
-            Self::Playback => (t!("Playback"), "settings-nav-playback", AppIcon::VolumeHigh),
-            Self::Desktop => (t!("Desktop"), "settings-nav-desktop", AppIcon::MiniPlayer),
-            Self::Lyrics => (t!("Lyrics"), "settings-nav-lyrics", AppIcon::Translation),
-            Self::Appearance => (t!("Appearance"), "settings-nav-appearance", AppIcon::Eye),
-            Self::Shortcuts => (t!("Shortcuts"), "settings-nav-shortcuts", AppIcon::Keyboard),
-            Self::Logs => (t!("Logs"), "settings-nav-logs", AppIcon::Queue),
+        let (navigation_id, icon) = match self {
+            Self::Sources => ("settings-nav-sources", AppIcon::Server),
+            Self::Proxies => ("settings-nav-proxies", AppIcon::Globe),
+            Self::Playback => ("settings-nav-playback", AppIcon::VolumeHigh),
+            Self::Desktop => ("settings-nav-desktop", AppIcon::MiniPlayer),
+            Self::Lyrics => ("settings-nav-lyrics", AppIcon::Translation),
+            Self::Appearance => ("settings-nav-appearance", AppIcon::Eye),
+            Self::Shortcuts => ("settings-nav-shortcuts", AppIcon::Keyboard),
+            Self::Logs => ("settings-nav-logs", AppIcon::Queue),
         };
         SettingsSectionPresentation {
-            title: title.into(),
+            title: self.title_in(&rust_i18n::locale()),
             navigation_id,
             icon,
         }
@@ -51,25 +45,33 @@ impl SettingsSection {
 
 impl NavidromeApp {
     pub(in crate::app) fn sync_settings_search(&mut self, cx: &mut Context<Self>) {
-        let query = self
-            .settings_search_input
-            .read(cx)
-            .value()
-            .trim()
-            .to_lowercase();
-        if query.is_empty() {
-            cx.notify();
+        if !self.state.settings.open {
             return;
         }
-        let Some(section) = SettingsSection::ALL
-            .into_iter()
-            .find(|section| section.matches_query(&query))
-        else {
-            cx.notify();
+        let query = self.settings_search_input.read(cx).value();
+        let section = self.state.settings.section;
+        if let Some((target, offset)) =
+            self.state
+                .settings
+                .search
+                .update(&query, section, self.settings_scroll.offset().y)
+        {
+            if target != section {
+                self.activate_settings_section(target);
+            }
+            if !self.state.settings.search.active() {
+                self.settings_scroll.set_offset(point(px(0.), offset));
+            }
+        }
+        cx.notify();
+    }
+
+    pub(in crate::app) fn reveal_setting(&mut self, target: Setting, cx: &mut Context<Self>) {
+        if !self.state.settings.open || !self.state.settings.search.select(target) {
             return;
-        };
-        if section != self.state.settings.section {
-            self.activate_settings_section(section);
+        }
+        if target.section() != self.state.settings.section {
+            self.activate_settings_section(target.section());
         }
         cx.notify();
     }
@@ -94,7 +96,7 @@ impl NavidromeApp {
         if section == SettingsSection::Logs {
             self.logs.refresh();
         }
-        self.settings_scroll.scroll_to_top_of_item(0);
+        self.settings_scroll.set_offset(Default::default());
     }
 
     pub(in crate::app) fn clear_settings_search(
@@ -102,6 +104,7 @@ impl NavidromeApp {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.state.settings.search.reset();
         if !self.settings_search_input.read(cx).value().is_empty() {
             self.settings_search_input
                 .update(cx, |input, cx| input.set_value("", window, cx));
@@ -196,29 +199,12 @@ impl NavidromeApp {
         compact: bool,
         cx: &Context<Self>,
     ) -> gpui_kit::AnyElement {
-        let query = self
-            .settings_search_input
-            .read(cx)
-            .value()
-            .trim()
-            .to_lowercase();
-        let visible_sections: Vec<_> = SettingsSection::ALL
-            .into_iter()
-            .filter(|section| section.matches_query(&query))
-            .collect();
-        if visible_sections.is_empty() {
-            let p = palette(cx);
-            return div()
-                .px_4()
-                .py_3()
-                .text_xs()
-                .text_color(p.text_muted)
-                .child(t!("No settings match your search."))
-                .into_any_element();
+        let search = &self.state.settings.search;
+        if search.active() {
+            return search_results(search, compact, Self::reveal_setting, cx);
         }
-
         if compact {
-            let buttons = visible_sections
+            let buttons = SettingsSection::ALL
                 .into_iter()
                 .map(|section| self.settings_navigation_button(section, true, cx))
                 .collect::<Vec<_>>();
@@ -253,24 +239,111 @@ impl NavidromeApp {
         ];
 
         let mut rail = v_flex().w_full().flex_none().gap_0p5().px_3().pb_4();
-        let mut visible_groups = 0usize;
-        for group in groups {
-            let sections: Vec<_> = group
-                .iter()
-                .copied()
-                .filter(|section| section.matches_query(&query))
-                .collect();
-            if sections.is_empty() {
-                continue;
-            }
-            if visible_groups > 0 {
+        for (index, group) in groups.iter().enumerate() {
+            if index > 0 {
                 rail = rail.child(divider(cx));
             }
-            visible_groups += 1;
-            for section in sections {
+            for &section in *group {
                 rail = rail.child(self.settings_navigation_button(section, false, cx));
             }
         }
         rail.into_any_element()
+    }
+}
+
+/// The search rail replaces the category list only while there is a query.
+/// Its own scroll handle must not move the selected preference or the library.
+pub(super) fn search_results<V: 'static>(
+    search: &SettingsSearch,
+    compact: bool,
+    choose: fn(&mut V, Setting, &mut Context<V>),
+    cx: &Context<V>,
+) -> gpui_kit::AnyElement {
+    let p = palette(cx);
+    if search.results.is_empty() {
+        return div()
+            .debug_selector(|| "settings-no-results".into())
+            .px_4()
+            .py_3()
+            .text_xs()
+            .text_color(p.text_muted)
+            .child(t!("No settings match your search."))
+            .into_any_element();
+    }
+    let locale = rust_i18n::locale();
+    let buttons = search.results.iter().copied().map(|target| {
+        let selected = search.selected == Some(target);
+        let title = target.label(&locale);
+        let section: SharedString = match target {
+            Setting::Shortcut(_, true) => t!("Global shortcuts").into(),
+            Setting::Shortcut(_, false) => t!("App shortcuts").into(),
+            _ => target.section().title_in(&locale),
+        };
+        let label = if matches!(target, Setting::Section(_)) {
+            title.clone()
+        } else {
+            format!("{section} · {title}").into()
+        };
+        Button::new(SharedString::from(format!("settings-hit-{target:?}")))
+            .debug_selector(move || format!("settings-hit-{target:?}"))
+            .flex_none()
+            .h(px(48.))
+            .when(compact, |this| this.w(px(168.)))
+            .when(!compact, |this| this.w_full())
+            .custom(soft_toggle_style(selected, cx))
+            .selected(selected)
+            .rounded(px(tokens::radius::ROW))
+            .px_2()
+            .justify_start()
+            .cursor_pointer()
+            .accessibility_label(label.clone())
+            .tooltip(label)
+            .child(
+                v_flex()
+                    .w_full()
+                    .min_w_0()
+                    .child(
+                        div()
+                            .truncate()
+                            .text_size(px(tokens::META))
+                            .text_color(if selected { p.brand } else { p.text })
+                            .child(title),
+                    )
+                    .when(!matches!(target, Setting::Section(_)), |column| {
+                        column.child(
+                            div()
+                                .truncate()
+                                .text_size(px(tokens::CAPTION))
+                                .text_color(p.text_secondary)
+                                .child(section),
+                        )
+                    }),
+            )
+            .on_click(cx.listener(move |this, _, _, cx| choose(this, target, cx)))
+    });
+    if compact {
+        h_flex()
+            .id("settings-hits-compact")
+            .w_full()
+            .flex_none()
+            .overflow_x_scroll()
+            .track_scroll(&search.rail)
+            .gap_1()
+            .p_2()
+            .children(buttons)
+            .into_any_element()
+    } else {
+        v_flex()
+            .id("settings-hits")
+            .size_full()
+            .min_h_0()
+            .overflow_y_scroll()
+            .track_scroll(&search.rail)
+            .vertical_scrollbar(&search.rail)
+            .gap_1()
+            .px_3()
+            .pb_3()
+            .children(buttons)
+            .into_any_element()
     }
 }

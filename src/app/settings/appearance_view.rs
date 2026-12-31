@@ -5,6 +5,7 @@ use super::components::{
     settings_row_with_help,
 };
 use crate::app::prelude::*;
+use crate::app::settings::search::{Searchable, Setting};
 use gpui_kit::component::menu::PopupMenuItem;
 
 impl NavidromeApp {
@@ -13,14 +14,18 @@ impl NavidromeApp {
         cx: &Context<Self>,
     ) -> Vec<gpui_kit::AnyElement> {
         vec![
-            self.render_theme_settings(cx),
+            self.render_theme_settings(cx)
+                .searchable(Setting::Theme, self, cx),
             density_settings(
                 self.config.song_list_density,
                 Self::set_song_list_density,
                 cx,
-            ),
-            self.render_motion_settings(cx),
-            self.render_language_settings(cx),
+            )
+            .searchable(Setting::Density, self, cx),
+            self.render_motion_settings(cx)
+                .searchable(Setting::Motion, self, cx),
+            self.render_language_settings(cx)
+                .searchable(Setting::Language, self, cx),
         ]
     }
 
@@ -259,8 +264,15 @@ impl NavidromeApp {
                             menu = menu.item(
                                 PopupMenuItem::new(preference.native_label())
                                     .checked(this.config.language == preference)
-                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                    .on_click(cx.listener(move |this, _, window, cx| {
                                         this.set_language(preference, cx);
+                                        this.settings_search_input.update(cx, |input, cx| {
+                                            input.set_placeholder(
+                                                t!("Search settings").to_string(),
+                                                window,
+                                                cx,
+                                            );
+                                        });
                                     })),
                             );
                         }

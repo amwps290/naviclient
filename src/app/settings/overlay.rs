@@ -34,7 +34,7 @@ impl NavidromeApp {
             .child(
                 div()
                     .w_full()
-                    .child(self.render_settings(cx))
+                    .child(self.render_settings(compact, cx))
                     .with_animation(
                         SharedString::from(format!("settings-section-{section:?}")),
                         Animation::new(motion::FAST).with_easing(motion::ease_out_cubic),
@@ -61,12 +61,11 @@ impl NavidromeApp {
                         .child(self.render_settings_close_button(cx)),
                 )
                 .child(
-                    h_flex().flex_none().px_4().pb_2().child(
-                        Input::new(&self.settings_search_input)
-                            .w_full()
-                            .focus_bordered(false)
-                            .prefix(Icon::new(KitIcon::Search).small()),
-                    ),
+                    h_flex()
+                        .flex_none()
+                        .px_4()
+                        .pb_2()
+                        .child(search_field(&self.settings_search_input)),
                 )
                 .child(
                     div()
@@ -109,12 +108,11 @@ impl NavidromeApp {
                                 .child(section_title(t!("Settings"), cx)),
                         )
                         .child(
-                            h_flex().flex_none().px_3().pb_2().child(
-                                Input::new(&self.settings_search_input)
-                                    .w_full()
-                                    .focus_bordered(false)
-                                    .prefix(Icon::new(KitIcon::Search).small()),
-                            ),
+                            h_flex()
+                                .flex_none()
+                                .px_3()
+                                .pb_2()
+                                .child(search_field(&self.settings_search_input)),
                         )
                         .child(
                             div()
@@ -209,4 +207,13 @@ impl NavidromeApp {
         }))
         .into_any_element()
     }
+}
+
+pub(super) fn search_field(input: &Entity<InputState>) -> gpui_kit::AnyElement {
+    Input::new(input)
+        .cleanable(true)
+        .w_full()
+        .focus_bordered(false)
+        .prefix(Icon::new(KitIcon::Search).small())
+        .into_any_element()
 }

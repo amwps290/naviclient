@@ -3,6 +3,7 @@
 use super::bindings::{shortcut_display, shortcut_label};
 use crate::app::prelude::*;
 use crate::app::settings::components::{settings_card, settings_divider};
+use crate::app::settings::search::{Searchable, Setting};
 
 impl NavidromeApp {
     pub(in crate::app) fn render_shortcut_rows(
@@ -16,7 +17,11 @@ impl NavidromeApp {
             if index > 0 {
                 card = card.child(settings_divider(cx));
             }
-            card = card.child(self.render_shortcut_row(*action, global, cx));
+            card = card.child(self.render_shortcut_row(*action, global, cx).searchable(
+                Setting::Shortcut(*action, global),
+                self,
+                cx,
+            ));
         }
         card.into_any_element()
     }

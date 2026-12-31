@@ -9,6 +9,7 @@ use gpui_kit::ClipboardItem;
 use super::components::{settings_group, settings_help_tip, settings_inline_action, settings_row};
 use crate::app::playback::display::format_file_size;
 use crate::app::prelude::*;
+use crate::app::settings::search::{Searchable, Setting};
 use crate::diagnostics::{sanitize_urls, LogFilter};
 use crate::memory_stats::{AppMemoryBreakdown, MemorySnapshot};
 
@@ -296,7 +297,8 @@ impl NavidromeApp {
                     )
                     .into_any_element(),
                 cx,
-            ),
+            )
+            .searchable(Setting::FileLogging, self, cx),
             v_flex()
                 .w_full()
                 .px_4()
@@ -344,7 +346,8 @@ impl NavidromeApp {
                                 .on_click(cx.listener(|this, _, _, cx| this.copy_log_report(cx))),
                         ),
                 )
-                .into_any_element(),
+                .into_any_element()
+                .searchable(Setting::LogPath, self, cx),
         ];
 
         if let Some(error) = self.logs.file_error.as_ref() {
@@ -436,8 +439,10 @@ impl NavidromeApp {
             .w_full()
             .gap_4()
             .child(file_logging_card)
-            .children(snapshot_card)
-            .children(memory_card)
+            .children(
+                snapshot_card.map(|card| card.searchable(Setting::PlaybackSnapshot, self, cx)),
+            )
+            .children(memory_card.map(|card| card.searchable(Setting::Memory, self, cx)))
             .into_any_element()
     }
 }

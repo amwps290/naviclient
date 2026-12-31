@@ -12,6 +12,7 @@ use super::components::{
 };
 use super::state::{RestoreBackupDialog, SettingsDialog};
 use crate::app::prelude::*;
+use crate::app::settings::search::{Searchable, Setting};
 use crate::app::widgets::segmented_pill::{
     sliding_segmented_control, SegmentedItem, SegmentedStyle,
 };
@@ -37,6 +38,14 @@ impl NavidromeApp {
         let local_favs_count = count_local_favorites(&self.config);
         let sessions_count = count_playback_sessions(&self.config);
 
+        // When the dependent switch is hidden, point to its prerequisite.
+        let lyrics_target = if !sel.lyrics_preferences
+            && self.state.settings.search.selected == Some(Setting::BackupCached)
+        {
+            Setting::BackupCached
+        } else {
+            Setting::BackupLyrics
+        };
         let mut rows = vec![
             settings_row_with_help(
                 t!("App settings & shortcuts"),
@@ -51,7 +60,8 @@ impl NavidromeApp {
                     }))
                     .into_any_element(),
                 cx,
-            ),
+            )
+            .searchable(Setting::BackupSettings, self, cx),
             settings_row_with_help(
                 t!("Music sources & proxies"),
                 "help-backup-sources",
@@ -80,7 +90,8 @@ impl NavidromeApp {
                     )
                     .into_any_element(),
                 cx,
-            ),
+            )
+            .searchable(Setting::BackupSources, self, cx),
             settings_row(
                 t!("Equalizer presets"),
                 Some(
@@ -99,7 +110,8 @@ impl NavidromeApp {
                     }))
                     .into_any_element(),
                 cx,
-            ),
+            )
+            .searchable(Setting::BackupEq, self, cx),
             settings_row(
                 t!("Lyrics selections & timing offsets"),
                 Some(t!("%{count} saved track preferences", count = lyrics_count).into()),
@@ -112,7 +124,8 @@ impl NavidromeApp {
                     }))
                     .into_any_element(),
                 cx,
-            ),
+            )
+            .searchable(lyrics_target, self, cx),
         ];
 
         if sel.lyrics_preferences {
@@ -141,7 +154,8 @@ impl NavidromeApp {
                     )
                     .into_any_element(),
                 cx,
-            ));
+            )
+            .searchable(Setting::BackupCached, self, cx));
         }
 
         rows.extend([
@@ -157,7 +171,8 @@ impl NavidromeApp {
                     }))
                     .into_any_element(),
                 cx,
-            ),
+            )
+            .searchable(Setting::BackupFavorites, self, cx),
             settings_row(
                 t!("Cross-source local playlists"),
                 Some(t!("%{count} local playlists", count = local_playlists_count).into()),
@@ -170,7 +185,8 @@ impl NavidromeApp {
                     }))
                     .into_any_element(),
                 cx,
-            ),
+            )
+            .searchable(Setting::BackupPlaylists, self, cx),
             settings_row(
                 t!("Playback queues & sessions"),
                 Some(t!("%{count} saved sessions", count = sessions_count).into()),
@@ -183,7 +199,8 @@ impl NavidromeApp {
                     }))
                     .into_any_element(),
                 cx,
-            ),
+            )
+            .searchable(Setting::BackupSessions, self, cx),
             settings_row(
                 t!("Local listening log"),
                 Some(t!("%{count} logged plays", count = listening_count).into()),
@@ -196,7 +213,8 @@ impl NavidromeApp {
                     }))
                     .into_any_element(),
                 cx,
-            ),
+            )
+            .searchable(Setting::BackupHistory, self, cx),
             settings_row_with_help(
                 t!("Backup archive"),
                 "help-backup-archive",
@@ -235,7 +253,8 @@ impl NavidromeApp {
                     )
                     .into_any_element(),
                 cx,
-            ),
+            )
+            .searchable(Setting::Backup, self, cx),
         ]);
 
         settings_group(

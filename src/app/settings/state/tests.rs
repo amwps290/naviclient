@@ -152,24 +152,3 @@ fn cancelling_idle_errors_does_not_request_global_shortcut_registration() {
     settings.start_recording(ShortcutRecording::Local(ShortcutAction::Next));
     assert!(settings.cancel_recording());
 }
-
-#[test]
-fn settings_search_matches_localized_titles_and_english_keywords() {
-    assert!(SettingsSection::Playback.matches_query("equalizer"));
-    assert!(SettingsSection::Lyrics.matches_query("歌词"));
-    assert!(SettingsSection::Appearance.matches_query("reduce motion"));
-    for query in [
-        "Song list density",
-        "Compact",
-        "列表密度",
-        "清單密度",
-        "舒適",
-        "紧凑",
-    ] {
-        assert!(SettingsSection::Appearance.matches_query(query), "{query}");
-    }
-    assert!(!SettingsSection::Logs.matches_query("equalizer"));
-    assert!(SettingsSection::ALL
-        .iter()
-        .all(|section| section.matches_query("  ")));
-}

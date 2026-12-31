@@ -5,6 +5,7 @@ use super::components::{
     settings_row, settings_row_with_help,
 };
 use crate::app::prelude::*;
+use crate::app::settings::search::{Searchable, Setting};
 use crate::lyrics::provider::ProviderId;
 use crate::lyrics::{LyricsPolicy, LyricsSettings};
 use gpui_kit::component::menu::PopupMenuItem;
@@ -91,7 +92,8 @@ impl NavidromeApp {
                         )
                         .into_any_element(),
                     cx,
-                ),
+                )
+                .searchable(Setting::WordTiming, self, cx),
                 settings_row_with_help(
                     t!("Show translation"),
                     "help-lyrics-translation",
@@ -104,7 +106,8 @@ impl NavidromeApp {
                         }))
                         .into_any_element(),
                     cx,
-                ),
+                )
+                .searchable(Setting::Translation, self, cx),
             ],
             cx,
         );
@@ -131,7 +134,8 @@ impl NavidromeApp {
                         }))
                         .into_any_element(),
                     cx,
-                ),
+                )
+                .searchable(Setting::Overlay, self, cx),
                 settings_row_with_help(
                     t!("Two-line display"),
                     "help-overlay-lyrics-two-line",
@@ -144,7 +148,8 @@ impl NavidromeApp {
                         }))
                         .into_any_element(),
                     cx,
-                ),
+                )
+                .searchable(Setting::TwoLines, self, cx),
                 settings_row_with_help(
                     t!("Lock click-through"),
                     "help-overlay-lyrics-lock",
@@ -157,7 +162,8 @@ impl NavidromeApp {
                         }))
                         .into_any_element(),
                     cx,
-                ),
+                )
+                .searchable(Setting::ClickThrough, self, cx),
                 settings_row(
                     t!("Overlay font size"),
                     None,
@@ -227,7 +233,8 @@ impl NavidromeApp {
                             .into_any_element()
                     },
                     cx,
-                ),
+                )
+                .searchable(Setting::FontSize, self, cx),
             ],
             cx,
         );
@@ -248,7 +255,8 @@ impl NavidromeApp {
                         }))
                         .into_any_element(),
                     cx,
-                ),
+                )
+                .searchable(Setting::OnlineLyrics, self, cx),
                 settings_row(
                     t!("Loading policy"),
                     None,
@@ -278,7 +286,8 @@ impl NavidromeApp {
                         })
                         .into_any_element(),
                     cx,
-                ),
+                )
+                .searchable(Setting::Policy, self, cx),
                 settings_row(
                     t!("Connection"),
                     None,
@@ -292,7 +301,8 @@ impl NavidromeApp {
                         cx,
                     ),
                     cx,
-                ),
+                )
+                .searchable(Setting::LyricsConnection, self, cx),
             ],
             cx,
         );
@@ -318,6 +328,15 @@ impl NavidromeApp {
                             );
                         }))
                         .into_any_element(),
+                    cx,
+                )
+                .searchable(
+                    match id {
+                        ProviderId::Lrclib => Setting::Lrclib,
+                        ProviderId::Kugou => Setting::Kugou,
+                        ProviderId::Netease => Setting::Netease,
+                    },
+                    self,
                     cx,
                 )
             })
@@ -357,7 +376,8 @@ impl NavidromeApp {
                     }))
                     .into_any_element(),
                 cx,
-            )],
+            )
+            .searchable(Setting::LyricsCache, self, cx)],
             cx,
         );
 
